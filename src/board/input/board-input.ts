@@ -183,13 +183,9 @@ export class BoardInput {
   }
   private down = (event: PointerEvent) => {
     event.preventDefault();
-    if (
-      event.button !== 0 ||
-      !this.view ||
-      (event.pointerType === 'touch' &&
-        Math.max(event.width, event.height) >= 32)
-    )
-      return;
+    if (event.button !== 0 || !this.view) return;
+    // コマの移動では指の接触幅で除外しない。幅は端末や押し方によって変わる。
+    // ペン操作中の指は下の条件で除外する。
     if (
       this.active &&
       this.contacts.get(this.active.id)?.type === 'pen' &&
@@ -247,13 +243,7 @@ export class BoardInput {
     this.schedule();
   };
   private updatePreview(event: PointerEvent) {
-    if (
-      !this.active ||
-      !this.view ||
-      (event.pointerType === 'touch' &&
-        Math.max(event.width, event.height) >= 32)
-    )
-      return;
+    if (!this.active || !this.view) return;
     const point = toWorld(this.local(event), this.view);
     this.active.preview = boundPosition(
       { x: point.x + this.active.offset.x, y: point.y + this.active.offset.y },
@@ -280,14 +270,7 @@ export class BoardInput {
   private move = (event: PointerEvent) => {
     event.preventDefault();
     const contact = this.contacts.get(event.pointerId);
-    if (
-      !contact ||
-      this.blocked ||
-      !event.buttons ||
-      (event.pointerType === 'touch' &&
-        Math.max(event.width, event.height) >= 32)
-    )
-      return;
+    if (!contact || this.blocked || !event.buttons) return;
     contact.point = this.local(event);
     if (this.gesture) {
       this.updateNavigation();
@@ -299,14 +282,7 @@ export class BoardInput {
   };
   private up = (event: PointerEvent) => {
     const contact = this.contacts.get(event.pointerId);
-    if (
-      contact &&
-      !(
-        event.pointerType === 'touch' &&
-        Math.max(event.width, event.height) >= 32
-      )
-    )
-      contact.point = this.local(event);
+    if (contact) contact.point = this.local(event);
 
     if (this.gesture?.ids.includes(event.pointerId) && !this.blocked) {
       this.updateNavigation();

@@ -189,7 +189,7 @@ test('指の接触面積が変わっても有効な移動を巻き戻さない',
     { x: moved.x + 30, y: moved.y },
     { width: 45 },
   );
-  await at(piece, moved);
+  await at(piece, { x: moved.x + 30, y: moved.y });
 });
 test('コマをキーボードで移動し、初期配置へ戻せる', async ({ page }) => {
   const piece = page.getByRole('button', { name: 'あお 2ばん', exact: true });
@@ -246,4 +246,65 @@ test('周囲の余白にもボールを移動できる', async ({ page }) => {
   await page.mouse.move(end.x, end.y, { steps: 8 });
   await page.mouse.up();
   await at(ball, end);
+});
+
+test('広い指の接触でも開始でき、接触幅が変わってもドラッグできる', async ({
+  page,
+}) => {
+  const pad = page.getByRole('img', {
+    name: '選手とボールを動かせるサッカーボード',
+  });
+  const piece = page.getByRole('button', { name: 'あお 2ばん', exact: true });
+  const start = await center(piece),
+    end = { x: start.x + 35, y: start.y + 20 };
+  await pointer(pad, 'pointerdown', start, { width: 40, height: 36 });
+  await pointer(pad, 'pointermove', end, { width: 45, height: 38 });
+  await pointer(pad, 'pointerup', end, { width: 45, height: 38 });
+  await at(piece, end);
+});
+
+test('スマホのブラウザ入力経由でも広い指でコマを動かせる', async ({
+  browser,
+  browserName,
+  baseURL,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'CDP の実タッチ入力は Chromium で確認する',
+  );
+  const context = await browser.newContext({
+    baseURL,
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+  });
+  try {
+    const mobile = await context.newPage();
+    await mobile.goto('./#board');
+    const piece = mobile.getByRole('button', {
+      name: 'あお 2ばん',
+      exact: true,
+    });
+    await piece.scrollIntoViewIfNeeded();
+    const start = await center(piece),
+      end = { x: start.x + 35, y: start.y + 20 };
+    const session = await context.newCDPSession(mobile);
+    // DOM への合成イベントではなく、ブラウザの当たり判定と Pointer Capture を通す。
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ ...start, radiusX: 20, radiusY: 18, id: 1 }],
+    });
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ ...end, radiusX: 23, radiusY: 19, id: 1 }],
+    });
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await at(piece, end);
+  } finally {
+    await context.close();
+  }
 });
