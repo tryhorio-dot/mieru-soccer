@@ -53,6 +53,9 @@ test('ボードだけで人数制・全配置・ラベル・オフサイドを�
       await offside.click();
       await expect(offside).toHaveAttribute('aria-pressed', 'true');
       await offside.click();
+      await expect(offside).toHaveAttribute('aria-pressed', 'mixed');
+      await offside.click();
+      await expect(offside).toHaveAttribute('aria-pressed', 'false');
     }
   }
   await page.evaluate(() => window.scrollTo(0, 0));

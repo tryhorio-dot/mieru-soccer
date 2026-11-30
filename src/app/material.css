@@ -687,3 +687,26 @@ footer {
     place-self: center;
   }
 }
+
+.material-icon-button {
+  position: relative;
+}
+.material-icon-button[aria-pressed='mixed'] {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+.icon-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffdb8f;
+  color: #342500;
+  font:
+    700 12px/16px system-ui,
+    sans-serif;
+  text-align: center;
+  pointer-events: none;
+}

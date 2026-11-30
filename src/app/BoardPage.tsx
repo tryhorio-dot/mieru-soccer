@@ -1,6 +1,11 @@
 import { Icon, IconButton } from '../ui/Icon';
 import { OverlayControls, OverlayStatus } from './OverlayControls';
-import { offsideAvailable, visiblePieces } from '../domain/board/overlays';
+import {
+  offsideAvailable,
+  offsideDisplay,
+  nextOffsideDisplay,
+  visiblePieces,
+} from '../domain/board/overlays';
 import { ToolPalette, WritingOptions } from './WritingTools';
 import { writingJa as w } from '../i18n/writing-ja';
 import { annotationBounds } from '../domain/board/annotations';
@@ -30,6 +35,9 @@ export function BoardPage({ store }: { store: BoardStore }) {
     [failed, setFailed] = useState(false),
     [panMode, setPanMode] = useState(false);
   const format = state.pitch;
+  const offsideMode = offsideAvailable(format)
+    ? offsideDisplay(state.overlays)
+    : 'OFF';
   useEffect(() => {
     if (
       !pitchRef.current ||
@@ -193,13 +201,23 @@ export function BoardPage({ store }: { store: BoardStore }) {
             icon="border_vertical"
             label={t.quickOffside}
             aria-pressed={
-              offsideAvailable(format) && state.overlays.offsideLine
+              offsideMode === 'MARKERS' ? 'mixed' : offsideMode === 'LINE'
             }
+            aria-describedby="offside-display-state"
+            badge={offsideMode === 'MARKERS' ? t.offsideBadge : undefined}
             disabled={!offsideAvailable(format)}
             onClick={() =>
-              store.setOverlays({ offsideLine: !state.overlays.offsideLine })
+              store.setOverlays(nextOffsideDisplay(state.overlays))
             }
           />
+          <output
+            id="offside-display-state"
+            className="visually-hidden"
+            aria-label={t.offsideStateLabel}
+            aria-live="polite"
+          >
+            {t.offsideStates[offsideMode]}
+          </output>
           <OverlayControls store={store} />
         </div>
         <WritingOptions store={store} />

@@ -13,6 +13,22 @@ export interface OverlayOptions {
   labelMode: PlayerLabelMode;
   awayTeam: boolean;
 }
+export type OffsideDisplay = 'OFF' | 'LINE' | 'MARKERS';
+export function offsideDisplay(
+  options: Pick<OverlayOptions, 'offsideLine' | 'highlightOffside'>,
+): OffsideDisplay {
+  return !options.offsideLine
+    ? 'OFF'
+    : options.highlightOffside
+      ? 'MARKERS'
+      : 'LINE';
+}
+export function nextOffsideDisplay(
+  options: Pick<OverlayOptions, 'offsideLine' | 'highlightOffside'>,
+): Pick<OverlayOptions, 'offsideLine' | 'highlightOffside'> {
+  const mode = offsideDisplay(options);
+  return { offsideLine: mode !== 'MARKERS', highlightOffside: mode === 'LINE' };
+}
 export function defaultOverlays(coverRadiusM: number): OverlayOptions {
   return {
     offsideLine: false,

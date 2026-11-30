@@ -30,12 +30,14 @@ export function Icon({ name }: { name: IconName }) {
 export function IconButton({
   icon,
   label,
+  badge,
   className = '',
   type = 'button',
   ...props
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'> & {
   icon: IconName;
   label: string;
+  badge?: string;
 }) {
   useEffect(() => {
     if (iconUsers++ === 0) {
@@ -97,6 +99,11 @@ export function IconButton({
         aria-label={label}
       >
         <Icon name={icon} />
+        {badge && (
+          <span className="icon-badge" aria-hidden="true">
+            {badge}
+          </span>
+        )}
       </button>
       {tip &&
         createPortal(

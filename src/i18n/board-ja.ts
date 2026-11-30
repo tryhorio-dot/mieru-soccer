@@ -4,6 +4,9 @@ import type { Formation } from '../domain/board/formations';
 export const boardJa = {
   quickLabels: '背番号・ポジション名を切り替える',
   quickOffside: 'オフサイドラインを表示',
+  offsideBadge: '!',
+  offsideStates: { OFF: 'オフ', LINE: 'オン', MARKERS: 'オン＋目印' },
+  offsideStateLabel: 'オフサイドの表示状態',
   formationBar: '両チームのフォーメーション',
   title: 'サッカーボード',
   noSaveShort: '再読み込みで配置・書き込みは戻ります。',

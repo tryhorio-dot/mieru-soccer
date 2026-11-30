@@ -31,6 +31,9 @@ export class BoardStore {
   private listeners = new Set<() => void>();
   setOverlays(patch: Partial<OverlayOptions>) {
     const overlays = { ...this.snapshot.overlays, ...patch };
+    // 表示パネルからも、オフ／ライン／ライン＋目印の3状態に揃える。
+    if (patch.offsideLine === false) overlays.highlightOffside = false;
+    else if (patch.highlightOffside === true) overlays.offsideLine = true;
     if (!Number.isFinite(overlays.coverRadiusM) || overlays.coverRadiusM <= 0)
       return;
     this.update({ ...this.snapshot, overlays });
