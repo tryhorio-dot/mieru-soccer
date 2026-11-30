@@ -43,6 +43,7 @@ export interface BoardPiece extends Point {
   teamId?: TeamId;
   role?: FormationPoint['role'];
   label: string;
+  coverRadiusM?: number;
 }
 export type PitchView = 'FULL' | 'HALF_ATTACK' | 'HALF_DEFENSE';
 export interface Camera {
@@ -65,6 +66,7 @@ export interface BoardSnapshot {
   drawing: import('./annotations').DrawingOptions;
   annotationUndoCount: number;
   annotationRedoCount: number;
+  overlays: import('./overlays').OverlayOptions;
 }
 export function initialPieces(
   format: PitchFormat,

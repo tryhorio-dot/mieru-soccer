@@ -1,3 +1,6 @@
+import { initialCoverRadiusM } from '../data/overlay-defaults';
+import { defaultOverlays } from '../domain/board/overlays';
+import type { OverlayOptions } from '../domain/board/overlays';
 import { drawingDefaults, mapAnnotation } from '../domain/board/annotations';
 import type { Annotation, DrawingOptions } from '../domain/board/annotations';
 import {
@@ -26,6 +29,23 @@ import type {
 export class BoardStore {
   private snapshot: BoardSnapshot;
   private listeners = new Set<() => void>();
+  setOverlays(patch: Partial<OverlayOptions>) {
+    const overlays = { ...this.snapshot.overlays, ...patch };
+    if (!Number.isFinite(overlays.coverRadiusM) || overlays.coverRadiusM <= 0)
+      return;
+    this.update({ ...this.snapshot, overlays });
+  }
+  setCoverRadius(id: string, radiusM: number | null) {
+    if (radiusM !== null && (!Number.isFinite(radiusM) || radiusM <= 0)) return;
+    this.update({
+      ...this.snapshot,
+      pieces: this.snapshot.pieces.map((p) =>
+        p.id === id && p.kind === 'PLAYER'
+          ? { ...p, coverRadiusM: radiusM ?? undefined }
+          : p,
+      ),
+    });
+  }
   private annotationPast: (readonly Annotation[])[] = [];
   private annotationFuture: (readonly Annotation[])[] = [];
   setDrawing(patch: Partial<DrawingOptions>) {
@@ -121,6 +141,7 @@ export class BoardStore {
       drawing: { ...drawingDefaults },
       annotationUndoCount: 0,
       annotationRedoCount: 0,
+      overlays: defaultOverlays(initialCoverRadiusM),
     };
   }
   getSnapshot = () => this.snapshot;
@@ -299,6 +320,7 @@ export class BoardStore {
         ...next,
         annotations,
         drawing: s.drawing,
+        overlays: s.overlays,
         annotationUndoCount: this.annotationPast.length,
         annotationRedoCount: this.annotationFuture.length,
       });

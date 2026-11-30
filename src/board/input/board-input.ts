@@ -1,3 +1,9 @@
+import {
+  OverlayRenderer,
+  drawOffsideMarkers,
+} from '../render/overlay-renderer';
+import { visiblePieces } from '../../domain/board/overlays';
+import { includeOutsidePlayers } from '../../data/overlay-defaults';
 import { AnnotationInput } from './annotation-input';
 import { drawAnnotations } from '../render/annotation-renderer';
 import { isEraser } from '../../domain/pen';
@@ -28,6 +34,8 @@ type NavigationGesture = {
   preview: Camera;
 };
 export class BoardInput {
+  private overlays: OverlayRenderer;
+  private overlayContext: CanvasRenderingContext2D;
   private ink: AnnotationInput;
   private inkContext: CanvasRenderingContext2D;
   private pitchContext: CanvasRenderingContext2D;
@@ -49,12 +57,16 @@ export class BoardInput {
     private layout: (view: Viewport) => void,
     private inkCanvas: HTMLCanvasElement,
     requestText: (point: Point) => void,
+    private overlayCanvas: HTMLCanvasElement,
   ) {
     const pitchContext = pitch.getContext('2d', { alpha: false });
     const piecesContext = canvas.getContext('2d', { desynchronized: true });
     const inkContext = inkCanvas.getContext('2d', { desynchronized: true });
-    if (!pitchContext || !piecesContext || !inkContext)
+    const overlayContext = overlayCanvas.getContext('2d');
+    if (!pitchContext || !piecesContext || !inkContext || !overlayContext)
       throw new Error('Canvas 2D を利用できません');
+    this.overlayContext = overlayContext;
+    this.overlays = new OverlayRenderer(overlayContext);
     this.inkContext = inkContext;
     this.ink = new AnnotationInput(
       store,
@@ -166,6 +178,7 @@ export class BoardInput {
       [this.pitch, this.pitchContext],
       [this.canvas, this.piecesContext],
       [this.inkCanvas, this.inkContext],
+      [this.overlayCanvas, this.overlayContext],
     ] as const) {
       canvas.width = Math.round(rect.width * dpr);
       canvas.height = Math.round(rect.height * dpr);
@@ -197,6 +210,15 @@ export class BoardInput {
     const pieces = this.active
       ? movePiece(state.pieces, this.active.pieceId, this.active.preview)
       : state.pieces;
+    const displayed = visiblePieces(pieces, state.overlays);
+    const lines = this.overlays.draw(
+      pieces,
+      state.pitch,
+      this.view,
+      state.overlays,
+      state.homeAttacksRight,
+      includeOutsidePlayers,
+    );
     drawAnnotations(
       this.inkContext,
       state.drawing.visible ? this.ink.preview() : [],
@@ -205,11 +227,14 @@ export class BoardInput {
     );
     drawPieces(
       this.piecesContext,
-      pieces,
+      displayed,
       this.view,
       state.selectedId,
       this.active?.pieceId,
+      state.overlays.labels,
     );
+    if (state.overlays.highlightOffside)
+      drawOffsideMarkers(this.piecesContext, displayed, this.view, lines);
     const hover = this.ink.getHover();
     if (hover) {
       const p = toScreen(hover.point, this.view),
@@ -304,7 +329,12 @@ export class BoardInput {
       };
       return;
     }
-    const piece = hitPiece(this.store.getSnapshot().pieces, point, this.view);
+    const snapshot = this.store.getSnapshot();
+    const piece = hitPiece(
+      visiblePieces(snapshot.pieces, snapshot.overlays),
+      point,
+      this.view,
+    );
     const world = toWorld(point, this.view);
     if (this.ink.down(event, world, !!piece)) {
       this.schedule();
@@ -475,7 +505,13 @@ export class BoardInput {
     };
     const direction = directions[key],
       piece = this.store.getSnapshot().pieces.find((piece) => piece.id === id);
-    if (!direction || !piece || !this.view) return false;
+    if (
+      !direction ||
+      !piece ||
+      !this.view ||
+      (piece.teamId === 'AWAY' && !this.store.getSnapshot().overlays.awayTeam)
+    )
+      return false;
     const screen = toScreen(piece, this.view);
     const world = boundPosition(
       toWorld(

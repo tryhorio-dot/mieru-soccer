@@ -59,6 +59,7 @@ export function drawPieces(
   view: Viewport,
   selectedId: string,
   draggedId?: string,
+  labels = true,
 ) {
   ctx.clearRect(0, 0, view.widthPx, view.heightPx);
   ctx.save();
@@ -85,54 +86,97 @@ export function drawPieces(
       ctx.strokeStyle = '#fff3cc';
       ctx.stroke();
     }
-    ctx.shadowColor = '#102d2866';
-    ctx.shadowBlur = piece.id === draggedId ? 12 : 3;
-    ctx.shadowOffsetY = piece.id === draggedId ? 5 : 2;
-    const home = piece.teamId === 'HOME';
-    ctx.fillStyle =
-      piece.kind === 'BALL'
-        ? '#ffffff'
-        : piece.role === 'GK'
-          ? home
-            ? '#f6c849'
-            : '#733e9d'
-          : home
-            ? '#1e5bd8'
-            : '#c53b3b';
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = piece.kind === 'BALL' ? '#183b30' : '#ffffff';
-    ctx.stroke();
-    if (piece.kind === 'BALL') {
-      ctx.fillStyle = '#183b30';
-      ctx.beginPath();
-      for (let i = 0; i < 5; i++) {
-        const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
-        const px = Math.cos(angle) * 4.5,
-          py = Math.sin(angle) * 4.5;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      if (!home) {
-        ctx.beginPath();
-        ctx.arc(0, 0, radius - 3.5, 0, Math.PI * 2);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-      ctx.fillStyle = home && piece.role === 'GK' ? '#243328' : '#ffffff';
-      ctx.font = '750 15px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(piece.label, 0, 0.5);
-    }
+    const sprite = pieceSprite(
+      piece,
+      radius,
+      labels,
+      piece.id === draggedId,
+      ctx.canvas.width / view.widthPx,
+    );
+    ctx.drawImage(sprite, -40, -40, 80, 80);
     ctx.restore();
   }
   ctx.restore();
+}
+
+// 影・輪郭・背番号はコマの見た目が変わる時だけ描く。ドラッグ中は画像を移動する。
+const pieceSprites = new Map<string, HTMLCanvasElement>();
+function pieceSprite(
+  piece: BoardPiece,
+  radius: number,
+  labels: boolean,
+  dragged: boolean,
+  pixelRatio: number,
+): HTMLCanvasElement {
+  const ratio = Math.max(1, Math.min(4, pixelRatio));
+  const key = [
+    piece.kind,
+    piece.teamId,
+    piece.role,
+    piece.label,
+    radius,
+    labels,
+    dragged,
+    ratio,
+  ].join('|');
+  const cached = pieceSprites.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(80 * ratio);
+  canvas.height = Math.ceil(80 * ratio);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D を利用できません');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.translate(40, 40);
+  ctx.shadowColor = '#102d2866';
+  ctx.shadowBlur = dragged ? 12 : 3;
+  ctx.shadowOffsetY = dragged ? 5 : 2;
+  const home = piece.teamId === 'HOME';
+  ctx.fillStyle =
+    piece.kind === 'BALL'
+      ? '#ffffff'
+      : piece.role === 'GK'
+        ? home
+          ? '#f6c849'
+          : '#733e9d'
+        : home
+          ? '#1e5bd8'
+          : '#c53b3b';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = piece.kind === 'BALL' ? '#183b30' : '#ffffff';
+  ctx.stroke();
+  if (piece.kind === 'BALL') {
+    ctx.fillStyle = '#183b30';
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
+      const px = Math.cos(angle) * 4.5,
+        py = Math.sin(angle) * 4.5;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    if (!home) {
+      ctx.beginPath();
+      ctx.arc(0, 0, radius - 3.5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.fillStyle = home && piece.role === 'GK' ? '#243328' : '#ffffff';
+    ctx.font = '750 15px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (labels) ctx.fillText(piece.label, 0, 0.5);
+  }
+
+  if (pieceSprites.size >= 128) pieceSprites.clear();
+  pieceSprites.set(key, canvas);
+  return canvas;
 }

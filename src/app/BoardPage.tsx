@@ -1,3 +1,5 @@
+import { OverlayControls, OverlayStatus } from './OverlayControls';
+import { visiblePieces } from '../domain/board/overlays';
 import { ToolPalette, WritingOptions } from './WritingTools';
 import { writingJa as w } from '../i18n/writing-ja';
 import { annotationBounds } from '../domain/board/annotations';
@@ -15,6 +17,7 @@ export function BoardPage({ store }: { store: BoardStore }) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const pitchRef = useRef<HTMLCanvasElement>(null),
     piecesRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLCanvasElement>(null);
   const inkRef = useRef<HTMLCanvasElement>(null),
     textDialogRef = useRef<HTMLDialogElement>(null);
   const [textPoint, setTextPoint] = useState<Point>({ x: 0, y: 0 }),
@@ -26,7 +29,13 @@ export function BoardPage({ store }: { store: BoardStore }) {
     [panMode, setPanMode] = useState(false);
   const format = state.pitch;
   useEffect(() => {
-    if (!pitchRef.current || !piecesRef.current || !inkRef.current) return;
+    if (
+      !pitchRef.current ||
+      !piecesRef.current ||
+      !inkRef.current ||
+      !overlayRef.current
+    )
+      return;
     let control: BoardInput;
     try {
       control = new BoardInput(
@@ -40,6 +49,7 @@ export function BoardPage({ store }: { store: BoardStore }) {
           setTextValue('');
           textDialogRef.current?.showModal();
         },
+        overlayRef.current,
       );
     } catch {
       let mounted = true;
@@ -164,6 +174,7 @@ export function BoardPage({ store }: { store: BoardStore }) {
         >
           {t.panShort}
         </button>
+        <OverlayControls store={store} />
       </div>
       <WritingOptions store={store} />
       <div className={'board-editor tools-' + state.drawing.side}>
@@ -186,6 +197,11 @@ export function BoardPage({ store }: { store: BoardStore }) {
                 aria-hidden="true"
                 className="board-pitch"
               />
+              <canvas
+                ref={overlayRef}
+                aria-hidden="true"
+                className="board-overlays"
+              />
               <canvas ref={inkRef} aria-hidden="true" className="board-ink" />
               <canvas
                 ref={piecesRef}
@@ -202,7 +218,7 @@ export function BoardPage({ store }: { store: BoardStore }) {
               />
               <div className="board-piece-targets">
                 {view &&
-                  state.pieces
+                  visiblePieces(state.pieces, state.overlays)
                     .filter((piece) => visiblePoint(piece, view))
                     .map((piece) => {
                       const point = toScreen(piece, view);
@@ -299,6 +315,7 @@ export function BoardPage({ store }: { store: BoardStore }) {
           )}
         </div>
       </div>
+      <OverlayStatus store={store} />
       <p className="board-keyboard">{w.annotationKeys}</p>
       <dialog
         ref={textDialogRef}
