@@ -73,31 +73,24 @@ export function drawPieces(
   for (const piece of pieces) {
     if (!visiblePoint(piece, view)) continue;
     const { x, y } = toScreen(piece, view);
-    const radius =
-      (piece.kind === 'BALL' ? 10 : 16) * (piece.id === draggedId ? 1.12 : 1);
+    const radius = piece.kind === 'BALL' ? 10 : 16;
     ctx.save();
     ctx.translate(x, y);
-    if (piece.id === selectedId) {
-      ctx.beginPath();
-      ctx.arc(0, 0, radius + 5, 0, Math.PI * 2);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#773a00';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, radius + 7, 0, Math.PI * 2);
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#fff3cc';
-      ctx.stroke();
-    }
     const sprite = pieceSprite(
       piece,
       radius,
       labels,
       playerText(piece, labelMode),
-      piece.id === draggedId,
       ctx.canvas.width / view.widthPx,
     );
     ctx.drawImage(sprite, -40, -40, 80, 80);
+    if (piece.id === selectedId || piece.id === draggedId) {
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = '#f6fff8';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
     ctx.restore();
   }
   ctx.restore();
@@ -110,7 +103,6 @@ function pieceSprite(
   radius: number,
   labels: boolean,
   text: string,
-  dragged: boolean,
   pixelRatio: number,
 ): HTMLCanvasElement {
   const ratio = Math.max(1, Math.min(4, pixelRatio));
@@ -121,7 +113,6 @@ function pieceSprite(
     text,
     radius,
     labels,
-    dragged,
     ratio,
   ].join('|');
   const cached = pieceSprites.get(key);
@@ -133,9 +124,6 @@ function pieceSprite(
   if (!ctx) throw new Error('Canvas 2D を利用できません');
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.translate(40, 40);
-  ctx.shadowColor = '#102d2866';
-  ctx.shadowBlur = dragged ? 12 : 3;
-  ctx.shadowOffsetY = dragged ? 5 : 2;
   const home = piece.teamId === 'HOME';
   ctx.fillStyle =
     piece.kind === 'BALL'
@@ -151,8 +139,8 @@ function pieceSprite(
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowColor = 'transparent';
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = piece.kind === 'BALL' ? '#20282b' : '#ffffff';
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#ffffff';
   ctx.stroke();
   if (piece.kind === 'BALL') {
     // 白い六角パネルと、中央・外周の黒い五角パネルを描く。
@@ -193,13 +181,6 @@ function pieceSprite(
     ctx.fill();
     ctx.restore();
   } else {
-    if (!home) {
-      ctx.beginPath();
-      ctx.arc(0, 0, radius - 3.5, 0, Math.PI * 2);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
     ctx.fillStyle = home && piece.role === 'GK' ? '#243328' : '#ffffff';
     ctx.font =
       '750 ' +

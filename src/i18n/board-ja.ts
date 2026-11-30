@@ -2,18 +2,21 @@ import type { PlayerLabelMode } from '../domain/board/positions';
 import type { BoardPiece, FormatId } from '../domain/board/model';
 import type { Formation } from '../domain/board/formations';
 export const boardJa = {
+  quickLabels: '背番号・ポジション名を切り替える',
+  quickOffside: 'オフサイドラインを表示',
+  formationBar: '両チームのフォーメーション',
   title: 'サッカーボード',
   noSaveShort: '再読み込みで配置・書き込みは戻ります。',
   boardHelp: '操作のヒント',
   iconHelp:
-    '歯車で人数・配置、レイヤーで表示、パレットで色・太さを変えます。ボタンにマウスを重ねるか、Tabで選ぶと名前が出ます。',
+    '歯車で人数・グラウンド、フィールドの下で配置、レイヤーで表示、パレットで色・太さを変えます。ボタンにマウスを重ねるか、Tabで選ぶと名前が出ます。',
   open: 'ボードを開く',
   homeScreen: 'ホーム',
   formats: {
     F8: '8人制',
     F7: '7人制',
     F6: '6人制',
-    F5S: '5人制（屋外）',
+    F5S: '5人制',
     F5: 'フットサル',
     F11: '11人制',
     F4: '4／3人制',

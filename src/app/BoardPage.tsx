@@ -1,6 +1,6 @@
 import { Icon, IconButton } from '../ui/Icon';
 import { OverlayControls, OverlayStatus } from './OverlayControls';
-import { visiblePieces } from '../domain/board/overlays';
+import { offsideAvailable, visiblePieces } from '../domain/board/overlays';
 import { ToolPalette, WritingOptions } from './WritingTools';
 import { writingJa as w } from '../i18n/writing-ja';
 import { annotationBounds } from '../domain/board/annotations';
@@ -13,6 +13,7 @@ import { toScreen } from '../domain/board/viewport';
 import { visiblePoint } from '../domain/board/navigation';
 import type { Viewport } from '../domain/board/viewport';
 import { boardJa as t, pieceLabel } from '../i18n/board-ja';
+import { BoardFormations } from './BoardFormations';
 import { BoardOptions } from './BoardOptions';
 export function BoardPage({ store }: { store: BoardStore }) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
@@ -176,6 +177,29 @@ export function BoardPage({ store }: { store: BoardStore }) {
             aria-pressed={panMode}
             onClick={() => setPanMode(!panMode)}
           />
+          <IconButton
+            icon={state.overlays.labelMode === 'NUMBER' ? 'title' : 'numbers'}
+            label={t.quickLabels}
+            aria-pressed={state.overlays.labelMode === 'POSITION'}
+            onClick={() =>
+              store.setOverlays({
+                labelMode:
+                  state.overlays.labelMode === 'NUMBER' ? 'POSITION' : 'NUMBER',
+                labels: true,
+              })
+            }
+          />
+          <IconButton
+            icon="border_vertical"
+            label={t.quickOffside}
+            aria-pressed={
+              offsideAvailable(format) && state.overlays.offsideLine
+            }
+            disabled={!offsideAvailable(format)}
+            onClick={() =>
+              store.setOverlays({ offsideLine: !state.overlays.offsideLine })
+            }
+          />
           <OverlayControls store={store} />
         </div>
         <WritingOptions store={store} />
@@ -321,6 +345,7 @@ export function BoardPage({ store }: { store: BoardStore }) {
           )}
         </div>
       </div>
+      <BoardFormations store={store} />
       <OverlayStatus store={store} />
 
       <dialog

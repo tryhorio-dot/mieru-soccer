@@ -11,11 +11,7 @@ import {
   loadFormations,
   saveFormation,
 } from '../storage/formations';
-import {
-  boardJa as t,
-  formationDescription,
-  formationLabel,
-} from '../i18n/board-ja';
+import { boardJa as t, formationDescription } from '../i18n/board-ja';
 function TeamOptions({
   store,
   team,
@@ -48,24 +44,10 @@ function TeamOptions({
           value={state.counts[team]}
           onChange={(event) => store.setCount(team, Number(event.target.value))}
         >
-          {Array.from({ length: 11 }, (_, i) => (
-            <option key={i + 1} value={i + 1}>
-              {i + 1}
+          {[5, 8, 11].map((count) => (
+            <option key={count} value={count}>
+              {count}
               {t.people}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {teamName + t.teamFormation}
-        <select
-          aria-label={teamName + t.teamFormation}
-          value={state.formationIds[team]}
-          onChange={(event) => store.setFormation(team, event.target.value)}
-        >
-          {store.choices(team).map((formation) => (
-            <option key={formation.id} value={formation.id}>
-              {formationLabel(formation, state.counts[team])}
             </option>
           ))}
         </select>
@@ -246,11 +228,13 @@ function PitchOptions({ store }: { store: BoardStore }) {
               }
             }}
           >
-            {(Object.keys(t.lineBases) as LineBase[]).map((base) => (
-              <option key={base} value={base}>
-                {t.lineBases[base]}
-              </option>
-            ))}
+            {(Object.keys(t.lineBases) as LineBase[])
+              .filter((base) => base !== 'FUTSAL')
+              .map((base) => (
+                <option key={base} value={base}>
+                  {t.lineBases[base]}
+                </option>
+              ))}
           </select>
         </label>
         <div className="pitch-numbers">

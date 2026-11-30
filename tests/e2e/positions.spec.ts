@@ -7,13 +7,11 @@ test('背番号とポジション名を切り替え、移動後も保持して�
   const before = await page
     .getByRole('button', { name: 'あお 3ばん', exact: true })
     .boundingBox();
-  await page.getByRole('button', { name: '表示するもの', exact: true }).click();
   await page
-    .getByRole('combobox', { name: '選手に表示する文字', exact: true })
-    .selectOption('POSITION');
-  await page
-    .getByRole('button', { name: '表示を閉じる', exact: true })
-    .first()
+    .getByRole('button', {
+      name: '背番号・ポジション名を切り替える',
+      exact: true,
+    })
     .click();
   const cb = page.getByRole('button', {
     name: 'あお 3ばん（CB）',
@@ -35,13 +33,11 @@ test('背番号とポジション名を切り替え、移動後も保持して�
     path: info.outputPath('soccer-ball.png'),
     fullPage: true,
   });
-  await page.getByRole('button', { name: '表示するもの', exact: true }).click();
   await page
-    .getByRole('combobox', { name: '選手に表示する文字', exact: true })
-    .selectOption('NUMBER');
-  await page
-    .getByRole('button', { name: '表示を閉じる', exact: true })
-    .first()
+    .getByRole('button', {
+      name: '背番号・ポジション名を切り替える',
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole('button', { name: 'あお 3ばん', exact: true }),
@@ -60,8 +56,16 @@ test('スマホ幅とオフラインで切り替えられる', async ({ page, co
   await page.reload();
   await page.getByRole('button', { name: '表示するもの', exact: true }).click();
   await page
-    .getByRole('combobox', { name: '選手に表示する文字', exact: true })
-    .selectOption('POSITION');
+    .getByRole('button', { name: '表示を閉じる', exact: true })
+    .first()
+    .click();
+  await page
+    .getByRole('button', {
+      name: '背番号・ポジション名を切り替える',
+      exact: true,
+    })
+    .click();
+  await page.getByRole('button', { name: '表示するもの', exact: true }).click();
   await page
     .getByRole('checkbox', { name: '背番号・ポジション名を表示', exact: true })
     .uncheck();

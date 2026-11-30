@@ -111,11 +111,12 @@ test('オフサイドラインと目印が選手・ボールに追従し、途�
     .click();
   await page
     .getByRole('combobox', { name: 'あかの人数', exact: true })
-    .selectOption('2');
+    .selectOption('5');
   await page
     .getByRole('button', { name: 'ボードに戻る', exact: true })
     .first()
     .click();
+  for (const n of [3, 4, 5]) await move(page, 'あか ' + n + 'ばん', 72, n * 5);
   await move(page, 'あか 1ばん（ゴールキーパー）', 66, 25);
   await move(page, 'あか 2ばん', 53, 20);
   await move(page, 'ボール', 28, 25);
@@ -281,16 +282,14 @@ test('背番号と相手のコマを隠せて、再表示しても位置を保�
     )
     .toBeLessThan(1);
 });
-test('フットサルとオフサイドなしの人数制では理由を表示して無効にする', async ({
-  page,
-}) => {
+test('オフサイドなしの屋外5人制では表示を無効にする', async ({ page }) => {
   page.on('dialog', (d) => d.accept());
   await open(page);
   await page
     .getByRole('checkbox', { name: 'オフサイドライン', exact: true })
     .check();
   await close(page);
-  for (const id of ['F5', 'F6']) {
+  for (const id of ['F5S']) {
     await page
       .getByRole('combobox', { name: '人数制', exact: true })
       .selectOption(id);

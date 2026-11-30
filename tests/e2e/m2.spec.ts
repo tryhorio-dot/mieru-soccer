@@ -48,32 +48,20 @@ test.beforeEach(async ({ page }) => {
     page.getByRole('button', { name: 'ボール', exact: true }),
   ).toBeVisible();
 });
-test('11人制・4/3人制・カスタムを使える', async ({ page }, info) => {
+test('グラウンドは屋外5・8・11人制だけを選べる', async ({ page }) => {
   page.on('dialog', (d) => d.accept());
-  await page
-    .getByRole('combobox', { name: '人数制', exact: true })
-    .selectOption('F11');
-  await expect(page.locator('.board-piece-target')).toHaveCount(23);
-  await expect(page.locator('.board-caption')).toContainText('105 × 68m');
-  await page.screenshot({
-    path: info.outputPath('11-players.png'),
-    fullPage: true,
-  });
-  await page
-    .getByRole('combobox', { name: '人数制', exact: true })
-    .selectOption('F4');
-  await expect(page.locator('.board-piece-target')).toHaveCount(9);
-  await options(page);
-  await page
-    .getByRole('combobox', { name: 'あおの人数', exact: true })
-    .selectOption('3');
-  await close(page);
-  await expect(page.locator('.board-piece-target')).toHaveCount(8);
-  await page
-    .getByRole('combobox', { name: '人数制', exact: true })
-    .selectOption('CUSTOM');
-  await expect(page.locator('.board-piece-target')).toHaveCount(17);
+  const select = page.getByRole('combobox', { name: '人数制', exact: true });
+  await expect(select.locator('option')).toHaveCount(3);
+  for (const [id, count] of [
+    ['F5S', 11],
+    ['F8', 17],
+    ['F11', 23],
+  ] as const) {
+    await select.selectOption(id);
+    await expect(page.locator('.board-piece-target')).toHaveCount(count);
+  }
 });
+
 test('チームごとに人数と配置を変え、相手とボールは保持する', async ({
   page,
 }) => {
@@ -84,20 +72,21 @@ test('チームごとに人数と配置を変え、相手とボールは保持�
   await options(page);
   await page
     .getByRole('combobox', { name: 'あおの人数', exact: true })
-    .selectOption('9');
+    .selectOption('11');
+  await close(page);
   await page
     .getByRole('combobox', { name: 'あおのフォーメーション', exact: true })
-    .selectOption('F8-2-3-2');
-  await close(page);
+    .selectOption('F11-4-3-3');
+  await page.evaluate(() => window.scrollTo(0, 0));
   await at(away, before);
   await at(ball, ballBefore);
   await expect(
-    page.getByRole('button', { name: 'あお 9ばん', exact: true }),
+    page.getByRole('button', { name: 'あお 11ばん', exact: true }),
   ).toBeVisible();
   await options(page);
   await page
     .getByRole('combobox', { name: 'あかの人数', exact: true })
-    .selectOption('7');
+    .selectOption('5');
   await close(page);
   await expect(
     page.getByRole('button', { name: 'あか 8ばん', exact: true }),
@@ -125,10 +114,10 @@ test('現在の配置を端末内に保存し、再読み込み後に選んで�
   await expect(
     page.getByText('配置をこの端末に保存しました。', { exact: true }),
   ).toBeVisible();
+  await close(page);
   const selected = await page
     .getByRole('combobox', { name: 'あおのフォーメーション', exact: true })
     .inputValue();
-  await close(page);
   await page.reload();
   await options(page);
   await expect(
@@ -139,14 +128,16 @@ test('現在の配置を端末内に保存し、再読み込み後に選んで�
   ).toBeEnabled();
   await expect(
     page
-      .getByRole('combobox', { name: 'あおのフォーメーション', exact: true })
+      .locator('.board-formations select')
+      .first()
       .locator('option')
       .filter({ hasText: 'テスト配置' }),
   ).toHaveCount(1);
+  await close(page);
   await page
     .getByRole('combobox', { name: 'あおのフォーメーション', exact: true })
     .selectOption(selected);
-  await close(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await at(piece, end);
   await options(page);
   page.once('dialog', (d) => d.accept());
@@ -167,7 +158,8 @@ test('現在の配置を端末内に保存し、再読み込み後に選んで�
   ).toBeEnabled();
   await expect(
     page
-      .getByRole('combobox', { name: 'あおのフォーメーション', exact: true })
+      .locator('.board-formations select')
+      .first()
       .locator('option')
       .filter({ hasText: 'テスト配置' }),
   ).toHaveCount(0);
@@ -178,11 +170,11 @@ test('グラウンド寸法を比率で反映し、不正な土台・寸法を�
   page.on('dialog', (d) => d.accept());
   await page
     .getByRole('combobox', { name: '人数制', exact: true })
-    .selectOption('CUSTOM');
+    .selectOption('F8');
   await options(page);
   await page
     .getByRole('combobox', { name: 'ラインの土台', exact: true })
-    .selectOption('FUTSAL');
+    .selectOption('SCALED_EIGHT');
   await page
     .getByRole('spinbutton', { name: '縦の長さ（m）', exact: true })
     .fill('40');
@@ -203,7 +195,7 @@ test('グラウンド寸法を比率で反映し、不正な土台・寸法を�
   ).toBeVisible();
   await close(page);
   await expect(page.locator('.board-caption')).toContainText('40 × 20m');
-  await expect(page.locator('.board-caption')).toContainText('3 × 2m');
+  await expect(page.locator('.board-caption')).toContainText('5 × 2.15m');
   await options(page);
   await page
     .getByRole('combobox', { name: 'ラインの土台', exact: true })
@@ -401,7 +393,7 @@ test('オフラインで人数・拡大率を変更し、フォーメーショ�
   await options(page);
   await page
     .getByRole('combobox', { name: 'あおの人数', exact: true })
-    .selectOption('6');
+    .selectOption('5');
   await page
     .getByRole('textbox', { name: 'あお：保存する配置の名前', exact: true })
     .fill('オフライン配置');
@@ -412,46 +404,27 @@ test('オフラインで人数・拡大率を変更し、フォーメーショ�
     page.getByText('配置をこの端末に保存しました。', { exact: true }),
   ).toBeVisible();
   await close(page);
-  await expect(page.locator('.board-piece-target')).toHaveCount(15);
+  await expect(page.locator('.board-piece-target')).toHaveCount(14);
   await page.getByRole('button', { name: '拡大する', exact: true }).click();
   await expect(page.getByLabel('拡大率', { exact: true })).toHaveText('125%');
 });
 
-test('フットサルはオフサイドなしに固定し、カスタムは変更できる', async ({
-  page,
-}) => {
+test('屋外5人制でもオフサイド有無を設定できる', async ({ page }) => {
   page.on('dialog', (d) => d.accept());
   await page
     .getByRole('combobox', { name: '人数制', exact: true })
-    .selectOption('F5');
-  await options(page);
-  await expect(
-    page.getByRole('checkbox', { name: 'オフサイドを使う', exact: true }),
-  ).toHaveCount(0);
-  await page
-    .getByRole('button', { name: 'グラウンドに反映する', exact: true })
-    .click();
-  await close(page);
-  await page
-    .getByRole('combobox', { name: '人数制', exact: true })
-    .selectOption('CUSTOM');
+    .selectOption('F5S');
   await options(page);
   const offside = page.getByRole('checkbox', {
     name: 'オフサイドを使う',
     exact: true,
   });
-  await offside.uncheck();
-  await page
-    .getByRole('button', { name: 'グラウンドに反映する', exact: true })
-    .click();
-  await close(page);
-  await options(page);
-  await expect(offside).not.toBeChecked();
   await offside.check();
   await page
     .getByRole('button', { name: 'グラウンドに反映する', exact: true })
     .click();
   await close(page);
-  await options(page);
-  await expect(offside).toBeChecked();
+  await expect(
+    page.getByRole('button', { name: 'オフサイドラインを表示', exact: true }),
+  ).toBeEnabled();
 });

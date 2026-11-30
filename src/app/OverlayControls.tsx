@@ -270,24 +270,6 @@ export function OverlayControls({ store }: { store: BoardStore }) {
           <fieldset>
             <legend>{t.labels}</legend>
             {check('labels', t.labels)}
-            <label>
-              {t.labelMode}
-              <select
-                aria-label={t.labelMode}
-                value={o.labelMode}
-                onChange={(e) => {
-                  if (
-                    e.target.value === 'NUMBER' ||
-                    e.target.value === 'POSITION'
-                  )
-                    store.setOverlays({ labelMode: e.target.value });
-                }}
-              >
-                <option value="NUMBER">{t.labelModes.NUMBER}</option>
-                <option value="POSITION">{t.labelModes.POSITION}</option>
-              </select>
-            </label>
-            <p>{t.positionNote}</p>
             {check('awayTeam', t.away)}
             <label className="overlay-check">
               <input

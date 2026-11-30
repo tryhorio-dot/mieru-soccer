@@ -63,10 +63,8 @@ test('優先度Aの人数制と初期配置を切り替える', async ({ page },
   await page.setViewportSize({ width: 1200, height: 800 });
   for (const [id, count, caption] of [
     ['F8', 17, '68 × 50m'],
-    ['F7', 15, '55 × 40m'],
-    ['F6', 13, '45 × 30m'],
     ['F5S', 11, '35 × 25m'],
-    ['F5', 11, '40 × 20m'],
+    ['F11', 23, '105 × 68m'],
   ] as const) {
     await page.getByRole('combobox', { name: '人数制' }).selectOption(id);
     await expect(page.locator('.board-piece-target')).toHaveCount(count);
@@ -77,7 +75,7 @@ test('優先度Aの人数制と初期配置を切り替える', async ({ page },
     });
   }
   await expect(
-    page.getByText('フットサルには オフサイドが ないよ', { exact: true }),
+    page.getByText('ひろい グラウンドで 11にんずつ あそぶよ', { exact: true }),
   ).toBeVisible();
 });
 test('マウスで移動し、ページを往復しても配置が残る', async ({ page }) => {

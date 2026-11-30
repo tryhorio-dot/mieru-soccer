@@ -28,7 +28,8 @@ export const formats: Record<FormatId, PitchFormat> = {
     markings: { ...custom.markings, kind: 'FOOTBALL' },
   },
 };
-export const formatIds = Object.keys(formats) as FormatId[];
+// 旧形式は保存データ・計算の互換用に保持し、画面には現行の3種類だけ出す。
+export const formatIds: FormatId[] = ['F5S', 'F8', 'F11'];
 export const presets: Formation[] = rawPresets.map((raw) => {
   const preset = readFormation(raw);
   if (!preset) throw new Error('プリセットの定義が壊れています');

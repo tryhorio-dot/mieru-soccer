@@ -64,9 +64,9 @@ describe('ボードの座標変換', () => {
 });
 describe('優先度Aのグラウンドと基本配置', () => {
   it('仕様書の人数・寸法・ゴールと一致する', () => {
-    expect(formatIds.slice(0, 5)).toEqual(['F8', 'F7', 'F6', 'F5S', 'F5']);
+    expect(formatIds).toEqual(['F5S', 'F8', 'F11']);
     expect(
-      formatIds.slice(0, 5).map((id) => {
+      formatIds.map((id) => {
         const f = formats[id];
         return [
           f.players,
@@ -78,11 +78,9 @@ describe('優先度Aのグラウンドと基本配置', () => {
         ];
       }),
     ).toEqual([
-      [8, 68, 50, 5, 2.15, true],
-      [7, 55, 40, 5, 2.15, true],
-      [6, 45, 30, 5, 2.15, false],
       [5, 35, 25, 5, 2.15, false],
-      [5, 40, 20, 3, 2, false],
+      [8, 68, 50, 5, 2.15, true],
+      [11, 105, 68, 7.32, 2.44, true],
     ]);
   });
   for (const id of formatIds)

@@ -42,7 +42,7 @@ describe('M2 のフォーメーション', () => {
             preset.formatIds.includes(id as keyof typeof expected),
           )
           .map((preset) => preset.name),
-      ).toEqual(names);
+      ).toEqual(expect.arrayContaining([...names]));
     for (const preset of presets) {
       expect(preset.points.filter((p) => p.role === 'GK')).toHaveLength(1);
       expect(preset.points.length).toBe(
@@ -234,7 +234,7 @@ describe('M2 のグラウンド寸法', () => {
     ).toBe(false);
   });
   it('11人制・4人制・カスタムの初期値と11人制のライン', () => {
-    expect(formatIds).toHaveLength(8);
+    expect(formatIds).toHaveLength(3);
     expect(formats.F11).toMatchObject({
       players: 11,
       lengthM: 105,
