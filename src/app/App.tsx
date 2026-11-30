@@ -1,8 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { ja } from '../i18n/ja';
+import { PenTrial } from './PenTrial';
 
 export function App() {
+  const [penOpen, setPenOpen] = useState(
+    () => window.location.hash === '#pen-trial',
+  );
+  useEffect(() => {
+    const change = () => setPenOpen(window.location.hash === '#pen-trial');
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
   const [helpOpen, setHelpOpen] = useState(false);
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -27,78 +36,98 @@ export function App() {
         <span className="stage">{ja.previewStage}</span>
       </header>
       <main>
-        <section className="hero" aria-labelledby="welcome-title">
-          <div className="hero-copy">
-            <p className="eyebrow">{ja.eyebrow}</p>
-            <h1 id="welcome-title">
-              {ja.titleFirst}
-              <br />
-              <span>{ja.titleSecond}</span>
-            </h1>
-            <p className="intro">{ja.intro}</p>
-            <div className="progress">
-              <strong>{ja.milestone}</strong>
-              <p>{ja.milestoneDetail}</p>
-            </div>
-            <button
-              type="button"
-              aria-label={helpOpen ? ja.closeHelp : ja.installHelp}
-              aria-expanded={helpOpen}
-              aria-controls="install-help"
-              onClick={() => setHelpOpen(!helpOpen)}
-            >
-              {helpOpen ? ja.closeHelp : ja.installHelp}
-            </button>
-          </div>
-          <div className="pitch-art" role="img" aria-label={ja.pitchAlt}>
-            <div className="pitch-frame">
-              <div className="half-line" />
-              <div className="centre-circle" />
-              <div className="penalty left" />
-              <div className="penalty right" />
-              <span className="piece home one" />
-              <span className="piece home two" />
-              <span className="piece away three" />
-              <span className="ball" />
-              <svg className="pass" viewBox="0 0 400 300" aria-hidden="true">
-                <path d="M130 215 Q210 190 245 95" />
-                <path d="m226 105 19-10 3 23" />
-              </svg>
-            </div>
-          </div>
-        </section>
-        {helpOpen && (
-          <section
-            className="install-help"
-            id="install-help"
-            aria-labelledby="install-title"
-          >
-            <h2 id="install-title">{ja.installHelp}</h2>
-            <p>{ja.chromeHelp}</p>
-            <p>{ja.safariHelp}</p>
-            <p>{ja.installNote}</p>
-          </section>
+        {penOpen ? (
+          <>
+            <a className="button-link pen-back" href="#">
+              {ja.backHome}
+            </a>
+            <PenTrial />
+          </>
+        ) : (
+          <>
+            <section className="hero" aria-labelledby="welcome-title">
+              <div className="hero-copy">
+                <p className="eyebrow">{ja.eyebrow}</p>
+                <h1 id="welcome-title">
+                  {ja.titleFirst}
+                  <br />
+                  <span>{ja.titleSecond}</span>
+                </h1>
+                <p className="intro">{ja.intro}</p>
+                <div className="progress">
+                  <strong>{ja.milestone}</strong>
+                  <p>{ja.milestoneDetail}</p>
+                </div>
+                <div className="pen-entry">
+                  <a className="button-link primary" href="#pen-trial">
+                    {ja.openPen}
+                  </a>
+                  <button
+                    type="button"
+                    aria-label={helpOpen ? ja.closeHelp : ja.installHelp}
+                    aria-expanded={helpOpen}
+                    aria-controls="install-help"
+                    onClick={() => setHelpOpen(!helpOpen)}
+                  >
+                    {helpOpen ? ja.closeHelp : ja.installHelp}
+                  </button>
+                </div>
+              </div>
+              <div className="pitch-art" role="img" aria-label={ja.pitchAlt}>
+                <div className="pitch-frame">
+                  <div className="half-line" />
+                  <div className="centre-circle" />
+                  <div className="penalty left" />
+                  <div className="penalty right" />
+                  <span className="piece home one" />
+                  <span className="piece home two" />
+                  <span className="piece away three" />
+                  <span className="ball" />
+                  <svg
+                    className="pass"
+                    viewBox="0 0 400 300"
+                    aria-hidden="true"
+                  >
+                    <path d="M130 215 Q210 190 245 95" />
+                    <path d="m226 105 19-10 3 23" />
+                  </svg>
+                </div>
+              </div>
+            </section>
+            {helpOpen && (
+              <section
+                className="install-help"
+                id="install-help"
+                aria-labelledby="install-title"
+              >
+                <h2 id="install-title">{ja.installHelp}</h2>
+                <p>{ja.chromeHelp}</p>
+                <p>{ja.safariHelp}</p>
+                <p>{ja.installNote}</p>
+              </section>
+            )}
+            <section className="notes">
+              <article>
+                <span aria-hidden="true" className="note-icon">
+                  ✓
+                </span>
+                <div>
+                  <h2>{ja.offline}</h2>
+                  <p>{ja.offlineDetail}</p>
+                </div>
+              </article>
+              <article>
+                <span aria-hidden="true" className="note-icon">
+                  ⌂
+                </span>
+                <div>
+                  <h2>{ja.privacy}</h2>
+                  <p>{ja.privacyDetail}</p>
+                </div>
+              </article>
+            </section>
+          </>
         )}
-        <section className="notes">
-          <article>
-            <span aria-hidden="true" className="note-icon">
-              ✓
-            </span>
-            <div>
-              <h2>{ja.offline}</h2>
-              <p>{ja.offlineDetail}</p>
-            </div>
-          </article>
-          <article>
-            <span aria-hidden="true" className="note-icon">
-              ⌂
-            </span>
-            <div>
-              <h2>{ja.privacy}</h2>
-              <p>{ja.privacyDetail}</p>
-            </div>
-          </article>
-        </section>
         {needRefresh && (
           <section
             className="update"

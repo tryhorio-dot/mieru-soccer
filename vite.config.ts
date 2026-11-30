@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { ja } from './src/i18n/ja.ts';
 export default defineConfig({
   base: '/mieru-soccer/',
+  build: { license: { fileName: '.vite/bundled-licenses.json' } },
   plugins: [
     react(),
     VitePWA({
@@ -13,7 +14,6 @@ export default defineConfig({
         'icon-192.png',
         'icon-512.png',
         'apple-touch-icon.png',
-        'THIRD-PARTY-NOTICES.txt',
       ],
       manifest: {
         id: '/mieru-soccer/',
@@ -48,6 +48,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        sourcemap: true,
         globPatterns: ['**/*.{js,css,html,png,svg,txt}'],
         navigateFallback: 'index.html',
       },

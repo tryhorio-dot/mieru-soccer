@@ -1,4 +1,6 @@
 export const ja = {
+  openPen: 'ペンの書き心地を試す',
+  backHome: '最初の画面に戻る',
   previewStage: '準備版',
   appName: 'みえるサッカー',
   description:
@@ -7,9 +9,9 @@ export const ja = {
   titleFirst: 'みて、うごかして、',
   titleSecond: 'サッカーがわかる。',
   intro: '「ここに うごいたら どうなる？」を、いっしょに考える場所。',
-  milestone: 'ただいま準備中',
+  milestone: 'ペンの書き心地を確認できます',
   milestoneDetail:
-    'まずは、アプリの土台ができました。ボードの操作は、これから順番に追加します。',
+    'Duet で試せる、ペン入力の確認画面を用意しました。下のボタンからお試しください。',
   installHelp: 'ホーム画面への追加方法',
   closeHelp: '閉じる',
   chromeHelp:
