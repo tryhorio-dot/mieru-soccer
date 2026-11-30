@@ -1,3 +1,4 @@
+import { IconButton } from '../ui/Icon';
 import { includeOutsidePlayers } from '../data/overlay-defaults';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { BoardStore } from '../board/store';
@@ -109,13 +110,9 @@ function RadiusForm({
           onChange={(e) => setDraft(e.target.value)}
         />
       </label>
-      <button className="secondary" type="submit">
-        {t.apply}
-      </button>
+      <IconButton icon="check" label={t.apply} type="submit" />
       {reset && (
-        <button className="secondary" type="button" onClick={reset}>
-          {t.resetRadius}
-        </button>
+        <IconButton icon="restart_alt" label={t.resetRadius} onClick={reset} />
       )}
       <p role="status">{message}</p>
     </form>
@@ -152,13 +149,12 @@ export function OverlayControls({ store }: { store: BoardStore }) {
   );
   return (
     <>
-      <button
-        className="secondary"
+      <IconButton
+        icon="layers"
+        label={t.open}
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
-      >
-        {t.open}
-      </button>
+      />
       <dialog
         ref={dialog}
         className="board-settings overlay-settings"
@@ -166,9 +162,11 @@ export function OverlayControls({ store }: { store: BoardStore }) {
       >
         <div className="board-settings-heading">
           <h2 id="overlay-heading">{t.open}</h2>
-          <button className="secondary" onClick={() => dialog.current?.close()}>
-            {t.close}
-          </button>
+          <IconButton
+            icon="close"
+            label={t.close}
+            onClick={() => dialog.current?.close()}
+          />
         </div>
         <div className="overlay-grid">
           <fieldset>
@@ -285,12 +283,13 @@ export function OverlayControls({ store }: { store: BoardStore }) {
             </label>
           </fieldset>
         </div>
-        <button
-          className="secondary board-settings-close"
-          onClick={() => dialog.current?.close()}
-        >
-          {t.close}
-        </button>
+        <div className="board-settings-close">
+          <IconButton
+            icon="close"
+            label={t.close}
+            onClick={() => dialog.current?.close()}
+          />
+        </div>
       </dialog>
     </>
   );

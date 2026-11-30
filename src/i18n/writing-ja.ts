@@ -33,6 +33,7 @@ export const writingJa = {
   filled: '図形を半透明で塗る',
   pressure: '筆圧でペンの太さを変える',
   finger: '指・マウスでも描く',
+  fingerShort: '指で描く',
   fingerHint:
     'オフのときはペンで描き、指・マウスでコマや書き込みを動かします。',
   visible: '書き込みを表示',

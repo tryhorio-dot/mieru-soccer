@@ -156,6 +156,8 @@ test('ライセンス一覧から開発ツールを除き、PWA の実行部品�
   expect(text).toMatch(/react-dom@/);
   expect(text).toMatch(/workbox-window@/);
   expect(text).toMatch(/workbox-precaching@/);
+  expect(text).toContain('Material Symbols Rounded');
+  expect(text).toContain('License: Apache-2.0');
   expect(text).not.toMatch(
     /(?:^|\n)(?:vite|vite-plugin-pwa|typescript|eslint|vitest|@playwright\/test)@/,
   );

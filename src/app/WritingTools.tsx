@@ -1,3 +1,5 @@
+import { Icon, IconButton } from '../ui/Icon';
+import type { IconName } from '../ui/Icon';
 import { useSyncExternalStore } from 'react';
 import type { BoardStore } from '../board/store';
 import type {
@@ -18,30 +20,35 @@ export function ToolPalette({
   choose: () => void;
 }) {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const toolIcons: Record<DrawingTool, IconName> = {
+    MOVE: 'open_with',
+    FREEHAND: 'edit',
+    ARROW: 'arrow_right_alt',
+    CURVE: 'turn_slight_right',
+    ELLIPSE: 'circle',
+    RECT: 'rectangle',
+    POLYGON: 'polyline',
+    TEXT: 'title',
+    ERASER: 'ink_eraser',
+  };
   return (
     <nav className="writing-palette" aria-label={t.palette}>
       {(Object.keys(t.tools) as DrawingTool[]).map((tool) => (
-        <button
+        <IconButton
           key={tool}
-          className="secondary"
-          aria-label={t.tools[tool]}
+          icon={toolIcons[tool]}
+          label={t.tools[tool]}
           aria-pressed={s.drawing.tool === tool}
           onClick={() => {
             choose();
             store.setDrawing({ tool, visible: true });
           }}
-        >
-          {t.tools[tool]}
-        </button>
+        />
       ))}
       {s.drawing.tool === 'POLYGON' && (
         <>
-          <button className="secondary" onClick={finish}>
-            {t.finish}
-          </button>
-          <button className="secondary" onClick={cancel}>
-            {t.cancel}
-          </button>
+          <IconButton icon="check" label={t.finish} onClick={finish} />
+          <IconButton icon="close" label={t.cancel} onClick={cancel} />
         </>
       )}
     </nav>
@@ -58,45 +65,47 @@ export function WritingOptions({ store }: { store: BoardStore }) {
   return (
     <div className="writing-controls">
       <div className="writing-actions">
-        <button
-          className="secondary"
-          aria-label={t.undo}
+        <IconButton
+          icon="undo"
+          label={t.undo}
           disabled={!s.annotationUndoCount}
           onClick={() => store.undoAnnotation()}
-        >
-          {t.undo}
-        </button>
-        <button
-          className="secondary"
-          aria-label={t.redo}
+        />
+        <IconButton
+          icon="redo"
+          label={t.redo}
           disabled={!s.annotationRedoCount}
           onClick={() => store.undoAnnotation(true)}
-        >
-          {t.redo}
-        </button>
-        <button
-          className="secondary"
+        />
+        <IconButton
+          icon="delete"
+          label={t.clear}
           disabled={!s.annotations.length}
           onClick={() => {
             if (window.confirm(t.clearConfirm)) store.setAnnotations([]);
           }}
-        >
-          {t.clear}
-        </button>
+        />
       </div>
       <div className="writing-mode">
         <label className="ink-check">
           <input
             type="checkbox"
+            aria-label={t.finger}
             checked={o.fingerDraw}
             onChange={(e) => store.setDrawing({ fingerDraw: e.target.checked })}
           />
-          {t.finger}
+          {t.fingerShort}
         </label>
-        <span>{o.fingerDraw ? t.modeDraw : t.modeMove}</span>
+        <span className="current-tool">{t.tools[o.tool]}</span>
+        <span className="visually-hidden">
+          {o.fingerDraw ? t.modeDraw : t.modeMove}
+        </span>
       </div>
       <details className="writing-options">
-        <summary>{t.options}</summary>
+        <summary aria-label={t.options}>
+          <Icon name="palette" />
+          <span className="writing-options-title">{t.options}</span>
+        </summary>
         <div className="writing-properties">
           <fieldset className="ink-colors">
             <legend>{t.color}</legend>
@@ -109,7 +118,11 @@ export function WritingOptions({ store }: { store: BoardStore }) {
                 title={t.colors[i]}
                 aria-pressed={(selected?.color ?? o.color) === color}
                 onClick={() => changeColor(color)}
-              />
+              >
+                {(selected?.color ?? o.color) === color && (
+                  <Icon name="check" />
+                )}
+              </button>
             ))}
           </fieldset>
           <label>
@@ -254,13 +267,12 @@ export function WritingOptions({ store }: { store: BoardStore }) {
               />
             </label>
           )}
-          <button
-            className="secondary"
+          <IconButton
+            icon="delete"
+            label={t.delete}
             disabled={!selected}
             onClick={() => store.deleteAnnotation()}
-          >
-            {t.delete}
-          </button>
+          />
         </div>
       </details>
       {o.legend && <p className="arrow-legend">{t.legendText}</p>}

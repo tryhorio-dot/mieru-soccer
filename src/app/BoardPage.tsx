@@ -1,3 +1,4 @@
+import { Icon, IconButton } from '../ui/Icon';
 import { OverlayControls, OverlayStatus } from './OverlayControls';
 import { visiblePieces } from '../domain/board/overlays';
 import { ToolPalette, WritingOptions } from './WritingTools';
@@ -93,7 +94,9 @@ export function BoardPage({ store }: { store: BoardStore }) {
       }}
     >
       <div className="board-toolbar">
-        <h1 id="board-title">{t.title}</h1>
+        <h1 className="visually-hidden" id="board-title">
+          {t.title}
+        </h1>
         <div className="board-tools">
           <label>
             <span className="board-format-label">{t.formatLabel}</span>
@@ -117,66 +120,66 @@ export function BoardPage({ store }: { store: BoardStore }) {
               ))}
             </select>
           </label>
-          <button
+          <IconButton
+            icon="restart_alt"
+            label={t.reset}
             className="secondary"
-            aria-label={t.reset}
+
             onClick={() => {
               if (window.confirm(t.resetConfirm)) store.reset();
             }}
-          >
-            <span className="board-reset-full">{t.reset}</span>
-            <span className="board-reset-short">{t.resetShort}</span>
-          </button>
-          <button
+          />
+          <IconButton
+            icon="settings"
+            label={t.settings}
             className="secondary"
-            aria-label={t.settings}
+
             aria-haspopup="dialog"
             aria-controls="board-settings"
             onClick={() => dialogRef.current?.showModal()}
-          >
-            {t.settingsShort}
-          </button>
+          />
         </div>
       </div>
-      <p className="board-notice">{t.noSave}</p>
-      <div className="board-navigation">
-        <button
-          className="secondary zoom-button"
-          aria-label={t.zoomOut}
-          disabled={view?.zoom === 1}
-          onClick={() => controlRef.current?.zoom(1 / 1.25)}
-        >
-          {t.minus}
-        </button>
-        <output aria-label={t.zoomLabel}>
-          {Math.round((view?.zoom ?? 1) * 100)}%
-        </output>
-        <button
-          className="secondary zoom-button"
-          aria-label={t.zoomIn}
-          disabled={view?.zoom === 4}
-          onClick={() => controlRef.current?.zoom(1.25)}
-        >
-          {t.plus}
-        </button>
-        <button
-          className="secondary"
-          aria-label={t.fit}
-          onClick={() => store.fitView()}
-        >
-          {t.fit}
-        </button>
-        <button
-          className="secondary"
-          aria-label={t.pan}
-          aria-pressed={panMode}
-          onClick={() => setPanMode(!panMode)}
-        >
-          {t.panShort}
-        </button>
-        <OverlayControls store={store} />
+      <div className="board-commandbar">
+        <div className="board-navigation">
+          <IconButton
+            icon="remove"
+            label={t.zoomOut}
+            className="secondary zoom-button"
+
+            disabled={view?.zoom === 1}
+            onClick={() => controlRef.current?.zoom(1 / 1.25)}
+          />
+          <output aria-label={t.zoomLabel}>
+            {Math.round((view?.zoom ?? 1) * 100)}%
+          </output>
+          <IconButton
+            icon="add"
+            label={t.zoomIn}
+            className="secondary zoom-button"
+
+            disabled={view?.zoom === 4}
+            onClick={() => controlRef.current?.zoom(1.25)}
+          />
+          <IconButton
+            icon="fit_screen"
+            label={t.fit}
+            className="secondary"
+
+            onClick={() => store.fitView()}
+          />
+          <IconButton
+            icon="pan_tool"
+            label={t.pan}
+            className="secondary"
+
+            aria-pressed={panMode}
+            onClick={() => setPanMode(!panMode)}
+          />
+          <OverlayControls store={store} />
+        </div>
+        <WritingOptions store={store} />
       </div>
-      <WritingOptions store={store} />
       <div className={'board-editor tools-' + state.drawing.side}>
         <ToolPalette
           store={store}
@@ -316,7 +319,7 @@ export function BoardPage({ store }: { store: BoardStore }) {
         </div>
       </div>
       <OverlayStatus store={store} />
-      <p className="board-keyboard">{w.annotationKeys}</p>
+
       <dialog
         ref={textDialogRef}
         className="board-settings"
@@ -353,16 +356,12 @@ export function BoardPage({ store }: { store: BoardStore }) {
               onChange={(e) => setTextValue(e.target.value)}
             />
           </label>
-          <button type="submit" className="secondary">
-            {w.place}
-          </button>
-          <button
-            type="button"
-            className="secondary"
+          <IconButton type="submit" icon="check" label={w.place} />
+          <IconButton
+            icon="close"
+            label={w.close}
             onClick={() => textDialogRef.current?.close()}
-          >
-            {w.close}
-          </button>
+          />
         </form>
       </dialog>
       <div className="board-caption">
@@ -375,10 +374,23 @@ export function BoardPage({ store }: { store: BoardStore }) {
           {t.metres}
         </span>
       </div>
-      <p className="board-rule">{t.ruleNotes[state.formatId]}</p>
-      <p className="board-keyboard" id="board-keyboard">
-        {t.keyboardHint}
+      <p className="board-notice">
+        <Icon name="info" />
+        {t.noSaveShort}
       </p>
+      <p className="board-rule">{t.ruleNotes[state.formatId]}</p>
+      <details className="board-guide">
+        <summary>
+          <Icon name="help" />
+          {t.boardHelp}
+        </summary>
+        <p>{t.iconHelp}</p>
+        <p>{t.noSave}</p>
+        <p>{w.annotationKeys}</p>
+        <p className="board-keyboard" id="board-keyboard">
+          {t.keyboardHint}
+        </p>
+      </details>
       <dialog
         className="board-settings"
         id="board-settings"
@@ -387,22 +399,22 @@ export function BoardPage({ store }: { store: BoardStore }) {
       >
         <div className="board-settings-heading">
           <h2 id="board-settings-title">{t.settings}</h2>
-          <button
+          <IconButton
+            icon="close"
+            label={t.closeSettings}
             className="secondary"
-            aria-label={t.closeSettings}
+
             onClick={() => dialogRef.current?.close()}
-          >
-            {t.closeSettings}
-          </button>
+          />
         </div>
         <BoardOptions store={store} />
-        <button
+        <IconButton
+          icon="close"
+          label={t.closeSettings}
           className="secondary board-settings-close"
-          aria-label={t.closeSettings}
+
           onClick={() => dialogRef.current?.close()}
-        >
-          {t.closeSettings}
-        </button>
+        />
       </dialog>
     </section>
   );

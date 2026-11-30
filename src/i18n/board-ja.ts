@@ -2,6 +2,10 @@ import type { BoardPiece, FormatId } from '../domain/board/model';
 import type { Formation } from '../domain/board/formations';
 export const boardJa = {
   title: 'サッカーボード',
+  noSaveShort: '再読み込みで配置・書き込みは戻ります。',
+  boardHelp: '操作のヒント',
+  iconHelp:
+    '歯車で人数・配置、レイヤーで表示、パレットで色・太さを変えます。ボタンにマウスを重ねるか、Tabで選ぶと名前が出ます。',
   open: 'ボードを開く',
   homeScreen: 'ホーム',
   formats: {

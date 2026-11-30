@@ -58,6 +58,11 @@ export async function generateNotices() {
         entry.text.trim()
       );
     });
+  // 実際に同梱するアイコン素材のライセンスも配布物に含める。
+  notices.push(
+    'Material Symbols Rounded — Google\nLicense: Apache-2.0\nSource: https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7\n\n' +
+      (await readFile('third_party/material-symbols/LICENSE', 'utf8')).trim(),
+  );
   await writeFile(
     'dist/THIRD-PARTY-NOTICES.txt',
     notices.join('\n\n' + '='.repeat(72) + '\n\n') + '\n',

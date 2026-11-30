@@ -1,3 +1,4 @@
+import { IconButton } from '../ui/Icon';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { BoardStore } from '../board/store';
 import { formats } from '../data/board';
@@ -123,19 +124,21 @@ function TeamOptions({
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <button
+        <IconButton
+          icon="save"
+          label={teamName + '：' + t.saveFormation}
           type="submit"
           className="secondary"
-          aria-label={teamName + '：' + t.saveFormation}
+
           disabled={busy || !ready}
-        >
-          {t.saveFormation}
-        </button>
+        />
       </form>
       {saved && (
-        <button
+        <IconButton
+          icon="delete"
+          label={teamName + '：' + t.deleteFormation}
           className="secondary"
-          aria-label={teamName + '：' + t.deleteFormation}
+
           disabled={busy || !ready}
           onClick={async () => {
             if (!window.confirm(t.deleteConfirm)) return;
@@ -152,9 +155,7 @@ function TeamOptions({
               setBusy(false);
             }
           }}
-        >
-          {t.deleteFormation}
-        </button>
+        />
       )}
       <p role={failed ? 'alert' : 'status'}>{status}</p>
     </fieldset>
@@ -284,9 +285,12 @@ function PitchOptions({ store }: { store: BoardStore }) {
             {t.offsideSetting}
           </label>
         )}
-        <button type="submit" className="secondary" aria-label={t.applyPitch}>
-          {t.applyPitch}
-        </button>
+        <IconButton
+          icon="check"
+          label={t.applyPitch}
+          type="submit"
+          className="secondary"
+        />
         <p role={failed ? 'alert' : 'status'}>{message}</p>
       </form>
       <label>
@@ -312,13 +316,13 @@ function PitchOptions({ store }: { store: BoardStore }) {
         {t.directionLabel}：
         {state.homeAttacksRight ? t.directionRight : t.directionLeft}
       </p>
-      <button
+      <IconButton
+        icon="restart_alt"
+        label={t.flip}
         className="secondary"
-        aria-label={t.flip}
+
         onClick={() => store.flipDirection()}
-      >
-        {t.flip}
-      </button>
+      />
     </fieldset>
   );
 }

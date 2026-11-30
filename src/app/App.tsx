@@ -1,10 +1,11 @@
+import { Icon } from '../ui/Icon';
+import { boardJa } from '../i18n/board-ja';
 import { useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { ja } from '../i18n/ja';
 import { PenTrial } from './PenTrial';
 import { BoardPage } from './BoardPage';
 import { BoardStore } from '../board/store';
-import { boardJa } from '../i18n/board-ja';
 
 export function App() {
   const readRoute = () =>
@@ -43,12 +44,13 @@ export function App() {
         {route === 'board' ? (
           <>
             <a
-              className="button-link board-back"
+              className="button-link board-back material-icon-link"
               href="#"
               aria-label={ja.backHome}
+              title={ja.backHome}
             >
-              <span className="board-back-full">{ja.backHome}</span>
-              <span className="board-back-short">{boardJa.homeScreen}</span>
+              <Icon name="home" />
+              <span className="visually-hidden">{ja.backHome}</span>
             </a>
             <BoardPage store={boardStore} />
           </>
