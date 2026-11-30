@@ -1,0 +1,26 @@
+{
+  "id": "F5",
+  "players": 5,
+  "lengthM": 40,
+  "widthM": 20,
+  "goalWidthM": 3,
+  "goalHeightM": 2,
+  "goalDepthM": 1.5,
+  "offsideEnabled": false,
+  "markings": {
+    "kind": "FUTSAL",
+    "centerRadiusM": 3,
+    "cornerRadiusM": 0.25,
+    "penaltyDepthM": 6,
+    "penaltySideM": 0,
+    "penaltyMarkM": 6,
+    "penaltyArcM": 0,
+    "goalAreaDepthM": 0,
+    "goalAreaSideM": 0,
+    "secondPenaltyMarkM": 10,
+    "penaltyJoinWidthM": 3.16,
+    "substitutionStartM": 5,
+    "substitutionLengthM": 5
+  },
+  "source": "JFA フットサル競技規則 2025/26（SPEC.md 5.1）"
+}

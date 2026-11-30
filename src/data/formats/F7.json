@@ -1,0 +1,26 @@
+{
+  "id": "F7",
+  "players": 7,
+  "lengthM": 55,
+  "widthM": 40,
+  "goalWidthM": 5,
+  "goalHeightM": 2.15,
+  "goalDepthM": 1.5,
+  "offsideEnabled": true,
+  "markings": {
+    "kind": "FOOTBALL",
+    "centerRadiusM": 5.6000000000000005,
+    "cornerRadiusM": 0.8,
+    "penaltyDepthM": 9.705882352941178,
+    "penaltySideM": 9.600000000000001,
+    "penaltyMarkM": 6.470588235294118,
+    "penaltyArcM": 5.6000000000000005,
+    "goalAreaDepthM": 3.235294117647059,
+    "goalAreaSideM": 3.2,
+    "secondPenaltyMarkM": 0,
+    "penaltyJoinWidthM": 0,
+    "substitutionStartM": 0,
+    "substitutionLengthM": 4.852941176470589
+  },
+  "source": "8人制から縮小した目安（SPEC.md 5.1）。大会規定を優先。"
+}
