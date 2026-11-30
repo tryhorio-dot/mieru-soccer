@@ -9,9 +9,9 @@ export const ja = {
   titleFirst: 'みて、うごかして、',
   titleSecond: 'サッカーがわかる。',
   intro: '「ここに うごいたら どうなる？」を、いっしょに考える場所。',
-  milestone: 'コマを動かしてみましょう',
+  milestone: 'コマと線で考えてみましょう',
   milestoneDetail:
-    '人数やならび方を変えたり、ボードを拡大したりして、いっしょに考えてみましょう。',
+    'コマを動かし、矢印や丸を書いて、いっしょに考えてみましょう。指で書くときは「指・マウスでも描く」をオンにします。',
   installHelp: 'ホーム画面への追加方法',
   closeHelp: '閉じる',
   chromeHelp:

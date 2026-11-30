@@ -1,3 +1,7 @@
+import { AnnotationInput } from './annotation-input';
+import { drawAnnotations } from '../render/annotation-renderer';
+import { isEraser } from '../../domain/pen';
+import { translateAnnotation } from '../../domain/board/annotations';
 import {
   boundPosition,
   hitPiece,
@@ -24,6 +28,8 @@ type NavigationGesture = {
   preview: Camera;
 };
 export class BoardInput {
+  private ink: AnnotationInput;
+  private inkContext: CanvasRenderingContext2D;
   private pitchContext: CanvasRenderingContext2D;
   private piecesContext: CanvasRenderingContext2D;
   private view: Viewport | undefined;
@@ -41,11 +47,22 @@ export class BoardInput {
     private canvas: HTMLCanvasElement,
     private store: BoardStore,
     private layout: (view: Viewport) => void,
+    private inkCanvas: HTMLCanvasElement,
+    requestText: (point: Point) => void,
   ) {
     const pitchContext = pitch.getContext('2d', { alpha: false });
     const piecesContext = canvas.getContext('2d', { desynchronized: true });
-    if (!pitchContext || !piecesContext)
+    const inkContext = inkCanvas.getContext('2d', { desynchronized: true });
+    if (!pitchContext || !piecesContext || !inkContext)
       throw new Error('Canvas 2D を利用できません');
+    this.inkContext = inkContext;
+    this.ink = new AnnotationInput(
+      store,
+      () => this.view,
+      (e) => this.local(e),
+      () => this.schedule(),
+      requestText,
+    );
     this.pitchContext = pitchContext;
     this.piecesContext = piecesContext;
     this.listen('pointerdown', this.down);
@@ -53,6 +70,8 @@ export class BoardInput {
     this.listen('pointerup', this.up);
     this.listen('pointercancel', this.cancel);
     this.listen('lostpointercapture', this.cancel);
+    this.listen('pointerenter', this.observePen);
+    this.listen('pointerleave', this.observePen);
     const context = (event: Event) => event.preventDefault();
     canvas.addEventListener('contextmenu', context);
     canvas.addEventListener('wheel', this.wheel, { passive: false });
@@ -78,6 +97,11 @@ export class BoardInput {
           this.active = undefined;
           this.blocked = this.contacts.size > 0;
         }
+        if (
+          before.annotations !== next.annotations ||
+          before.drawing !== next.drawing
+        )
+          this.ink.cancel(before.drawing === next.drawing);
         const geometryChanged =
           before.pitch !== next.pitch ||
           before.camera !== next.camera ||
@@ -85,6 +109,7 @@ export class BoardInput {
           before.homeAttacksRight !== next.homeAttacksRight;
         before = next;
         if (geometryChanged) {
+          this.ink.cancel();
           this.gesture = undefined;
           this.active = undefined;
           this.refreshView();
@@ -106,6 +131,7 @@ export class BoardInput {
     this.cleanups.forEach((cleanup) => cleanup());
     this.observer.disconnect();
     this.contacts.clear();
+    this.ink.dispose();
     cancelAnimationFrame(this.frame);
   }
   setPanMode(value: boolean) {
@@ -128,6 +154,7 @@ export class BoardInput {
   }
   private resize = () => {
     this.active = undefined;
+    this.ink.cancel();
     this.gesture = undefined;
     this.blocked = this.contacts.size > 0;
     this.refreshView();
@@ -138,6 +165,7 @@ export class BoardInput {
     for (const [canvas, context] of [
       [this.pitch, this.pitchContext],
       [this.canvas, this.piecesContext],
+      [this.inkCanvas, this.inkContext],
     ] as const) {
       canvas.width = Math.round(rect.width * dpr);
       canvas.height = Math.round(rect.height * dpr);
@@ -169,6 +197,12 @@ export class BoardInput {
     const pieces = this.active
       ? movePiece(state.pieces, this.active.pieceId, this.active.preview)
       : state.pieces;
+    drawAnnotations(
+      this.inkContext,
+      state.drawing.visible ? this.ink.preview() : [],
+      this.view,
+      state.selectedAnnotationId,
+    );
     drawPieces(
       this.piecesContext,
       pieces,
@@ -176,14 +210,51 @@ export class BoardInput {
       state.selectedId,
       this.active?.pieceId,
     );
+    const hover = this.ink.getHover();
+    if (hover) {
+      const p = toScreen(hover.point, this.view),
+        ctx = this.piecesContext;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, hover.eraser ? 12 : 4, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = '#183b30';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   private local(event: { clientX: number; clientY: number }): Point {
     const rect = this.canvas.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
+  private observePen = (event: PointerEvent) => {
+    this.ink.track(event);
+    if (event.pointerType !== 'pen') return;
+    let removed = false;
+    for (const [id, contact] of this.contacts)
+      if (contact.type === 'touch') {
+        removed = true;
+        this.contacts.delete(id);
+        if (this.active?.id === id) this.active = undefined;
+      }
+    if (removed && this.gesture) {
+      this.abortNavigation();
+    }
+    this.blocked = false;
+  };
   private down = (event: PointerEvent) => {
     event.preventDefault();
-    if (event.button !== 0 || !this.view) return;
+    this.observePen(event);
+    if (
+      (event.button !== 0 &&
+        !(event.pointerType === 'pen' && isEraser(event.buttons))) ||
+      !this.view ||
+      this.ink.blocked(event)
+    )
+      return;
     // コマの移動では指の接触幅で除外しない。幅は端末や押し方によって変わる。
     // ペン操作中の指は下の条件で除外する。
     if (
@@ -203,6 +274,7 @@ export class BoardInput {
     if (this.contacts.size === 2) {
       const entries = [...this.contacts];
       this.active = undefined;
+      this.ink.cancel();
       if (entries.every((entry) => entry[1].type === 'touch')) {
         this.gesture = {
           ids: entries.map((entry) => entry[0]),
@@ -220,7 +292,10 @@ export class BoardInput {
       this.blocked = true;
       return;
     }
-    if (this.panMode) {
+    if (
+      this.panMode &&
+      !(event.pointerType === 'pen' && isEraser(event.buttons))
+    ) {
       this.gesture = {
         ids: [event.pointerId],
         start: [point],
@@ -230,8 +305,12 @@ export class BoardInput {
       return;
     }
     const piece = hitPiece(this.store.getSnapshot().pieces, point, this.view);
-    if (!piece) return;
     const world = toWorld(point, this.view);
+    if (this.ink.down(event, world, !!piece)) {
+      this.schedule();
+      return;
+    }
+    if (!piece) return;
     this.store.select(piece.id);
     this.active = {
       id: event.pointerId,
@@ -269,11 +348,14 @@ export class BoardInput {
   }
   private move = (event: PointerEvent) => {
     event.preventDefault();
+    this.observePen(event);
     const contact = this.contacts.get(event.pointerId);
     if (!contact || this.blocked || !event.buttons) return;
     contact.point = this.local(event);
     if (this.gesture) {
       this.updateNavigation();
+      this.schedule();
+    } else if (this.ink.move(event)) {
       this.schedule();
     } else if (this.active?.id === event.pointerId) {
       this.updatePreview(event);
@@ -281,6 +363,7 @@ export class BoardInput {
     }
   };
   private up = (event: PointerEvent) => {
+    this.ink.track(event);
     const contact = this.contacts.get(event.pointerId);
     if (contact) contact.point = this.local(event);
 
@@ -290,6 +373,8 @@ export class BoardInput {
       this.gesture = undefined;
       this.blocked = true;
       this.store.setCamera(camera);
+    } else if (!this.blocked && this.ink.up(event)) {
+      this.schedule();
     } else if (this.active?.id === event.pointerId && !this.blocked) {
       this.updatePreview(event);
       const { pieceId, preview } = this.active;
@@ -301,7 +386,9 @@ export class BoardInput {
     this.schedule();
   };
   private cancel = (event: PointerEvent) => {
+    if (event.type === 'pointercancel') this.ink.track(event);
     if (!this.contacts.has(event.pointerId)) return;
+    if (this.ink.hasPointer(event.pointerId)) this.ink.cancel();
     if (this.active?.id === event.pointerId) this.active = undefined;
     if (this.gesture?.ids.includes(event.pointerId)) {
       this.abortNavigation();
@@ -317,6 +404,7 @@ export class BoardInput {
     this.paintAll();
   }
   private abortAll() {
+    this.ink.resetPointers();
     this.active = undefined;
     this.contacts.clear();
     this.blocked = false;
@@ -347,6 +435,36 @@ export class BoardInput {
           y: this.view.heightPx / 2,
         }),
       );
+  }
+  finishPolygon() {
+    this.ink.finishPolygon();
+  }
+  cancelDrawing() {
+    this.ink.cancel(false);
+  }
+  moveAnnotationWithKey(id: string, key: string, control = false): boolean {
+    const dirs: Record<string, Point> = {
+      ArrowLeft: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+      ArrowUp: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 },
+    };
+    const a = this.store
+        .getSnapshot()
+        .annotations.find((item) => item.id === id),
+      d = dirs[key],
+      v = this.view;
+    if (!a || !d || !v) return false;
+    const origin = toWorld({ x: 0, y: 0 }, v),
+      next = toWorld({ x: d.x * v.scale * 0.5, y: d.y * v.scale * 0.5 }, v),
+      delta = { x: next.x - origin.x, y: next.y - origin.y };
+    if (control && a.type === 'arrow' && a.control)
+      this.store.editAnnotation({
+        ...a,
+        control: { x: a.control.x + delta.x, y: a.control.y + delta.y },
+      });
+    else this.store.editAnnotation(translateAnnotation(a, delta));
+    return true;
   }
   moveWithKey(id: string, key: string): boolean {
     const directions: Record<string, Point> = {

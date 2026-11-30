@@ -1,3 +1,5 @@
+import { drawingDefaults, mapAnnotation } from '../domain/board/annotations';
+import type { Annotation, DrawingOptions } from '../domain/board/annotations';
 import {
   defaultFormation,
   formationFor,
@@ -24,6 +26,76 @@ import type {
 export class BoardStore {
   private snapshot: BoardSnapshot;
   private listeners = new Set<() => void>();
+  private annotationPast: (readonly Annotation[])[] = [];
+  private annotationFuture: (readonly Annotation[])[] = [];
+  setDrawing(patch: Partial<DrawingOptions>) {
+    this.update({
+      ...this.snapshot,
+      drawing: { ...this.snapshot.drawing, ...patch },
+    });
+  }
+  selectAnnotation(id: string | null) {
+    this.update({
+      ...this.snapshot,
+      selectedAnnotationId: id,
+      selectedId: id ? '' : this.snapshot.selectedId,
+    });
+  }
+  setAnnotations(
+    annotations: readonly Annotation[],
+    selectedAnnotationId: string | null = null,
+  ) {
+    const s = this.snapshot;
+    if (annotations === s.annotations) return;
+    this.annotationPast = [...this.annotationPast, s.annotations].slice(-100);
+    this.annotationFuture = [];
+    this.update({
+      ...s,
+      annotations,
+      selectedAnnotationId,
+      selectedId: selectedAnnotationId ? '' : s.selectedId,
+      annotationUndoCount: this.annotationPast.length,
+      annotationRedoCount: 0,
+    });
+  }
+  editAnnotation(annotation: Annotation) {
+    this.setAnnotations(
+      this.snapshot.annotations.map((a) =>
+        a.id === annotation.id ? annotation : a,
+      ),
+      annotation.id,
+    );
+  }
+  deleteAnnotation() {
+    const s = this.snapshot;
+    if (s.selectedAnnotationId)
+      this.setAnnotations(
+        s.annotations.filter((a) => a.id !== s.selectedAnnotationId),
+      );
+  }
+  undoAnnotation(redo = false) {
+    const from = redo ? this.annotationFuture : this.annotationPast,
+      to = redo ? this.annotationPast : this.annotationFuture;
+    const annotations = from.pop();
+    if (!annotations) return;
+    to.push(this.snapshot.annotations);
+    this.update({
+      ...this.snapshot,
+      annotations,
+      selectedAnnotationId: null,
+      annotationUndoCount: this.annotationPast.length,
+      annotationRedoCount: this.annotationFuture.length,
+    });
+  }
+  private transformInk(transform: (p: Point) => Point) {
+    this.annotationPast = this.annotationPast.map((items) =>
+      items.map((a) => mapAnnotation(a, transform)),
+    );
+    this.annotationFuture = this.annotationFuture.map((items) =>
+      items.map((a) => mapAnnotation(a, transform)),
+    );
+    return this.snapshot.annotations.map((a) => mapAnnotation(a, transform));
+  }
   constructor(id: FormatId = 'F8') {
     this.snapshot = this.initial(id, []);
   }
@@ -44,6 +116,11 @@ export class BoardStore {
       savedFormations,
       pieces: initialPieces(pitch, formationFor(id)),
       selectedId: 'ball',
+      annotations: [],
+      selectedAnnotationId: null,
+      drawing: { ...drawingDefaults },
+      annotationUndoCount: 0,
+      annotationRedoCount: 0,
     };
   }
   getSnapshot = () => this.snapshot;
@@ -62,7 +139,11 @@ export class BoardStore {
       this.snapshot.selectedId !== id &&
       this.snapshot.pieces.some((piece) => piece.id === id)
     )
-      this.update({ ...this.snapshot, selectedId: id });
+      this.update({
+        ...this.snapshot,
+        selectedId: id,
+        selectedAnnotationId: null,
+      });
   }
   move(id: string, point: Point) {
     this.update({
@@ -92,6 +173,10 @@ export class BoardStore {
     this.update({
       ...s,
       homeAttacksRight,
+      annotations: this.transformInk((p) => ({
+        x: s.pitch.lengthM - p.x,
+        y: p.y,
+      })),
       pieces: s.pieces.map((piece) => ({
         ...piece,
         x: s.pitch.lengthM - piece.x,
@@ -194,6 +279,10 @@ export class BoardStore {
     this.update({
       ...s,
       pitch,
+      annotations: this.transformInk((p) => ({
+        x: (p.x * pitch.lengthM) / s.pitch.lengthM,
+        y: (p.y * pitch.widthM) / s.pitch.widthM,
+      })),
       pieces: rescalePieces(s.pieces, s.pitch, pitch),
       camera: initialCamera(pitch, s.viewMode, s.homeAttacksRight),
     });
@@ -201,7 +290,18 @@ export class BoardStore {
   reset(id?: FormatId) {
     const s = this.snapshot;
     if (id) {
-      this.update(this.initial(id, s.savedFormations));
+      const next = this.initial(id, s.savedFormations);
+      const annotations = this.transformInk((p) => ({
+        x: (p.x * next.pitch.lengthM) / s.pitch.lengthM,
+        y: (p.y * next.pitch.widthM) / s.pitch.widthM,
+      }));
+      this.update({
+        ...next,
+        annotations,
+        drawing: s.drawing,
+        annotationUndoCount: this.annotationPast.length,
+        annotationRedoCount: this.annotationFuture.length,
+      });
       return;
     }
     let pieces = s.pieces

@@ -60,6 +60,11 @@ export interface BoardSnapshot {
   formatId: FormatId;
   pieces: readonly BoardPiece[];
   selectedId: string;
+  annotations: readonly import('./annotations').Annotation[];
+  selectedAnnotationId: string | null;
+  drawing: import('./annotations').DrawingOptions;
+  annotationUndoCount: number;
+  annotationRedoCount: number;
 }
 export function initialPieces(
   format: PitchFormat,

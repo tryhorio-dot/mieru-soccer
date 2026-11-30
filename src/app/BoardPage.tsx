@@ -1,3 +1,7 @@
+import { ToolPalette, WritingOptions } from './WritingTools';
+import { writingJa as w } from '../i18n/writing-ja';
+import { annotationBounds } from '../domain/board/annotations';
+import type { Point } from '../domain/board/model';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BoardStore } from '../board/store';
 import { BoardInput } from '../board/input/board-input';
@@ -11,6 +15,10 @@ export function BoardPage({ store }: { store: BoardStore }) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const pitchRef = useRef<HTMLCanvasElement>(null),
     piecesRef = useRef<HTMLCanvasElement>(null);
+  const inkRef = useRef<HTMLCanvasElement>(null),
+    textDialogRef = useRef<HTMLDialogElement>(null);
+  const [textPoint, setTextPoint] = useState<Point>({ x: 0, y: 0 }),
+    [textValue, setTextValue] = useState('');
   const controlRef = useRef<BoardInput | null>(null),
     dialogRef = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<Viewport | null>(null),
@@ -18,7 +26,7 @@ export function BoardPage({ store }: { store: BoardStore }) {
     [panMode, setPanMode] = useState(false);
   const format = state.pitch;
   useEffect(() => {
-    if (!pitchRef.current || !piecesRef.current) return;
+    if (!pitchRef.current || !piecesRef.current || !inkRef.current) return;
     let control: BoardInput;
     try {
       control = new BoardInput(
@@ -26,6 +34,12 @@ export function BoardPage({ store }: { store: BoardStore }) {
         piecesRef.current,
         store,
         setView,
+        inkRef.current,
+        (point) => {
+          setTextPoint(point);
+          setTextValue('');
+          textDialogRef.current?.showModal();
+        },
       );
     } catch {
       let mounted = true;
@@ -46,7 +60,28 @@ export function BoardPage({ store }: { store: BoardStore }) {
     controlRef.current?.setPanMode(panMode);
   }, [panMode]);
   return (
-    <section className="board-page" aria-labelledby="board-title">
+    <section
+      className="board-page"
+      aria-labelledby="board-title"
+      onKeyDown={(event) => {
+        if (
+          event.target instanceof HTMLInputElement ||
+          event.target instanceof HTMLTextAreaElement ||
+          event.target instanceof HTMLSelectElement
+        )
+          return;
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'y')
+        ) {
+          event.preventDefault();
+          store.undoAnnotation(
+            event.shiftKey || event.key.toLowerCase() === 'y',
+          );
+        }
+        if (event.key === 'Escape') controlRef.current?.cancelDrawing();
+      }}
+    >
       <div className="board-toolbar">
         <h1 id="board-title">{t.title}</h1>
         <div className="board-tools">
@@ -130,57 +165,189 @@ export function BoardPage({ store }: { store: BoardStore }) {
           {t.panShort}
         </button>
       </div>
-      <div
-        className={'board-stage' + (panMode ? ' board-panning' : '')}
-        data-rotation={view?.rotated ? 'portrait' : 'landscape'}
-      >
-        {failed ? (
-          <p role="alert">{t.canvasError}</p>
-        ) : (
-          <>
-            <canvas ref={pitchRef} aria-hidden="true" className="board-pitch" />
-            <canvas
-              ref={piecesRef}
-              aria-label={t.padLabel}
-              aria-describedby="board-keyboard"
-              role="img"
-              tabIndex={-1}
-              onKeyDown={(event) => {
-                if (
-                  controlRef.current?.moveWithKey(state.selectedId, event.key)
-                )
-                  event.preventDefault();
-              }}
-            />
-            <div className="board-piece-targets">
-              {view &&
-                state.pieces
-                  .filter((piece) => visiblePoint(piece, view))
-                  .map((piece) => {
-                    const point = toScreen(piece, view);
+      <WritingOptions store={store} />
+      <div className={'board-editor tools-' + state.drawing.side}>
+        <ToolPalette
+          store={store}
+          finish={() => controlRef.current?.finishPolygon()}
+          cancel={() => controlRef.current?.cancelDrawing()}
+          choose={() => setPanMode(false)}
+        />
+        <div
+          className={'board-stage' + (panMode ? ' board-panning' : '')}
+          data-rotation={view?.rotated ? 'portrait' : 'landscape'}
+        >
+          {failed ? (
+            <p role="alert">{t.canvasError}</p>
+          ) : (
+            <>
+              <canvas
+                ref={pitchRef}
+                aria-hidden="true"
+                className="board-pitch"
+              />
+              <canvas ref={inkRef} aria-hidden="true" className="board-ink" />
+              <canvas
+                ref={piecesRef}
+                aria-label={t.padLabel}
+                aria-describedby="board-keyboard"
+                role="img"
+                tabIndex={-1}
+                onKeyDown={(event) => {
+                  if (
+                    controlRef.current?.moveWithKey(state.selectedId, event.key)
+                  )
+                    event.preventDefault();
+                }}
+              />
+              <div className="board-piece-targets">
+                {view &&
+                  state.pieces
+                    .filter((piece) => visiblePoint(piece, view))
+                    .map((piece) => {
+                      const point = toScreen(piece, view);
 
+                      return (
+                        <button
+                          key={piece.id}
+                          className="board-piece-target"
+                          aria-label={pieceLabel(piece)}
+                          aria-pressed={state.selectedId === piece.id}
+                          style={{ left: point.x, top: point.y }}
+                          onFocus={() => store.select(piece.id)}
+                          onClick={() => store.select(piece.id)}
+                          onKeyDown={(event) => {
+                            if (
+                              controlRef.current?.moveWithKey(
+                                piece.id,
+                                event.key,
+                              )
+                            )
+                              event.preventDefault();
+                          }}
+                        />
+                      );
+                    })}
+              </div>
+              <div className="board-piece-targets">
+                {view &&
+                  state.drawing.visible &&
+                  state.annotations.map((a, i) => {
+                    const b = annotationBounds(a),
+                      point = toScreen(
+                        {
+                          x: (b.left + b.right) / 2,
+                          y: (b.top + b.bottom) / 2,
+                        },
+                        view,
+                      );
                     return (
                       <button
-                        key={piece.id}
+                        key={a.id}
                         className="board-piece-target"
-                        aria-label={pieceLabel(piece)}
-                        aria-pressed={state.selectedId === piece.id}
                         style={{ left: point.x, top: point.y }}
-                        onFocus={() => store.select(piece.id)}
-                        onClick={() => store.select(piece.id)}
-                        onKeyDown={(event) => {
-                          if (
-                            controlRef.current?.moveWithKey(piece.id, event.key)
+                        aria-label={w.types[a.type] + ' ' + (i + 1)}
+                        aria-pressed={state.selectedAnnotationId === a.id}
+                        onFocus={() => store.selectAnnotation(a.id)}
+                        onClick={() => store.selectAnnotation(a.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Delete' || e.key === 'Backspace') {
+                            e.preventDefault();
+                            store.deleteAnnotation();
+                          } else if (
+                            controlRef.current?.moveAnnotationWithKey(
+                              a.id,
+                              e.key,
+                            )
                           )
-                            event.preventDefault();
+                            e.preventDefault();
                         }}
                       />
                     );
                   })}
-            </div>
-          </>
-        )}
+                {view &&
+                  state.drawing.visible &&
+                  state.annotations.map((a) => {
+                    if (
+                      a.id !== state.selectedAnnotationId ||
+                      a.type !== 'arrow' ||
+                      !a.control
+                    )
+                      return null;
+                    const p = toScreen(a.control, view);
+                    return (
+                      <button
+                        key={a.id + '-control'}
+                        className="board-piece-target"
+                        style={{ left: p.x, top: p.y }}
+                        aria-label={w.control}
+                        onKeyDown={(e) => {
+                          if (
+                            controlRef.current?.moveAnnotationWithKey(
+                              a.id,
+                              e.key,
+                              true,
+                            )
+                          )
+                            e.preventDefault();
+                        }}
+                      />
+                    );
+                  })}
+              </div>
+            </>
+          )}
+        </div>
       </div>
+      <p className="board-keyboard">{w.annotationKeys}</p>
+      <dialog
+        ref={textDialogRef}
+        className="board-settings"
+        aria-labelledby="writing-text-title"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const text = textValue.trim();
+            if (!text) return;
+            const o = store.getSnapshot().drawing;
+            const a = {
+              id: 'ink-' + crypto.randomUUID(),
+              type: 'text' as const,
+              pos: textPoint,
+              text,
+              size: o.textSize,
+              color: o.color,
+              widthM: o.widthM,
+            };
+            store.setAnnotations([...store.getSnapshot().annotations, a], a.id);
+            textDialogRef.current?.close();
+          }}
+        >
+          <h2 id="writing-text-title">{w.textTitle}</h2>
+          <label>
+            {w.text}
+            <input
+              aria-label={w.text}
+              autoFocus
+              required
+              maxLength={80}
+              value={textValue}
+              onChange={(e) => setTextValue(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="secondary">
+            {w.place}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => textDialogRef.current?.close()}
+          >
+            {w.close}
+          </button>
+        </form>
+      </dialog>
       <div className="board-caption">
         <span>
           {t.formats[state.formatId]} · {format.lengthM} × {format.widthM}
