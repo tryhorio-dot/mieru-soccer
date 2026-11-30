@@ -60,8 +60,16 @@ export class BoardInput {
     private overlayCanvas: HTMLCanvasElement,
   ) {
     const pitchContext = pitch.getContext('2d', { alpha: false });
-    const piecesContext = canvas.getContext('2d', { desynchronized: true });
-    const inkContext = inkCanvas.getContext('2d', { desynchronized: true });
+    // 透明な複数レイヤーは通常の合成描画を使う。低遅延描画はChromeの一部環境で
+    // 下の芝生を黒く覆うことがある（Chromium issue 450752884）。
+    const piecesContext = canvas.getContext('2d', {
+      alpha: true,
+      desynchronized: false,
+    });
+    const inkContext = inkCanvas.getContext('2d', {
+      alpha: true,
+      desynchronized: false,
+    });
     const overlayContext = overlayCanvas.getContext('2d');
     if (!pitchContext || !piecesContext || !inkContext || !overlayContext)
       throw new Error('Canvas 2D を利用できません');
