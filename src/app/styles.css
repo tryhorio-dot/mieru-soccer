@@ -623,3 +623,208 @@ footer small {
     height: max(340px, calc(100dvh - 340px));
   }
 }
+.board-shell {
+  position: relative;
+}
+.board-shell .board-back {
+  position: absolute;
+  top: 14px;
+  right: 110px;
+  margin: 0;
+  min-height: 48px;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+.board-back-short {
+  display: none;
+}
+.board-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.board-navigation button {
+  min-height: 48px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.board-navigation .zoom-button {
+  min-width: 48px;
+  padding: 8px;
+  font-size: 20px;
+}
+.board-navigation output {
+  width: 3em;
+  text-align: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.board-navigation button[aria-pressed='true'] {
+  background: #145c43;
+  color: white;
+}
+.board-panning canvas {
+  cursor: grab;
+}
+.board-panning canvas:active {
+  cursor: grabbing;
+}
+.board-settings {
+  width: min(920px, calc(100% - 32px));
+  max-height: 88dvh;
+  padding: 24px;
+  border: 1px solid #728d7f;
+  border-radius: 16px;
+  color: #183b30;
+  background: #f4f8f6;
+}
+.board-settings::backdrop {
+  background: #102d2877;
+}
+.board-settings-heading {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.board-settings-heading h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.board-settings label {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+  font-size: 16px;
+}
+.board-settings input,
+.board-settings select {
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  border: 1px solid #728d7f;
+  border-radius: 8px;
+  padding: 12px;
+  font: inherit;
+  font-size: 16px;
+  color: #183b30;
+  background: white;
+}
+.board-settings select {
+  padding-right: 32px;
+}
+.teams-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.board-settings fieldset {
+  min-width: 0;
+  margin: 0 0 24px;
+  border: 1px solid #a5bdb0;
+  border-radius: 12px;
+  padding: 16px;
+  background: white;
+}
+.board-settings legend {
+  font-weight: 700;
+  padding: 0 8px;
+}
+.options-hint {
+  color: #435e52;
+  font-size: 14px;
+}
+.formation-description {
+  color: #145c43;
+  font-size: 16px;
+}
+.pitch-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 20px;
+}
+.board-settings .option-check {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+}
+.board-settings .option-check input {
+  width: 22px;
+  min-height: 22px;
+  height: 22px;
+  accent-color: #145c43;
+}
+.board-settings-close {
+  display: block;
+  margin-left: auto;
+}
+.board-settings [role='alert'] {
+  color: #9b291d;
+}
+@media (max-width: 600px) {
+  .teams-options {
+    grid-template-columns: 1fr;
+  }
+  .board-settings {
+    padding: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .board-shell .header .stage {
+    display: none;
+  }
+  .board-shell .board-back {
+    right: 16px;
+  }
+  .board-back-full,
+  .board-format-label {
+    display: none;
+  }
+  .board-back-short {
+    display: inline;
+  }
+  .board-tools {
+    gap: 8px;
+  }
+  .board-tools select {
+    width: 146px;
+  }
+  .board-tools button {
+    padding: 12px;
+  }
+  .board-navigation button {
+    padding: 8px;
+  }
+  .board-stage {
+    height: max(340px, calc(100dvh - 340px));
+  }
+  .pitch-numbers {
+    grid-template-columns: 1fr;
+  }
+}
+.board-settings {
+  overscroll-behavior: contain;
+}
+.board-settings select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23183b30' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+@media (max-width: 480px) {
+  .board-navigation {
+    gap: 4px;
+  }
+  .board-navigation button {
+    padding: 8px 6px;
+  }
+}

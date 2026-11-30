@@ -1,5 +1,7 @@
 import type { BoardPiece, Point } from './model';
 export interface Viewport {
+  zoom: number;
+  bounds: { left: number; right: number; top: number; bottom: number };
   widthPx: number;
   heightPx: number;
   scale: number;
@@ -28,6 +30,8 @@ export function createViewport(
   const worldHeight = (rotated ? lengthM : widthM) + marginM * 2;
   const scale = Math.min(widthPx / worldWidth, heightPx / worldHeight);
   return {
+    zoom: 1,
+    bounds: { left: -5, right: lengthM + 5, top: -5, bottom: widthM + 5 },
     widthPx,
     heightPx,
     scale,
@@ -56,12 +60,12 @@ export function boundPosition(point: Point, view: Viewport): Point {
   const insetM = 16 / view.scale;
   return {
     x: Math.max(
-      -view.marginM + insetM,
-      Math.min(view.lengthM + view.marginM - insetM, point.x),
+      view.bounds.left + insetM,
+      Math.min(view.bounds.right - insetM, point.x),
     ),
     y: Math.max(
-      -view.marginM + insetM,
-      Math.min(view.widthM + view.marginM - insetM, point.y),
+      view.bounds.top + insetM,
+      Math.min(view.bounds.bottom - insetM, point.y),
     ),
   };
 }
@@ -75,6 +79,13 @@ export function hitPiece(
     nearestDistance = 24;
   for (const piece of pieces) {
     const screen = toScreen(piece, view);
+    if (
+      piece.x < view.bounds.left ||
+      piece.x > view.bounds.right ||
+      piece.y < view.bounds.top ||
+      piece.y > view.bounds.bottom
+    )
+      continue;
     const distance = Math.hypot(point.x - screen.x, point.y - screen.y);
     if (distance <= nearestDistance) {
       nearest = piece;

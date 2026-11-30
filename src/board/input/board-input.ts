@@ -1,29 +1,41 @@
-import { formats } from '../../data/board';
 import {
   boundPosition,
-  createViewport,
   hitPiece,
   toScreen,
   toWorld,
 } from '../../domain/board/viewport';
+import {
+  boardViewport,
+  cameraFor,
+  gestureCamera,
+  panCamera,
+  zoomCamera,
+} from '../../domain/board/navigation';
 import type { Viewport } from '../../domain/board/viewport';
-import type { Point } from '../../domain/board/model';
+import type { Camera, Point } from '../../domain/board/model';
 import { movePiece } from '../../domain/board/model';
 import { drawPitch, drawPieces } from '../render/board-renderer';
 import { BoardStore } from '../store';
-
+type Contact = { point: Point; type: string };
+type NavigationGesture = {
+  ids: number[];
+  start: Point[];
+  view: Viewport;
+  preview: Camera;
+};
 export class BoardInput {
   private pitchContext: CanvasRenderingContext2D;
   private piecesContext: CanvasRenderingContext2D;
   private view: Viewport | undefined;
   private active:
     { id: number; pieceId: string; offset: Point; preview: Point } | undefined;
-  private contacts = new Set<number>();
+  private contacts = new Map<number, Contact>();
+  private gesture: NavigationGesture | undefined;
   private blocked = false;
+  private panMode = false;
   private frame = 0;
   private observer: ResizeObserver;
   private cleanups: (() => void)[] = [];
-  private formatId;
   constructor(
     private pitch: HTMLCanvasElement,
     private canvas: HTMLCanvasElement,
@@ -36,7 +48,6 @@ export class BoardInput {
       throw new Error('Canvas 2D を利用できません');
     this.pitchContext = pitchContext;
     this.piecesContext = piecesContext;
-    this.formatId = store.getSnapshot().formatId;
     this.listen('pointerdown', this.down);
     this.listen('pointermove', this.move);
     this.listen('pointerup', this.up);
@@ -44,30 +55,40 @@ export class BoardInput {
     this.listen('lostpointercapture', this.cancel);
     const context = (event: Event) => event.preventDefault();
     canvas.addEventListener('contextmenu', context);
-    this.cleanups.push(() =>
-      canvas.removeEventListener('contextmenu', context),
+    canvas.addEventListener('wheel', this.wheel, { passive: false });
+    this.cleanups.push(
+      () => canvas.removeEventListener('contextmenu', context),
+      () => canvas.removeEventListener('wheel', this.wheel),
     );
     const blur = () => this.abortAll();
-    window.addEventListener('blur', blur);
     const visibility = () => {
       if (document.hidden) this.abortAll();
     };
+    window.addEventListener('blur', blur);
     document.addEventListener('visibilitychange', visibility);
     this.cleanups.push(
       () => window.removeEventListener('blur', blur),
       () => document.removeEventListener('visibilitychange', visibility),
     );
-    let previousPieces = store.getSnapshot().pieces;
+    let before = store.getSnapshot();
     this.cleanups.push(
       store.subscribe(() => {
-        if (this.active && previousPieces !== store.getSnapshot().pieces) {
+        const next = store.getSnapshot();
+        if (before.pieces !== next.pieces && this.active) {
           this.active = undefined;
           this.blocked = this.contacts.size > 0;
         }
-        previousPieces = store.getSnapshot().pieces;
-        if (this.formatId !== store.getSnapshot().formatId) {
-          this.formatId = store.getSnapshot().formatId;
-          this.resize();
+        const geometryChanged =
+          before.pitch !== next.pitch ||
+          before.camera !== next.camera ||
+          before.viewMode !== next.viewMode ||
+          before.homeAttacksRight !== next.homeAttacksRight;
+        before = next;
+        if (geometryChanged) {
+          this.gesture = undefined;
+          this.active = undefined;
+          this.refreshView();
+          this.paintAll();
         } else this.schedule();
       }),
     );
@@ -84,21 +105,36 @@ export class BoardInput {
   dispose() {
     this.cleanups.forEach((cleanup) => cleanup());
     this.observer.disconnect();
-    this.abortAll();
+    this.contacts.clear();
     cancelAnimationFrame(this.frame);
   }
-  private resize = () => {
+  setPanMode(value: boolean) {
+    if (value === this.panMode) return;
+    this.abortAll();
+    this.panMode = value;
+  }
+  private refreshView(camera?: Camera) {
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    this.active = undefined;
-    const format = formats[this.store.getSnapshot().formatId];
-    this.view = createViewport(
+    const state = this.store.getSnapshot();
+    this.view = boardViewport(
       rect.width,
       rect.height,
-      format.lengthM,
-      format.widthM,
+      state.pitch,
+      state.viewMode,
+      state.homeAttacksRight,
+      camera ?? state.camera,
     );
-    const dpr = window.devicePixelRatio || 1;
+  }
+  private resize = () => {
+    this.active = undefined;
+    this.gesture = undefined;
+    this.blocked = this.contacts.size > 0;
+    this.refreshView();
+    const rect = this.canvas.getBoundingClientRect(),
+      dpr = window.devicePixelRatio || 1;
+    if (!rect.width || !rect.height) return;
+
     for (const [canvas, context] of [
       [this.pitch, this.pitchContext],
       [this.canvas, this.piecesContext],
@@ -107,18 +143,24 @@ export class BoardInput {
       canvas.height = Math.round(rect.height * dpr);
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    drawPitch(this.pitchContext, format, this.view);
-    // Canvas のサイズ変更で画面が消去されるため、コマも同じ処理内で描き直す。
     cancelAnimationFrame(this.frame);
     this.frame = 0;
+    this.paintAll();
+  };
+  private paintAll() {
+    if (!this.view) return;
+    drawPitch(this.pitchContext, this.store.getSnapshot().pitch, this.view);
     this.render();
     this.layout(this.view);
-  };
+  }
   private schedule() {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      this.render();
+      if (this.gesture) {
+        this.refreshView(this.gesture.preview);
+        this.paintAll();
+      } else this.render();
     });
   }
   private render() {
@@ -135,38 +177,65 @@ export class BoardInput {
       this.active?.pieceId,
     );
   }
-  private local(event: PointerEvent): Point {
+  private local(event: { clientX: number; clientY: number }): Point {
     const rect = this.canvas.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
   private down = (event: PointerEvent) => {
     event.preventDefault();
-    if (event.button !== 0 || !this.view) return;
-    this.contacts.add(event.pointerId);
-    try {
-      this.canvas.setPointerCapture(event.pointerId);
-    } catch {
-      /* 合成イベントなど capture 不可の場合も盤面内で扱う */
-    }
-    if (this.contacts.size > 1) {
-      this.active = undefined;
-      this.blocked = true;
-      this.schedule();
-      return;
-    }
     if (
-      this.blocked ||
+      event.button !== 0 ||
+      !this.view ||
       (event.pointerType === 'touch' &&
         Math.max(event.width, event.height) >= 32)
     )
       return;
-    const piece = hitPiece(
-      this.store.getSnapshot().pieces,
-      this.local(event),
-      this.view,
-    );
+    if (
+      this.active &&
+      this.contacts.get(this.active.id)?.type === 'pen' &&
+      event.pointerType === 'touch'
+    )
+      return;
+    const point = this.local(event);
+    this.contacts.set(event.pointerId, { point, type: event.pointerType });
+    try {
+      this.canvas.setPointerCapture(event.pointerId);
+    } catch {
+      /* 合成入力では capture できない場合がある */
+    }
+    if (this.blocked) return;
+    if (this.contacts.size === 2) {
+      const entries = [...this.contacts];
+      this.active = undefined;
+      if (entries.every((entry) => entry[1].type === 'touch')) {
+        this.gesture = {
+          ids: entries.map((entry) => entry[0]),
+          start: entries.map((entry) => entry[1].point),
+          view: this.view,
+          preview: cameraFor(this.view),
+        };
+      } else this.blocked = true;
+      this.schedule();
+      return;
+    }
+    if (this.contacts.size > 2) {
+      this.abortNavigation();
+      this.active = undefined;
+      this.blocked = true;
+      return;
+    }
+    if (this.panMode) {
+      this.gesture = {
+        ids: [event.pointerId],
+        start: [point],
+        view: this.view,
+        preview: cameraFor(this.view),
+      };
+      return;
+    }
+    const piece = hitPiece(this.store.getSnapshot().pieces, point, this.view);
     if (!piece) return;
-    const world = toWorld(this.local(event), this.view);
+    const world = toWorld(point, this.view);
     this.store.select(piece.id);
     this.active = {
       id: event.pointerId,
@@ -191,15 +260,61 @@ export class BoardInput {
       this.view,
     );
   }
+  private updateNavigation() {
+    const gesture = this.gesture;
+    if (!gesture) return;
+    const current = gesture.ids.map((id) => this.contacts.get(id)?.point);
+    if (current.some((point) => !point)) return;
+    if (gesture.ids.length === 2)
+      gesture.preview = gestureCamera(
+        gesture.view,
+        [gesture.start[0], gesture.start[1]],
+        [current[0]!, current[1]!],
+      );
+    else
+      gesture.preview = panCamera(gesture.view, {
+        x: current[0]!.x - gesture.start[0].x,
+        y: current[0]!.y - gesture.start[0].y,
+      });
+  }
   private move = (event: PointerEvent) => {
     event.preventDefault();
-    if (this.active?.id !== event.pointerId || this.blocked) return;
-    if (!event.buttons) return;
-    this.updatePreview(event);
-    this.schedule();
+    const contact = this.contacts.get(event.pointerId);
+    if (
+      !contact ||
+      this.blocked ||
+      !event.buttons ||
+      (event.pointerType === 'touch' &&
+        Math.max(event.width, event.height) >= 32)
+    )
+      return;
+    contact.point = this.local(event);
+    if (this.gesture) {
+      this.updateNavigation();
+      this.schedule();
+    } else if (this.active?.id === event.pointerId) {
+      this.updatePreview(event);
+      this.schedule();
+    }
   };
   private up = (event: PointerEvent) => {
-    if (this.active?.id === event.pointerId && !this.blocked) {
+    const contact = this.contacts.get(event.pointerId);
+    if (
+      contact &&
+      !(
+        event.pointerType === 'touch' &&
+        Math.max(event.width, event.height) >= 32
+      )
+    )
+      contact.point = this.local(event);
+
+    if (this.gesture?.ids.includes(event.pointerId) && !this.blocked) {
+      this.updateNavigation();
+      const camera = this.gesture.preview;
+      this.gesture = undefined;
+      this.blocked = true;
+      this.store.setCamera(camera);
+    } else if (this.active?.id === event.pointerId && !this.blocked) {
       this.updatePreview(event);
       const { pieceId, preview } = this.active;
       this.active = undefined;
@@ -210,16 +325,52 @@ export class BoardInput {
     this.schedule();
   };
   private cancel = (event: PointerEvent) => {
+    if (!this.contacts.has(event.pointerId)) return;
     if (this.active?.id === event.pointerId) this.active = undefined;
+    if (this.gesture?.ids.includes(event.pointerId)) {
+      this.abortNavigation();
+      this.blocked = true;
+    }
     this.contacts.delete(event.pointerId);
     if (!this.contacts.size) this.blocked = false;
     this.schedule();
   };
+  private abortNavigation() {
+    this.gesture = undefined;
+    this.refreshView();
+    this.paintAll();
+  }
   private abortAll() {
     this.active = undefined;
     this.contacts.clear();
     this.blocked = false;
-    this.schedule();
+    this.abortNavigation();
+  }
+  private wheel = (event: WheelEvent) => {
+    event.preventDefault();
+    if (!this.view || this.contacts.size) return;
+    const unit =
+      event.deltaMode === 1
+        ? 16
+        : event.deltaMode === 2
+          ? this.view.heightPx
+          : 1;
+    this.store.setCamera(
+      zoomCamera(
+        this.view,
+        Math.exp(-event.deltaY * unit * 0.0015),
+        this.local(event),
+      ),
+    );
+  };
+  zoom(factor: number) {
+    if (this.view)
+      this.store.setCamera(
+        zoomCamera(this.view, factor, {
+          x: this.view.widthPx / 2,
+          y: this.view.heightPx / 2,
+        }),
+      );
   }
   moveWithKey(id: string, key: string): boolean {
     const directions: Record<string, Point> = {
@@ -232,14 +383,28 @@ export class BoardInput {
       piece = this.store.getSnapshot().pieces.find((piece) => piece.id === id);
     if (!direction || !piece || !this.view) return false;
     const screen = toScreen(piece, this.view);
-    const world = toWorld(
-      {
-        x: screen.x + direction.x * this.view.scale * 0.5,
-        y: screen.y + direction.y * this.view.scale * 0.5,
-      },
+    const world = boundPosition(
+      toWorld(
+        {
+          x: screen.x + direction.x * this.view.scale * 0.5,
+          y: screen.y + direction.y * this.view.scale * 0.5,
+        },
+        this.view,
+      ),
       this.view,
     );
-    this.store.move(id, boundPosition(world, this.view));
+    const projected = toScreen(world, this.view);
+    if (
+      projected.x < 24 ||
+      projected.y < 24 ||
+      projected.x > this.view.widthPx - 24 ||
+      projected.y > this.view.heightPx - 24
+    )
+      this.store.setCamera({
+        ...this.store.getSnapshot().camera,
+        center: world,
+      });
+    this.store.move(id, world);
     return true;
   }
 }

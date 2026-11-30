@@ -3,7 +3,8 @@ export interface Point {
   y: number;
 }
 export type TeamId = 'HOME' | 'AWAY';
-export type FormatId = 'F8' | 'F7' | 'F6' | 'F5S' | 'F5';
+export type FormatId =
+  'F8' | 'F7' | 'F6' | 'F5S' | 'F5' | 'F11' | 'F4' | 'CUSTOM';
 export interface PitchFormat {
   id: FormatId;
   players: number;
@@ -13,6 +14,7 @@ export interface PitchFormat {
   goalHeightM: number;
   goalDepthM: number;
   offsideEnabled: boolean;
+  lineBase?: import('./pitch-settings').LineBase;
   markings: {
     kind: 'FOOTBALL' | 'FUTSAL';
     centerRadiusM: number;
@@ -27,6 +29,8 @@ export interface PitchFormat {
     penaltyJoinWidthM: number;
     substitutionStartM: number;
     substitutionLengthM: number;
+    pointRadiusM?: number;
+    cornerDistanceM?: number;
   };
   source: string;
 }
@@ -40,7 +44,19 @@ export interface BoardPiece extends Point {
   role?: FormationPoint['role'];
   label: string;
 }
+export type PitchView = 'FULL' | 'HALF_ATTACK' | 'HALF_DEFENSE';
+export interface Camera {
+  zoom: number;
+  center: Point;
+}
 export interface BoardSnapshot {
+  pitch: PitchFormat;
+  viewMode: PitchView;
+  homeAttacksRight: boolean;
+  camera: Camera;
+  counts: Record<TeamId, number>;
+  formationIds: Record<TeamId, string>;
+  savedFormations: readonly import('./formations').SavedFormation[];
   formatId: FormatId;
   pieces: readonly BoardPiece[];
   selectedId: string;

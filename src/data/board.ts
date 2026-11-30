@@ -3,7 +3,12 @@ import f7 from './formats/F7.json';
 import f6 from './formats/F6.json';
 import f5s from './formats/F5S.json';
 import f5 from './formats/F5.json';
-import placements from './formations/initial.json';
+import f11 from './formats/F11.json';
+import f4 from './formats/F4.json';
+import custom from './formats/CUSTOM.json';
+import rawPresets from './formations/presets.json';
+import { readFormation } from '../domain/board/formations';
+import type { Formation } from '../domain/board/formations';
 import type {
   FormatId,
   FormationPoint,
@@ -15,12 +20,23 @@ export const formats: Record<FormatId, PitchFormat> = {
   F6: { ...f6, id: 'F6', markings: { ...f6.markings, kind: 'FOOTBALL' } },
   F5S: { ...f5s, id: 'F5S', markings: { ...f5s.markings, kind: 'FOOTBALL' } },
   F5: { ...f5, id: 'F5', markings: { ...f5.markings, kind: 'FUTSAL' } },
+  F11: { ...f11, id: 'F11', markings: { ...f11.markings, kind: 'FOOTBALL' } },
+  F4: { ...f4, id: 'F4', markings: { ...f4.markings, kind: 'FOOTBALL' } },
+  CUSTOM: {
+    ...custom,
+    id: 'CUSTOM',
+    markings: { ...custom.markings, kind: 'FOOTBALL' },
+  },
 };
 export const formatIds = Object.keys(formats) as FormatId[];
+export const presets: Formation[] = rawPresets.map((raw) => {
+  const preset = readFormation(raw);
+  if (!preset) throw new Error('プリセットの定義が壊れています');
+  return preset;
+});
+export function defaultFormation(id: FormatId): Formation {
+  return presets.find((preset) => preset.formatIds.includes(id)) ?? presets[0];
+}
 export function formationFor(id: FormatId): FormationPoint[] {
-  return placements[id].map((point, index) => ({
-    ...point,
-    role:
-      index === 0 ? 'GK' : point.x < 0.25 ? 'DF' : point.x < 0.4 ? 'MF' : 'FW',
-  }));
+  return defaultFormation(id).points.map((point) => ({ ...point }));
 }

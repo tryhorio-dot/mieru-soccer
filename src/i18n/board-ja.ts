@@ -1,23 +1,29 @@
 import type { BoardPiece, FormatId } from '../domain/board/model';
+import type { Formation } from '../domain/board/formations';
 export const boardJa = {
   title: 'サッカーボード',
   open: 'ボードを開く',
+  homeScreen: 'ホーム',
   formats: {
     F8: '8人制',
     F7: '7人制',
     F6: '6人制',
     F5S: '5人制（屋外）',
     F5: 'フットサル',
+    F11: '11人制',
+    F4: '4／3人制',
+    CUSTOM: 'カスタム',
   } satisfies Record<FormatId, string>,
   formatLabel: '人数制',
   reset: '初期配置に戻す',
   resetShort: '並べ直す',
-  resetConfirm: 'いまの配置を初期配置に戻しますか？',
+  resetConfirm: '両チームを、選んだフォーメーションの初期配置に戻しますか？',
   switchConfirm: '人数制を変えて、コマを初期配置に戻しますか？',
   noSave:
-    'コマをつかんで動かせます。配置は保存されず、再読み込みで元に戻ります。',
+    'コマをつかんで動かせます。作品の配置は再読み込みで戻ります。保存したフォーメーションは、この端末に残ります。',
   padLabel: '選手とボールを動かせるサッカーボード',
-  keyboardHint: 'キーボードでは Tab でコマを選び、矢印キーで動かせます。',
+  keyboardHint:
+    'Tab でコマを選び、矢印キーで移動。2本指で拡大・移動、マウスのホイールで拡大できます。',
   home: 'あお',
   away: 'あか',
   ball: 'ボール',
@@ -35,8 +41,80 @@ export const boardJa = {
     F6: 'たいかいによって ルールが かわるよ',
     F5S: 'たいかいによって ルールが かわるよ',
     F5: 'フットサルには オフサイドが ないよ',
+    F11: 'ひろい グラウンドで 11にんずつ あそぶよ',
+    F4: 'すくない にんずうでも ならびかたを かんがえよう',
+    CUSTOM: 'グラウンドや にんずうを じゆうに かえられるよ',
   },
   canvasError: 'このブラウザではボードを表示できませんでした。',
+  settings: '人数・配置・グラウンドの設定',
+  settingsShort: '設定',
+  closeSettings: 'ボードに戻る',
+  zoomIn: '拡大する',
+  zoomOut: '縮小する',
+  plus: '＋',
+  minus: '−',
+  zoomLabel: '拡大率',
+  fit: '表示を戻す',
+  pan: 'ボードを動かす',
+  panShort: '画面移動',
+  teamCount: 'の人数',
+  teamFormation: 'のフォーメーション',
+  people: '人',
+  includesGk: '人数はGKを含みます。',
+  arrangedNote: '人数・配置を選ぶと、そのチームを並べ直します。',
+  adapted: '人の配置を調整',
+  diamond: 'ダイヤモンド（GK含む）',
+  box: 'ボックス（GK含む）',
+  triangle: 'トライアングル（GK含む）',
+  positions: ['うしろ', 'まんなか', 'まえ'],
+  positionsFour: ['うしろ', 'うしろの まんなか', 'まえの まんなか', 'まえ'],
+  gkNote: '（ほかにGKが1人）',
+  shapeDescription: 'GKもいれて、形に合わせてならぶよ。',
+  savedDescription: '自分で保存した配置だよ。',
+  saveName: '保存する配置の名前',
+  saveFormation: 'このチームの配置を保存',
+  saving: '保存中…',
+  saved: '配置をこの端末に保存しました。',
+  saveInvalid:
+    '名前を入力し、保存するチームのコマをグラウンド内に置いてください。',
+  saveError:
+    '配置を保存できませんでした。端末の保存設定や空き容量を確認してください。',
+  loadError: '保存した配置を読み込めませんでした。',
+  skippedData: '読み込めない保存データがありました。',
+  loading: '保存した配置を読み込み中…',
+  deleteFormation: '選んだ保存配置を削除',
+  deleteConfirm: 'この保存配置を端末から削除しますか？',
+  deleted: '保存配置を削除しました。',
+  pitchSettings: 'グラウンドとルール',
+  length: '縦の長さ（m）',
+  width: '横の長さ（m）',
+  goalWidth: 'ゴールの幅（m）',
+  goalHeight: 'ゴールの高さ（m）',
+  lineBase: 'ラインの土台',
+  lineBases: {
+    EIGHT: '8人制と同じ',
+    SCALED_EIGHT: '8人制を縮めたもの',
+    ELEVEN: '11人制と同じ',
+    FUTSAL: 'フットサルと同じ',
+  },
+  offsideSetting: 'オフサイドを使う',
+  futsalOffside: 'フットサルのオフサイドは「なし」です。',
+  applyPitch: 'グラウンドに反映する',
+  pitchApplied: 'グラウンドを変更しました。コマの位置は比率で合わせています。',
+  pitchInvalid:
+    '寸法を確認してください。ラインが収まらない場合は、土台を「8人制を縮めたもの」に変えるか、グラウンドを広げてください。',
+  pitchNote:
+    '寸法を変えても、各コマの位置はグラウンドに対する比率で保ちます。大会のルールを確認して設定してください。',
+  viewLabel: '表示する範囲',
+  views: {
+    FULL: '全面',
+    HALF_ATTACK: 'ハーフ（攻撃側）',
+    HALF_DEFENSE: 'ハーフ（守備側）',
+  },
+  directionLabel: 'あおチームの攻める向き',
+  directionRight: '左から右',
+  directionLeft: '右から左',
+  flip: '攻める向きを反転する',
 } as const;
 export function pieceLabel(piece: BoardPiece): string {
   if (piece.kind === 'BALL') return boardJa.ball;
@@ -46,5 +124,41 @@ export function pieceLabel(piece: BoardPiece): string {
     piece.label +
     boardJa.number +
     (piece.role === 'GK' ? '（' + boardJa.goalkeeper + '）' : '')
+  );
+}
+export function formationLabel(formation: Formation, count: number): string {
+  const name =
+    'formatId' in formation
+      ? formation.name
+      : formation.name === 'DIAMOND'
+        ? boardJa.diamond
+        : formation.name === 'BOX'
+          ? boardJa.box
+          : formation.name === 'TRIANGLE'
+            ? boardJa.triangle
+            : formation.name;
+  return (
+    name +
+    (formation.points.length === count
+      ? ''
+      : '（' + formation.points.length + boardJa.adapted + '）')
+  );
+}
+export function formationDescription(formation: Formation): string {
+  if ('formatId' in formation) return boardJa.savedDescription;
+  if (['DIAMOND', 'BOX', 'TRIANGLE'].includes(formation.name))
+    return boardJa.shapeDescription;
+  const labels =
+    formation.rows.length === 4
+      ? boardJa.positionsFour
+      : formation.rows.length === 2
+        ? [boardJa.positions[0], boardJa.positions[2]]
+        : formation.rows.length === 1
+          ? [boardJa.positions[2]]
+          : boardJa.positions;
+  return (
+    formation.rows
+      .map((count, i) => labels[i] + count + boardJa.people)
+      .join('、') + boardJa.gkNote
   );
 }

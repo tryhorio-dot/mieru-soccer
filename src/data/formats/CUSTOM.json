@@ -1,0 +1,26 @@
+{
+  "id": "CUSTOM",
+  "players": 8,
+  "lengthM": 68,
+  "widthM": 50,
+  "goalWidthM": 5,
+  "goalHeightM": 2.15,
+  "goalDepthM": 1.5,
+  "offsideEnabled": true,
+  "markings": {
+    "kind": "FOOTBALL",
+    "centerRadiusM": 7,
+    "cornerRadiusM": 1,
+    "penaltyDepthM": 12,
+    "penaltySideM": 12,
+    "penaltyMarkM": 8,
+    "penaltyArcM": 7,
+    "goalAreaDepthM": 4,
+    "goalAreaSideM": 4,
+    "secondPenaltyMarkM": 0,
+    "penaltyJoinWidthM": 0,
+    "substitutionStartM": 0,
+    "substitutionLengthM": 6
+  },
+  "source": "利用者が土台と寸法を指定。初期値は8人制。"
+}

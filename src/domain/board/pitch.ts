@@ -56,7 +56,7 @@ export function pitchMarks(format: PitchFormat): PitchMark[] {
       type: 'circle',
       x: length / 2,
       y: mid,
-      radius: 0.15,
+      radius: m.pointRadiusM ?? 0.15,
       filled: true,
     },
     {
@@ -101,7 +101,7 @@ export function pitchMarks(format: PitchFormat): PitchMark[] {
       type: 'circle',
       x: x + sign * m.penaltyMarkM,
       y: mid,
-      radius: 0.15,
+      radius: m.pointRadiusM ?? 0.15,
       filled: true,
     });
     if (m.kind === 'FUTSAL') {
@@ -139,7 +139,7 @@ export function pitchMarks(format: PitchFormat): PitchMark[] {
           type: 'circle',
           x: x + sign * m.secondPenaltyMarkM,
           y: mid,
-          radius: 0.15,
+          radius: m.pointRadiusM ?? 0.15,
           filled: true,
         },
       );
@@ -196,24 +196,49 @@ export function pitchMarks(format: PitchFormat): PitchMark[] {
             length / 2 + m.substitutionLengthM / 2,
           ],
         ];
-  ranges.forEach(([from, to], index) => {
-    marks.push({
-      id: 'substitution-' + index,
-      type: 'line',
-      x1: from,
-      y1: width,
-      x2: to,
-      y2: width,
-    });
-    for (const [end, x] of [from, to].entries())
+  if (m.substitutionLengthM > 0)
+    ranges.forEach(([from, to], index) => {
       marks.push({
-        id: 'substitution-' + index + '-' + end,
+        id: 'substitution-' + index,
         type: 'line',
-        x1: x,
-        y1: width - 0.4,
-        x2: x,
-        y2: width + 0.4,
+        x1: from,
+        y1: width,
+        x2: to,
+        y2: width,
       });
-  });
+      for (const [end, x] of [from, to].entries())
+        marks.push({
+          id: 'substitution-' + index + '-' + end,
+          type: 'line',
+          x1: x,
+          y1: width - 0.4,
+          x2: x,
+          y2: width + 0.4,
+        });
+    });
+  if (m.cornerDistanceM) {
+    for (const x of [0, length])
+      for (const y of [0, width]) {
+        const sx = x === 0 ? 1 : -1,
+          sy = y === 0 ? 1 : -1,
+          d = m.cornerDistanceM;
+        marks.push({
+          id: 'corner-distance-x-' + x + '-' + y,
+          type: 'line',
+          x1: x + sx * d,
+          x2: x + sx * d,
+          y1: y - sy * 0.05,
+          y2: y - sy * 0.35,
+        });
+        marks.push({
+          id: 'corner-distance-y-' + x + '-' + y,
+          type: 'line',
+          x1: x - sx * 0.05,
+          x2: x - sx * 0.35,
+          y1: y + sy * d,
+          y2: y + sy * d,
+        });
+      }
+  }
   return marks;
 }

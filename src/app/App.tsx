@@ -42,8 +42,13 @@ export function App() {
       <main>
         {route === 'board' ? (
           <>
-            <a className="button-link board-back" href="#">
-              {ja.backHome}
+            <a
+              className="button-link board-back"
+              href="#"
+              aria-label={ja.backHome}
+            >
+              <span className="board-back-full">{ja.backHome}</span>
+              <span className="board-back-short">{boardJa.homeScreen}</span>
             </a>
             <BoardPage store={boardStore} />
           </>

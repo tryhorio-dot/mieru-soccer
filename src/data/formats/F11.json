@@ -1,0 +1,28 @@
+{
+  "id": "F11",
+  "players": 11,
+  "lengthM": 105,
+  "widthM": 68,
+  "goalWidthM": 7.32,
+  "goalHeightM": 2.44,
+  "goalDepthM": 1.5,
+  "offsideEnabled": true,
+  "markings": {
+    "kind": "FOOTBALL",
+    "centerRadiusM": 9.15,
+    "cornerRadiusM": 1,
+    "penaltyDepthM": 16.5,
+    "penaltySideM": 16.5,
+    "penaltyMarkM": 11,
+    "penaltyArcM": 9.15,
+    "goalAreaDepthM": 5.5,
+    "goalAreaSideM": 5.5,
+    "secondPenaltyMarkM": 0,
+    "penaltyJoinWidthM": 0,
+    "substitutionStartM": 0,
+    "substitutionLengthM": 0,
+    "pointRadiusM": 0.11,
+    "cornerDistanceM": 10.15
+  },
+  "source": "JFA サッカー競技規則 2026/27 第1条 https://www.jfa.jp/laws/soccer/2026_27/"
+}

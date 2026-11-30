@@ -1,0 +1,26 @@
+{
+  "id": "F4",
+  "players": 4,
+  "lengthM": 30,
+  "widthM": 20,
+  "goalWidthM": 3,
+  "goalHeightM": 2,
+  "goalDepthM": 1.5,
+  "offsideEnabled": false,
+  "markings": {
+    "kind": "FOOTBALL",
+    "centerRadiusM": 2.8000000000000003,
+    "cornerRadiusM": 0.4,
+    "penaltyDepthM": 5.294117647058823,
+    "penaltySideM": 4.800000000000001,
+    "penaltyMarkM": 3.5294117647058822,
+    "penaltyArcM": 2.8000000000000003,
+    "goalAreaDepthM": 1.7647058823529411,
+    "goalAreaSideM": 1.6,
+    "secondPenaltyMarkM": 0,
+    "penaltyJoinWidthM": 0,
+    "substitutionStartM": 0,
+    "substitutionLengthM": 2.6470588235294117
+  },
+  "source": "利用者確認済み：8人制から縮小した目安（SPEC.md 5.1）"
+}

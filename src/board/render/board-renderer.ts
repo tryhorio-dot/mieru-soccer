@@ -1,3 +1,4 @@
+import { screenBounds, visiblePoint } from '../../domain/board/navigation';
 import { pitchMarks } from '../../domain/board/pitch';
 import { toScreen } from '../../domain/board/viewport';
 import type { Viewport } from '../../domain/board/viewport';
@@ -12,6 +13,10 @@ export function drawPitch(
   ctx.fillStyle = '#dce9e0';
   ctx.fillRect(0, 0, view.widthPx, view.heightPx);
   ctx.save();
+  const bounds = screenBounds(view);
+  ctx.beginPath();
+  ctx.rect(bounds.x, bounds.y, bounds.width, bounds.height);
+  ctx.clip();
   ctx.translate(view.originX, view.originY);
   if (view.rotated) {
     ctx.translate(format.widthM * view.scale, 0);
@@ -56,7 +61,13 @@ export function drawPieces(
   draggedId?: string,
 ) {
   ctx.clearRect(0, 0, view.widthPx, view.heightPx);
+  ctx.save();
+  const bounds = screenBounds(view);
+  ctx.beginPath();
+  ctx.rect(bounds.x, bounds.y, bounds.width, bounds.height);
+  ctx.clip();
   for (const piece of pieces) {
+    if (!visiblePoint(piece, view)) continue;
     const { x, y } = toScreen(piece, view);
     const radius =
       (piece.kind === 'BALL' ? 10 : 16) * (piece.id === draggedId ? 1.12 : 1);
@@ -123,4 +134,5 @@ export function drawPieces(
     }
     ctx.restore();
   }
+  ctx.restore();
 }
