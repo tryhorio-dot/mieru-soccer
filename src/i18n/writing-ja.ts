@@ -42,8 +42,8 @@ export const writingJa = {
   side: 'ツールの位置',
   left: '左',
   right: '右',
-  undo: '書き込みを取り消す',
-  redo: '書き込みをやり直す',
+  undo: '取り消す',
+  redo: 'やり直す',
   clear: '書き込みを全部消す',
   clearConfirm:
     '書き込みを全部消しますか？ コマは残ります。書き込みの取り消しで戻せます。',

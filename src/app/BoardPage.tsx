@@ -1,3 +1,6 @@
+import { WorkspaceControls } from './WorkspaceControls';
+import type { Workspace } from './workspace';
+import { workspaceJa as wt } from '../i18n/workspace-ja';
 import { Icon, IconButton } from '../ui/Icon';
 import { OverlayControls, OverlayStatus } from './OverlayControls';
 import {
@@ -20,8 +23,15 @@ import type { Viewport } from '../domain/board/viewport';
 import { boardJa as t, pieceLabel } from '../i18n/board-ja';
 import { BoardFormations } from './BoardFormations';
 import { BoardOptions } from './BoardOptions';
-export function BoardPage({ store }: { store: BoardStore }) {
+export function BoardPage({
+  store,
+  workspace,
+}: {
+  store: BoardStore;
+  workspace: Workspace;
+}) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const ws = useSyncExternalStore(workspace.subscribe, workspace.getSnapshot);
   const pitchRef = useRef<HTMLCanvasElement>(null),
     piecesRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -107,6 +117,7 @@ export function BoardPage({ store }: { store: BoardStore }) {
           {t.title}
         </h1>
         <div className="board-tools">
+          <WorkspaceControls workspace={workspace} />
           <label>
             <span className="board-format-label">{t.formatLabel}</span>
             <select
@@ -420,9 +431,19 @@ export function BoardPage({ store }: { store: BoardStore }) {
           {t.metres}
         </span>
       </div>
-      <p className="board-notice">
+      <p
+        className="board-notice"
+        role={ws.status === 'error' ? 'alert' : 'status'}
+      >
         <Icon name="info" />
-        {t.noSaveShort}
+        {ws.message ||
+          {
+            loading: wt.loading,
+            dirty: wt.dirty,
+            saving: wt.saving,
+            saved: wt.saved,
+            error: wt.saveError,
+          }[ws.status]}
       </p>
       <p className="board-rule">{t.ruleNotes[state.formatId]}</p>
       <details className="board-guide">

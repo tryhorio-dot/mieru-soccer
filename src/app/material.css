@@ -710,3 +710,86 @@ footer {
   text-align: center;
   pointer-events: none;
 }
+
+.board-shell .brand span {
+  max-width: min(50vw, 600px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-dialog {
+  width: min(900px, calc(100% - 32px));
+}
+.workspace-dialog form {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.workspace-dialog form label {
+  flex: 1;
+  min-width: 0;
+}
+.workspace-dialog label {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.workspace-dialog input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+}
+.workspace-actions,
+.prepared-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.workspace-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+.workspace-library article {
+  display: flex;
+  align-items: end;
+  background: var(--md-surface-container);
+  border-radius: 20px;
+  padding: 8px;
+}
+.workspace-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  width: 100%;
+  border-radius: 12px;
+}
+.workspace-card img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.workspace-card strong {
+  overflow-wrap: anywhere;
+}
+.file-import input {
+  max-width: 100%;
+}
+.appearance-colors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.appearance-colors input {
+  width: 64px;
+  height: 48px;
+  padding: 4px;
+}
+
+.prepared-file p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

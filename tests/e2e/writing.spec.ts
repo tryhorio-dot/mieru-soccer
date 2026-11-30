@@ -177,13 +177,9 @@ test('選択・ドラッグ・色変更・キーボード移動・削除と取�
     .toBeGreaterThan(moved.x);
   await item.press('Delete');
   await expect(item).toHaveCount(0);
-  await page
-    .getByRole('button', { name: '書き込みを取り消す', exact: true })
-    .click();
+  await page.getByRole('button', { name: '取り消す', exact: true }).click();
   await expect(item).toHaveCount(1);
-  await page
-    .getByRole('button', { name: '書き込みをやり直す', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'やり直す', exact: true }).click();
   await expect(item).toHaveCount(0);
 });
 test('曲がり点をドラッグとキーボードで動かせる', async ({ page }) => {
@@ -240,9 +236,7 @@ test('速い消しゴムで線を丸ごと消し、キャンセルと全部消�
   await expect(item).toHaveCount(1);
   await stroke(el, from, to);
   await expect(item).toHaveCount(0);
-  await page
-    .getByRole('button', { name: '書き込みを取り消す', exact: true })
-    .click();
+  await page.getByRole('button', { name: '取り消す', exact: true }).click();
   await expect(item).toHaveCount(1);
   page.once('dialog', (d) => d.dismiss());
   await page
@@ -254,9 +248,7 @@ test('速い消しゴムで線を丸ごと消し、キャンセルと全部消�
     .getByRole('button', { name: '書き込みを全部消す', exact: true })
     .click();
   await expect(item).toHaveCount(0);
-  await page
-    .getByRole('button', { name: '書き込みを取り消す', exact: true })
-    .click();
+  await page.getByRole('button', { name: '取り消す', exact: true }).click();
   await expect(item).toHaveCount(1);
   await expect(
     page.locator('.board-piece-targets').first().locator('button'),

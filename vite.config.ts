@@ -24,6 +24,12 @@ export default defineConfig({
         start_url: '/mieru-soccer/',
         scope: '/mieru-soccer/',
         display: 'standalone',
+        file_handlers: [
+          {
+            action: '/mieru-soccer/',
+            accept: { 'application/json': ['.tacboard'] },
+          },
+        ],
         background_color: '#f4f8f6',
         theme_color: '#145c43',
         icons: [

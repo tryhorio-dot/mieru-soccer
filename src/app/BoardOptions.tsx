@@ -1,3 +1,4 @@
+import { AppearanceOptions } from './AppearanceOptions';
 import { IconButton } from '../ui/Icon';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { BoardStore } from '../board/store';
@@ -319,7 +320,13 @@ export function BoardOptions({ store }: { store: BoardStore }) {
     loadFormations()
       .then((result) => {
         if (mounted) {
-          store.setSaved(result.formations);
+          const current = store.getSnapshot().savedFormations;
+          store.setSaved([
+            ...current,
+            ...result.formations.filter(
+              (f) => !current.some((c) => c.id === f.id),
+            ),
+          ]);
           setReady(true);
           setLoadStatus(result.skipped ? t.skippedData : '');
         }
@@ -342,6 +349,7 @@ export function BoardOptions({ store }: { store: BoardStore }) {
         <TeamOptions store={store} team="HOME" ready={ready} />
         <TeamOptions store={store} team="AWAY" ready={ready} />
       </div>
+      <AppearanceOptions store={store} />
       <PitchOptions key={state.formatId} store={store} />
     </div>
   );

@@ -1,6 +1,9 @@
+import { Workspace } from './workspace';
+import { installFileHandling } from './file-handling';
+import { workspaceJa as wt } from '../i18n/workspace-ja';
 import { Icon } from '../ui/Icon';
 import { boardJa } from '../i18n/board-ja';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { ja } from '../i18n/ja';
 import { PenTrial } from './PenTrial';
@@ -9,25 +12,60 @@ import { BoardStore } from '../board/store';
 
 export function App() {
   const readRoute = () =>
-    window.location.hash === '#board'
+    window.location.hash === '#board' ||
+    window.location.hash.startsWith('#share=')
       ? 'board'
       : window.location.hash === '#pen-trial'
         ? 'pen'
         : 'home';
   const [route, setRoute] = useState(readRoute);
   const [boardStore] = useState(() => new BoardStore());
+  const [workspace] = useState(() => new Workspace(boardStore));
+  const ws = useSyncExternalStore(workspace.subscribe, workspace.getSnapshot);
+  const restoredRoute = useRef(false);
+  useEffect(() => workspace.attach(), [workspace]);
   useEffect(() => {
-    const change = () => setRoute(readRoute());
+    installFileHandling(workspace);
+  }, [workspace]);
+  useEffect(() => {
+    if (!ws.ready || restoredRoute.current) return;
+    restoredRoute.current = true;
+    if (location.hash.startsWith('#share='))
+      void workspace.receiveShare(location.hash);
+    else if (ws.restored && !location.hash) location.hash = 'board';
+  }, [ws.ready, ws.restored, workspace]);
+  useEffect(() => {
+    const change = () => {
+      setRoute(readRoute());
+      if (location.hash.startsWith('#share=') && workspace.getSnapshot().ready)
+        void workspace.receiveShare(location.hash);
+    };
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
-  }, []);
+  }, [workspace]);
   const [helpOpen, setHelpOpen] = useState(false);
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW();
   return (
-    <div className={'app-shell' + (route === 'board' ? ' board-shell' : '')}>
+    <div
+      className={'app-shell' + (route === 'board' ? ' board-shell' : '')}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const file = e.dataTransfer.files[0];
+        if (file) {
+          e.preventDefault();
+          void (async () => {
+            await workspace.waitUntilReady();
+            await workspace.importFile(file);
+            location.hash = 'board';
+          })().catch(() => workspace.report(wt.importError));
+        }
+      }}
+    >
       <header className="header">
         <a className="brand" href="#" aria-label={ja.appName}>
           <img
@@ -36,7 +74,9 @@ export function App() {
             width="44"
             height="44"
           />
-          <span>{ja.appName}</span>
+          <span>
+            {route === 'board' && ws.ready ? ws.document.name : ja.appName}
+          </span>
         </a>
         <span className="stage">{ja.previewStage}</span>
       </header>
@@ -52,7 +92,13 @@ export function App() {
               <Icon name="home" />
               <span className="visually-hidden">{ja.backHome}</span>
             </a>
-            <BoardPage store={boardStore} />
+            <>
+              {ws.ready ? (
+                <BoardPage store={boardStore} workspace={workspace} />
+              ) : (
+                <p role="status">{wt.loading}</p>
+              )}
+            </>
           </>
         ) : route === 'pen' ? (
           <>
@@ -149,6 +195,7 @@ export function App() {
             </section>
           </>
         )}
+        {route !== 'board' && ws.message && <p role="alert">{ws.message}</p>}
         {needRefresh && (
           <section
             className="update"
@@ -160,7 +207,12 @@ export function App() {
             <div className="actions">
               <button
                 aria-label={ja.updateNow}
-                onClick={() => void updateServiceWorker(true)}
+                onClick={() => {
+                  void workspace
+                    .flush()
+                    .then(() => updateServiceWorker(true))
+                    .catch(() => {});
+                }}
               >
                 {ja.updateNow}
               </button>
