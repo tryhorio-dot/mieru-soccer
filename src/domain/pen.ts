@@ -61,3 +61,50 @@ export function hitsStroke(
     );
   });
 }
+
+// 消しゴムの前回位置から今回位置までの軌跡と、線全体の近さを調べる。
+export function sweepsStroke(
+  from: InkPoint,
+  to: InkPoint,
+  stroke: InkStroke,
+  radiusM: number,
+): boolean {
+  const distance = (point: InkPoint, a: InkPoint, b: InkPoint) => {
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared
+      ? Math.max(
+          0,
+          Math.min(
+            1,
+            ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared,
+          ),
+        )
+      : 0;
+    return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
+  };
+  const cross = (a: InkPoint, b: InkPoint, p: InkPoint) =>
+    (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  return stroke.points.some((b, index) => {
+    const a = stroke.points[Math.max(0, index - 1)];
+    const overlaps =
+      Math.max(Math.min(from.x, to.x), Math.min(a.x, b.x)) <=
+        Math.min(Math.max(from.x, to.x), Math.max(a.x, b.x)) &&
+      Math.max(Math.min(from.y, to.y), Math.min(a.y, b.y)) <=
+        Math.min(Math.max(from.y, to.y), Math.max(a.y, b.y));
+    const intersects =
+      overlaps &&
+      cross(from, to, a) * cross(from, to, b) <= 0 &&
+      cross(a, b, from) * cross(a, b, to) <= 0;
+    return (
+      intersects ||
+      Math.min(
+        distance(from, a, b),
+        distance(to, a, b),
+        distance(a, from, to),
+        distance(b, from, to),
+      ) <= radiusM
+    );
+  });
+}

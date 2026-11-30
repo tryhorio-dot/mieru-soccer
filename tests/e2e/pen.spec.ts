@@ -219,3 +219,106 @@ test('まとめ入力を描き、予測線は別レイヤーにだけ出す', as
   await pointer(pad, 'pointerup', { pointerId: 9, buttons: 0 });
   await expect(page.getByTestId('strokes')).toHaveText('1');
 });
+
+test('指の接触面積や離れ際のボタン値が変わっても描いた線は残る', async ({
+  page,
+}) => {
+  await page
+    .getByRole('checkbox', { name: '指の描画を許可（比較用）' })
+    .check();
+  const pad = page.getByRole('img', { name: 'ペンの試し書き面' });
+  await pointer(pad, 'pointerdown', { pointerType: 'touch', width: 10 });
+  await pointer(pad, 'pointermove', {
+    pointerType: 'touch',
+    x: 180,
+    width: 10,
+  });
+  expect(await ink(pad, 140, 100)).toBe(true);
+  await pointer(pad, 'pointermove', {
+    pointerType: 'touch',
+    x: 230,
+    width: 45,
+  });
+  await pointer(pad, 'pointermove', {
+    pointerType: 'touch',
+    x: 230,
+    width: 10,
+    buttons: 0,
+  });
+  await pointer(pad, 'pointerup', {
+    pointerType: 'touch',
+    x: 230,
+    width: 45,
+    buttons: 0,
+    pressure: 0,
+  });
+  await expect(page.getByTestId('strokes')).toHaveText('1');
+  await expect(page.getByTestId('canceled')).toHaveText('0');
+  expect(await ink(pad, 140, 100)).toBe(true);
+  // 真のキャンセルは、途中の2本目だけ取り消す。
+  await pointer(pad, 'pointerdown', {
+    pointerType: 'touch',
+    y: 170,
+    width: 10,
+  });
+  await pointer(pad, 'pointercancel', { pointerType: 'touch' });
+  await expect(page.getByTestId('strokes')).toHaveText('1');
+  await expect(page.getByTestId('canceled')).toHaveText('1');
+  expect(await ink(pad, 100, 170)).toBe(false);
+});
+for (const mode of ['接触面積の変化', '速い横切り'] as const) {
+  test('指の消しゴム：' + mode + 'の後も消去結果が残る', async ({ page }) => {
+    await page
+      .getByRole('checkbox', { name: '指の描画を許可（比較用）' })
+      .check();
+    const pad = page.getByRole('img', { name: 'ペンの試し書き面' });
+    await pointer(pad, 'pointerdown', { pointerType: 'touch', width: 10 });
+    await pointer(pad, 'pointermove', {
+      pointerType: 'touch',
+      x: 180,
+      width: 10,
+    });
+    await pointer(pad, 'pointerup', {
+      pointerType: 'touch',
+      x: 180,
+      buttons: 0,
+    });
+    await expect(page.getByTestId('strokes')).toHaveText('1');
+    await page
+      .getByRole('button', { name: '消しゴムを使う', exact: true })
+      .click();
+    if (mode === '接触面積の変化') {
+      await pointer(pad, 'pointerdown', {
+        pointerType: 'touch',
+        x: 140,
+        width: 10,
+      });
+      await pointer(pad, 'pointermove', {
+        pointerType: 'touch',
+        x: 160,
+        width: 45,
+      });
+    } else {
+      await pointer(pad, 'pointerdown', {
+        pointerType: 'touch',
+        x: 140,
+        y: 30,
+        width: 10,
+      });
+      await pointer(pad, 'pointermove', {
+        pointerType: 'touch',
+        x: 140,
+        y: 170,
+        width: 10,
+      });
+    }
+    await pointer(pad, 'pointerup', {
+      pointerType: 'touch',
+      buttons: 0,
+      width: 45,
+    });
+    await expect(page.getByTestId('strokes')).toHaveText('0');
+    await expect(page.getByTestId('canceled')).toHaveText('0');
+    expect(await ink(pad, 140, 100)).toBe(false);
+  });
+}

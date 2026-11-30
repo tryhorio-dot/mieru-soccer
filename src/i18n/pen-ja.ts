@@ -1,9 +1,9 @@
 export const penJa = {
   eyebrow: 'Duet で、書き心地をためそう。',
   title: 'ペン入力の確認',
-  reportVersion: 'ペン試作 1',
+  reportVersion: 'ペン試作 2',
   intro:
-    '下の白い面に、USI ペンでゆっくり線や丸を書いてください。マウスでも試せます。',
+    '下の白い面に、USI ペンでゆっくり線や丸を書いてください。マウスでも試せます。iPhone は「指の描画を許可」をオンにしてください。',
   noSave:
     '試し書きは保存されません。再読み込みや更新で消えます。結果の外部送信は行いません。',
   padLabel: 'ペンの試し書き面',
@@ -27,6 +27,7 @@ export const penJa = {
   hover: 'ホバーを検出した回数',
   rejected: '指・手のひらを無視した回数',
   strokes: '線の本数',
+  canceled: '操作を取り消した回数',
   actionLabel: '直近の処理',
   lowLatencyActual: '低遅延描画の実際の設定',
   coalesced: 'まとめられた入力：API対応 / 取得数',

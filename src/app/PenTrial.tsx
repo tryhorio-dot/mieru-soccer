@@ -92,6 +92,7 @@ export function PenTrial() {
     t.tilt + ': ' + stats.tiltX + ' / ' + stats.tiltY,
     t.hover + ': ' + stats.hover,
     t.rejected + ': ' + stats.rejected,
+    t.canceled + ': ' + stats.canceled,
     t.coalesced +
       ': ' +
       value(stats.coalescedSupported) +
@@ -216,6 +217,10 @@ export function PenTrial() {
           <div>
             <dt>{t.rejected}</dt>
             <dd data-testid="rejected">{stats.rejected}</dd>
+          </div>
+          <div>
+            <dt>{t.canceled}</dt>
+            <dd data-testid="canceled">{stats.canceled}</dd>
           </div>
           <div>
             <dt>{t.strokes}</dt>

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   hitsStroke,
+  sweepsStroke,
   isEraser,
   rejectTouch,
   toInkPoint,
@@ -30,5 +31,24 @@ describe('ペン試作の入力処理', () => {
     expect(hitsStroke({ ...a, y: 2 }, { points: [a, b] }, 0.1)).toBe(false);
     expect(hitsStroke(a, { points: [a] }, 0.1)).toBe(true);
     expect(hitsStroke(a, { points: [] }, 0.1)).toBe(false);
+  });
+});
+
+describe('消しゴムの移動軌跡', () => {
+  const p = (x: number, y: number) => ({ x, y, pressure: 0.5 });
+  const stroke = { points: [p(1, 2), p(5, 2)] };
+  it('入力点の間で交差した線を消す', () => {
+    expect(sweepsStroke(p(3, 0), p(3, 4), stroke, 0.1)).toBe(true);
+    expect(sweepsStroke(p(0, 2), p(6, 2), stroke, 0.1)).toBe(true);
+  });
+  it('近い平行線と端点・1点の線を判定し、遠い線や空データは消さない', () => {
+    expect(sweepsStroke(p(0, 2.05), p(6, 2.05), stroke, 0.1)).toBe(true);
+    expect(sweepsStroke(p(0, 3), p(6, 3), stroke, 0.1)).toBe(false);
+    expect(sweepsStroke(p(6, 2), p(7, 2), stroke, 0.1)).toBe(false);
+    expect(sweepsStroke(p(1, 2), p(1, 2), stroke, 0.1)).toBe(true);
+    expect(sweepsStroke(p(3, 0), p(3, 4), { points: [p(3, 2)] }, 0.1)).toBe(
+      true,
+    );
+    expect(sweepsStroke(p(3, 0), p(3, 4), { points: [] }, 0.1)).toBe(false);
   });
 });

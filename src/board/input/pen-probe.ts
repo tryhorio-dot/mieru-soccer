@@ -1,5 +1,5 @@
 import {
-  hitsStroke,
+  sweepsStroke,
   isEraser,
   rejectTouch,
   toInkPoint,
@@ -28,6 +28,7 @@ export interface ProbeStats {
   coalesced: number;
   predicted: number;
   strokes: number;
+  canceled: number;
   action: ProbeAction;
   desynchronized: boolean | null;
   coalescedSupported: boolean;
@@ -48,6 +49,7 @@ export function initialStats(): ProbeStats {
     coalesced: 0,
     predicted: 0,
     strokes: 0,
+    canceled: 0,
     action: 'idle',
     desynchronized: null,
     coalescedSupported: false,
@@ -62,7 +64,13 @@ export class PenProbe {
   private lastPenAt = -Infinity;
   private penNearby = false;
   private active:
-    | { id: number; type: string; before: InkStroke[]; stroke?: InkStroke }
+    | {
+        id: number;
+        type: string;
+        before: InkStroke[];
+        stroke?: InkStroke;
+        eraseFrom?: InkPoint;
+      }
     | undefined;
   private predictions: InkPoint[] = [];
   private hoverPoint: InkPoint | undefined;
@@ -229,12 +237,17 @@ export class PenProbe {
       this.stats.action = 'ignored';
     }
     this.publish();
-    return !rejected;
+    // 接触面積の変化はそのサンプルだけを無視する。受け付け済みの線や消去を巻き戻さない。
+    if (!rejected) return 'allow';
+    return this.options.touch &&
+      !rejectTouch(now, this.lastPenAt, this.penNearby, 0, 0)
+      ? 'pause'
+      : 'cancel';
   }
   private down = (event: PointerEvent) => {
     event.preventDefault();
     if (
-      !this.observe(event) ||
+      this.observe(event) !== 'allow' ||
       this.active ||
       (event.pointerType === 'mouse' && event.button !== 0)
     )
@@ -254,19 +267,32 @@ export class PenProbe {
   };
   private move = (event: PointerEvent) => {
     event.preventDefault();
-    if (!this.observe(event)) {
-      if (this.active?.id === event.pointerId) this.rollback();
+    const decision = this.observe(event);
+    if (decision !== 'allow') {
+      if (this.active?.id === event.pointerId) {
+        if (decision === 'cancel') this.rollback();
+        else this.pauseSegment();
+      }
       return;
     }
     if (this.active?.id === event.pointerId) {
       if (!event.buttons) {
-        this.rollback();
+        // 指の離れ際のボタン値だけで、既に描いたものを取り消さない。
+        this.clearPreview();
+        if (event.pointerType !== 'touch') this.finish();
         return;
       }
       const coalesced = event.getCoalescedEvents?.() ?? [];
       this.stats.coalesced += coalesced.length;
-      for (const sample of coalesced.length ? coalesced : [event])
-        this.add(sample);
+      for (const sample of coalesced.length ? coalesced : [event]) {
+        if (
+          event.pointerType === 'touch' &&
+          Math.max(sample.width, sample.height) >= 32
+        ) {
+          this.stats.rejected++;
+          this.pauseSegment();
+        } else this.add(sample);
+      }
       this.predictions = [];
       if (
         this.options.predictions &&
@@ -303,11 +329,9 @@ export class PenProbe {
     if (this.options.eraser || isEraser(event.buttons)) {
       this.active.stroke = undefined;
       this.stats.action = 'erase';
-      this.drawing.strokes = this.drawing.strokes.filter(
-        (stroke) => !hitsStroke(point, stroke, 0.18),
-      );
-      this.redraw();
+      this.erase(point);
     } else {
+      this.active.eraseFrom = undefined;
       this.stats.action = 'draw';
       if (!this.active.stroke) {
         this.active.stroke = { points: [] };
@@ -320,12 +344,48 @@ export class PenProbe {
     this.publish();
   }
   private up = (event: PointerEvent) => {
-    this.observe(event);
+    const decision = this.observe(event);
     if (this.active?.id !== event.pointerId) return;
+    if (decision === 'cancel') {
+      this.rollback();
+      return;
+    }
+    if (decision === 'allow') {
+      const point = this.point(event);
+      if (this.active.eraseFrom) this.erase(point);
+      else if (this.active.stroke) {
+        const previous = this.active.stroke.points.at(-1);
+        if (previous && (previous.x !== point.x || previous.y !== point.y)) {
+          point.pressure = previous.pressure;
+          this.active.stroke.points.push(point);
+          this.segment(this.context, previous, point);
+        }
+      }
+    }
+    this.finish();
+  };
+  private finish() {
     this.active = undefined;
     this.clearPreview();
     this.publish();
-  };
+  }
+  private pauseSegment() {
+    if (!this.active) return;
+    this.active.stroke = undefined;
+    this.active.eraseFrom = undefined;
+    this.clearPreview();
+  }
+  private erase(point: InkPoint) {
+    if (!this.active) return;
+    const radiusM =
+      this.active.type === 'touch' ? Math.max(0.18, 12 / this.scale) : 0.18;
+    const from = this.active.eraseFrom ?? point;
+    this.drawing.strokes = this.drawing.strokes.filter(
+      (stroke) => !sweepsStroke(from, point, stroke, radiusM),
+    );
+    this.active.eraseFrom = point;
+    this.redraw();
+  }
   private cancel = (event: PointerEvent) => {
     if (this.active?.id === event.pointerId) this.rollback();
   };
@@ -334,6 +394,7 @@ export class PenProbe {
     this.drawing.strokes = this.active.before;
     this.active = undefined;
     this.stats.action = 'cancel';
+    this.stats.canceled++;
     this.clearPreview();
     this.redraw();
     this.publish();
