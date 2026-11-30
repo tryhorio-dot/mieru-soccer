@@ -164,7 +164,15 @@ describe('M3 の書き込みの状態', () => {
       start: { x: 116, y: 20 },
     });
     store.undoAnnotation();
+    expect(store.getSnapshot().annotations[0]).toMatchObject({
+      start: { x: 20, y: 20 },
+    });
+    store.undoAnnotation();
+    expect(store.getSnapshot().pitch.lengthM).toBe(68);
+    store.undoAnnotation();
     expect(store.getSnapshot().annotations).toHaveLength(0);
+    store.undoAnnotation(true);
+    store.undoAnnotation(true);
     store.undoAnnotation(true);
     expect(store.getSnapshot().annotations[0]).toMatchObject({
       start: { x: 116, y: 20 },

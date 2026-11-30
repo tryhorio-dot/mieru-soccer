@@ -9,7 +9,11 @@ import {
   formats,
   presets,
 } from '../data/board';
-import { initialPieces, movePiece } from '../domain/board/model';
+import {
+  defaultAppearance,
+  initialPieces,
+  movePiece,
+} from '../domain/board/model';
 import {
   arrangeTeam,
   nearestFormations,
@@ -49,20 +53,28 @@ export class BoardStore {
       ),
     });
   }
-  private annotationPast: (readonly Annotation[])[] = [];
-  private annotationFuture: (readonly Annotation[])[] = [];
+  private past: BoardSnapshot[] = [];
+  private future: BoardSnapshot[] = [];
   setDrawing(patch: Partial<DrawingOptions>) {
-    this.update({
-      ...this.snapshot,
-      drawing: { ...this.snapshot.drawing, ...patch },
-    });
+    this.update(
+      {
+        ...this.snapshot,
+        drawing: { ...this.snapshot.drawing, ...patch },
+      },
+      patch.visible !== undefined ||
+        patch.legend !== undefined ||
+        patch.side !== undefined,
+    );
   }
   selectAnnotation(id: string | null) {
-    this.update({
-      ...this.snapshot,
-      selectedAnnotationId: id,
-      selectedId: id ? '' : this.snapshot.selectedId,
-    });
+    this.update(
+      {
+        ...this.snapshot,
+        selectedAnnotationId: id,
+        selectedId: id ? '' : this.snapshot.selectedId,
+      },
+      false,
+    );
   }
   setAnnotations(
     annotations: readonly Annotation[],
@@ -70,15 +82,11 @@ export class BoardStore {
   ) {
     const s = this.snapshot;
     if (annotations === s.annotations) return;
-    this.annotationPast = [...this.annotationPast, s.annotations].slice(-100);
-    this.annotationFuture = [];
     this.update({
       ...s,
       annotations,
       selectedAnnotationId,
       selectedId: selectedAnnotationId ? '' : s.selectedId,
-      annotationUndoCount: this.annotationPast.length,
-      annotationRedoCount: 0,
     });
   }
   editAnnotation(annotation: Annotation) {
@@ -97,27 +105,40 @@ export class BoardStore {
       );
   }
   undoAnnotation(redo = false) {
-    const from = redo ? this.annotationFuture : this.annotationPast,
-      to = redo ? this.annotationPast : this.annotationFuture;
-    const annotations = from.pop();
-    if (!annotations) return;
-    to.push(this.snapshot.annotations);
-    this.update({
-      ...this.snapshot,
-      annotations,
-      selectedAnnotationId: null,
-      annotationUndoCount: this.annotationPast.length,
-      annotationRedoCount: this.annotationFuture.length,
-    });
+    const from = redo ? this.future : this.past,
+      to = redo ? this.past : this.future;
+    const snapshot = from.pop();
+    if (!snapshot) return;
+    to.push(this.snapshot);
+    this.update(
+      { ...snapshot, savedFormations: this.snapshot.savedFormations },
+      false,
+    );
   }
   private transformInk(transform: (p: Point) => Point) {
-    this.annotationPast = this.annotationPast.map((items) =>
-      items.map((a) => mapAnnotation(a, transform)),
-    );
-    this.annotationFuture = this.annotationFuture.map((items) =>
-      items.map((a) => mapAnnotation(a, transform)),
-    );
     return this.snapshot.annotations.map((a) => mapAnnotation(a, transform));
+  }
+  replace(snapshot: BoardSnapshot) {
+    this.past = [];
+    this.future = [];
+    this.update(
+      { ...snapshot, selectedId: 'ball', selectedAnnotationId: null },
+      false,
+    );
+  }
+  create(id: FormatId = 'F8') {
+    const before = this.snapshot;
+    this.replace({
+      ...this.initial(id, before.savedFormations),
+      drawing: before.drawing,
+      appearance: before.appearance,
+    });
+  }
+  setAppearance(patch: Partial<BoardSnapshot['appearance']>) {
+    this.update({
+      ...this.snapshot,
+      appearance: { ...this.snapshot.appearance, ...patch },
+    });
   }
   constructor(id: FormatId = 'F8') {
     this.snapshot = this.initial(id, []);
@@ -131,6 +152,7 @@ export class BoardStore {
     return {
       formatId: id,
       pitch,
+      appearance: { ...defaultAppearance },
       viewMode: 'FULL',
       homeAttacksRight: true,
       camera: initialCamera(pitch, 'FULL', true),
@@ -154,8 +176,16 @@ export class BoardStore {
       this.listeners.delete(listener);
     };
   };
-  private update(snapshot: BoardSnapshot) {
-    this.snapshot = snapshot;
+  private update(snapshot: BoardSnapshot, record = true) {
+    if (record) {
+      this.past = [...this.past, this.snapshot].slice(-100);
+      this.future = [];
+    }
+    this.snapshot = {
+      ...snapshot,
+      annotationUndoCount: this.past.length,
+      annotationRedoCount: this.future.length,
+    };
     this.listeners.forEach((listener) => listener());
   }
   select(id: string) {
@@ -163,11 +193,14 @@ export class BoardStore {
       this.snapshot.selectedId !== id &&
       this.snapshot.pieces.some((piece) => piece.id === id)
     )
-      this.update({
-        ...this.snapshot,
-        selectedId: id,
-        selectedAnnotationId: null,
-      });
+      this.update(
+        {
+          ...this.snapshot,
+          selectedId: id,
+          selectedAnnotationId: null,
+        },
+        false,
+      );
   }
   move(id: string, point: Point) {
     this.update({
@@ -268,7 +301,7 @@ export class BoardStore {
           s.counts[team],
           s.formatId,
         )[0].id;
-    this.update({ ...s, formationIds, savedFormations: formations });
+    this.update({ ...s, formationIds, savedFormations: formations }, false);
   }
   addSaved(formation: SavedFormation, team: TeamId, select = true) {
     const s = this.snapshot;
@@ -323,9 +356,8 @@ export class BoardStore {
         ...next,
         annotations,
         drawing: s.drawing,
+        appearance: s.appearance,
         overlays: s.overlays,
-        annotationUndoCount: this.annotationPast.length,
-        annotationRedoCount: this.annotationFuture.length,
       });
       return;
     }

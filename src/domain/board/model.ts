@@ -53,8 +53,23 @@ export interface Camera {
   zoom: number;
   center: Point;
 }
+export interface PieceAppearance {
+  size: 'S' | 'M' | 'L';
+  homeColor: string;
+  awayColor: string;
+  homeGkColor: string;
+  awayGkColor: string;
+}
+export const defaultAppearance: PieceAppearance = {
+  size: 'M',
+  homeColor: '#1e5bd8',
+  awayColor: '#c53b3b',
+  homeGkColor: '#f6c849',
+  awayGkColor: '#733e9d',
+};
 export interface BoardSnapshot {
   pitch: PitchFormat;
+  appearance: PieceAppearance;
   viewMode: PitchView;
   homeAttacksRight: boolean;
   camera: Camera;

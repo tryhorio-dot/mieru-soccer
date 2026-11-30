@@ -1,3 +1,6 @@
+import { contrastText } from '../../domain/board/appearance';
+import { defaultAppearance } from '../../domain/board/model';
+import type { PieceAppearance } from '../../domain/board/model';
 import { playerText } from '../../i18n/board-ja';
 import type { PlayerLabelMode } from '../../domain/board/positions';
 import { screenBounds, visiblePoint } from '../../domain/board/navigation';
@@ -63,6 +66,7 @@ export function drawPieces(
   draggedId?: string,
   labels = true,
   labelMode: PlayerLabelMode = 'NUMBER',
+  appearance: PieceAppearance = defaultAppearance,
 ) {
   ctx.clearRect(0, 0, view.widthPx, view.heightPx);
   ctx.save();
@@ -73,13 +77,21 @@ export function drawPieces(
   for (const piece of pieces) {
     if (!visiblePoint(piece, view)) continue;
     const { x, y } = toScreen(piece, view);
-    const radius = piece.kind === 'BALL' ? 10 : 16;
+    const radius =
+      piece.kind === 'BALL' ? 10 : { S: 12, M: 16, L: 21 }[appearance.size];
     ctx.save();
     ctx.translate(x, y);
     const sprite = pieceSprite(
       piece,
       radius,
       labels,
+      piece.role === 'GK'
+        ? piece.teamId === 'HOME'
+          ? appearance.homeGkColor
+          : appearance.awayGkColor
+        : piece.teamId === 'HOME'
+          ? appearance.homeColor
+          : appearance.awayColor,
       playerText(piece, labelMode),
       ctx.canvas.width / view.widthPx,
     );
@@ -102,6 +114,7 @@ function pieceSprite(
   piece: BoardPiece,
   radius: number,
   labels: boolean,
+  color: string,
   text: string,
   pixelRatio: number,
 ): HTMLCanvasElement {
@@ -110,6 +123,7 @@ function pieceSprite(
     piece.kind,
     piece.teamId,
     piece.role,
+    color,
     text,
     radius,
     labels,
@@ -124,17 +138,7 @@ function pieceSprite(
   if (!ctx) throw new Error('Canvas 2D を利用できません');
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.translate(40, 40);
-  const home = piece.teamId === 'HOME';
-  ctx.fillStyle =
-    piece.kind === 'BALL'
-      ? '#ffffff'
-      : piece.role === 'GK'
-        ? home
-          ? '#f6c849'
-          : '#733e9d'
-        : home
-          ? '#1e5bd8'
-          : '#c53b3b';
+  ctx.fillStyle = piece.kind === 'BALL' ? '#ffffff' : color;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
@@ -181,10 +185,12 @@ function pieceSprite(
     ctx.fill();
     ctx.restore();
   } else {
-    ctx.fillStyle = home && piece.role === 'GK' ? '#243328' : '#ffffff';
+    ctx.fillStyle = contrastText(color);
     ctx.font =
       '750 ' +
-      (text.length > 2 ? '11' : text.length > 1 ? '12' : '15') +
+      String(
+        ((text.length > 2 ? 11 : text.length > 1 ? 12 : 15) * radius) / 16,
+      ) +
       'px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

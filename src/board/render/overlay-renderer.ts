@@ -8,7 +8,11 @@ import {
 import type { OffsideLine, OverlayOptions } from '../../domain/board/overlays';
 import { voronoiCells } from '../../domain/board/voronoi';
 import type { TerritoryCell } from '../../domain/board/voronoi';
-import type { BoardPiece, PitchFormat } from '../../domain/board/model';
+import type {
+  BoardPiece,
+  PieceAppearance,
+  PitchFormat,
+} from '../../domain/board/model';
 import type { Viewport } from '../../domain/board/viewport';
 import { screenBounds, visiblePoint } from '../../domain/board/navigation';
 import { toScreen } from '../../domain/board/viewport';
@@ -27,6 +31,7 @@ export class OverlayRenderer {
     options: OverlayOptions,
     homeAttacksRight: boolean,
     includeOutside: boolean,
+    appearance?: PieceAppearance,
   ): OffsideLine[] {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, view.widthPx, view.heightPx);
@@ -91,8 +96,8 @@ export class OverlayRenderer {
           cell.teams.length > 1
             ? '#eeeef530'
             : cell.teams[0] === 'HOME'
-              ? '#4185ff38'
-              : '#ff6d6d38';
+              ? (appearance?.homeColor ?? '#4185ff') + '38'
+              : (appearance?.awayColor ?? '#ff6d6d') + '38';
         ctx.fill();
         ctx.lineWidth = 1 / view.scale;
         ctx.strokeStyle = '#ffffff55';
@@ -102,7 +107,10 @@ export class OverlayRenderer {
       for (const circle of coverCircles(pieces, options.coverRadiusM)) {
         ctx.beginPath();
         ctx.arc(circle.x, circle.y, circle.radiusM, 0, Math.PI * 2);
-        ctx.fillStyle = circle.teamId === 'HOME' ? '#7db7ff30' : '#ff858530';
+        ctx.fillStyle =
+          (circle.teamId === 'HOME'
+            ? (appearance?.homeColor ?? '#7db7ff')
+            : (appearance?.awayColor ?? '#ff8585')) + '30';
         ctx.fill();
         ctx.strokeStyle = circle.teamId === 'HOME' ? '#a9d6ff' : '#ffc0b4';
         ctx.lineWidth = 1.3 / view.scale;

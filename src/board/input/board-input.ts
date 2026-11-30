@@ -226,6 +226,7 @@ export class BoardInput {
       state.overlays,
       state.homeAttacksRight,
       includeOutsidePlayers,
+      state.appearance,
     );
     drawAnnotations(
       this.inkContext,
@@ -241,6 +242,7 @@ export class BoardInput {
       this.active?.pieceId,
       state.overlays.labels,
       state.overlays.labelMode,
+      state.appearance,
     );
     if (state.overlays.highlightOffside)
       drawOffsideMarkers(this.piecesContext, displayed, this.view, lines);
