@@ -1,0 +1,11 @@
+node_modules/
+dist/
+package-lock.json
+SPEC.md
+AGENTS.md
+LICENSE
+LICENSE-CONTENT
+playwright-report/
+test-results/
+
+public/THIRD-PARTY-NOTICES.txt

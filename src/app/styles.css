@@ -1,0 +1,289 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: #183b30;
+  background: #f4f8f6;
+  font-synthesis: none;
+  line-height: 1.7;
+}
+body {
+  margin: 0;
+  min-width: 360px;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  min-height: 56px;
+  padding: 12px 24px;
+  border: 2px solid #145c43;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  background: #145c43;
+  color: white;
+  cursor: pointer;
+}
+button:hover {
+  background: #0d4834;
+}
+:focus-visible {
+  outline: 3px solid #a44c00;
+  outline-offset: 5px;
+}
+.app-shell {
+  max-width: 1280px;
+  margin: auto;
+  padding: 0 48px;
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 104px;
+  border-bottom: 1px solid #ceddd5;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  min-height: 56px;
+}
+.stage {
+  border: 1px solid #a5bdb0;
+  border-radius: 24px;
+  padding: 3px 16px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 44px;
+  align-items: center;
+  padding: 68px 0 56px;
+}
+.eyebrow {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 20px;
+}
+h1 {
+  font-size: clamp(30px, 3.5vw, 48px);
+  line-height: 1.5;
+  letter-spacing: -0.04em;
+  margin: 0 0 20px;
+}
+h1 span {
+  color: #14734e;
+}
+.intro {
+  max-width: 31em;
+  font-size: 17px;
+}
+.progress {
+  margin: 28px 0 24px;
+  padding-left: 16px;
+  border-left: 3px solid #ba671c;
+}
+.progress strong {
+  color: #81400b;
+}
+.progress p {
+  margin: 6px 0 0;
+  max-width: 31em;
+  color: #435e52;
+}
+.pitch-art {
+  background: #145c43;
+  padding: 32px 24px;
+  border-radius: 28px;
+  aspect-ratio: 1.2;
+  transform: rotate(-3deg);
+  box-shadow: 0 20px 0 #e0ebe4;
+}
+.pitch-frame {
+  height: 100%;
+  position: relative;
+  border: 2px solid #a4c8b1;
+  overflow: hidden;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 20%,
+    #ffffff04 20% 40%
+  );
+}
+.half-line {
+  position: absolute;
+  height: 100%;
+  width: 2px;
+  background: #a4c8b1;
+  left: 50%;
+}
+.centre-circle {
+  position: absolute;
+  width: 30%;
+  aspect-ratio: 1;
+  border: 2px solid #a4c8b1;
+  border-radius: 50%;
+  left: 35%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.penalty {
+  position: absolute;
+  width: 17%;
+  height: 54%;
+  border: 2px solid #a4c8b1;
+  top: 23%;
+}
+.left {
+  left: -2px;
+}
+.right {
+  right: -2px;
+}
+.piece {
+  width: 11%;
+  aspect-ratio: 1;
+  border: 3px solid white;
+  border-radius: 50%;
+  position: absolute;
+  box-shadow: 0 4px 8px #0003;
+}
+.home {
+  background: #3476e2;
+}
+.away {
+  background: #ef8961;
+  border-radius: 24%;
+}
+.one {
+  left: 23%;
+  top: 65%;
+}
+.two {
+  left: 57%;
+  top: 19%;
+}
+.three {
+  left: 72%;
+  top: 58%;
+}
+.ball {
+  width: 5%;
+  aspect-ratio: 1;
+  background: #fff;
+  border: 3px solid #1e352b;
+  position: absolute;
+  border-radius: 50%;
+  left: 35%;
+  top: 73%;
+}
+.pass {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #f8de7e;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.notes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  border-top: 1px solid #ceddd5;
+  padding: 28px 0 36px;
+}
+.notes article {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.note-icon {
+  font-size: 24px;
+  color: #145c43;
+}
+h2 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.notes p {
+  font-size: 16px;
+  margin: 0;
+  color: #435e52;
+  max-width: 30em;
+}
+.install-help,
+.update {
+  padding: 24px;
+  border: 1px solid #a5bdb0;
+  background: white;
+  border-radius: 16px;
+  margin-bottom: 24px;
+}
+.actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.secondary {
+  background: white;
+  color: #145c43;
+}
+.secondary:hover {
+  background: #e4efe9;
+}
+footer {
+  border-top: 1px solid #ceddd5;
+  padding: 20px 0 28px;
+  color: #435e52;
+  font-size: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+footer small {
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .app-shell {
+    padding: 0 24px;
+  }
+  .header {
+    min-height: 88px;
+  }
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 36px 0;
+    gap: 36px;
+  }
+  .pitch-art {
+    width: min(100%, 440px);
+    justify-self: center;
+  }
+  .notes {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+  }
+}
