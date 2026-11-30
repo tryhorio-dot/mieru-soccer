@@ -1,3 +1,4 @@
+import { formationPositions } from './positions';
 import type {
   BoardPiece,
   FormationPoint,
@@ -144,19 +145,20 @@ export function arrangeTeam(
 ): readonly BoardPiece[] {
   const existing = pieces.filter((piece) => piece.teamId === teamId);
   const attacksRight = teamId === 'HOME' ? homeAttacksRight : !homeAttacksRight;
-  const players = fitFormation(formation, count).map(
-    (point, index): BoardPiece => ({
-      ...(existing[index] ?? {
-        id: teamId.toLowerCase() + '-' + (index + 1),
-        kind: 'PLAYER',
-        teamId,
-        label: String(index + 1),
-      }),
-      role: point.role,
-      x: (attacksRight ? point.x : 1 - point.x) * pitch.lengthM,
-      y: point.y * pitch.widthM,
+  const fitted = fitFormation(formation, count);
+  const positions = formationPositions(fitted, attacksRight);
+  const players = fitted.map((point, index): BoardPiece => ({
+    ...(existing[index] ?? {
+      id: teamId.toLowerCase() + '-' + (index + 1),
+      kind: 'PLAYER',
+      teamId,
+      label: String(index + 1),
     }),
-  );
+    role: point.role,
+    position: positions[index],
+    x: (attacksRight ? point.x : 1 - point.x) * pitch.lengthM,
+    y: point.y * pitch.widthM,
+  }));
   return [
     ...pieces.filter(
       (piece) => piece.teamId !== teamId && piece.kind !== 'BALL',

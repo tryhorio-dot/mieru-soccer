@@ -1,3 +1,4 @@
+import type { PlayerLabelMode } from './positions';
 import type { BoardPiece, PitchFormat, Point, TeamId } from './model';
 export interface OverlayOptions {
   offsideLine: boolean;
@@ -9,6 +10,7 @@ export interface OverlayOptions {
   includeGk: boolean;
   zones: 'NONE' | 'THIRDS' | 'FIVE_LANES';
   labels: boolean;
+  labelMode: PlayerLabelMode;
   awayTeam: boolean;
 }
 export function defaultOverlays(coverRadiusM: number): OverlayOptions {
@@ -22,6 +24,7 @@ export function defaultOverlays(coverRadiusM: number): OverlayOptions {
     includeGk: true,
     zones: 'NONE',
     labels: true,
+    labelMode: 'NUMBER',
     awayTeam: true,
   };
 }

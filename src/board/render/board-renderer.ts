@@ -1,3 +1,5 @@
+import { playerText } from '../../i18n/board-ja';
+import type { PlayerLabelMode } from '../../domain/board/positions';
 import { screenBounds, visiblePoint } from '../../domain/board/navigation';
 import { pitchMarks } from '../../domain/board/pitch';
 import { toScreen } from '../../domain/board/viewport';
@@ -60,6 +62,7 @@ export function drawPieces(
   selectedId: string,
   draggedId?: string,
   labels = true,
+  labelMode: PlayerLabelMode = 'NUMBER',
 ) {
   ctx.clearRect(0, 0, view.widthPx, view.heightPx);
   ctx.save();
@@ -90,6 +93,7 @@ export function drawPieces(
       piece,
       radius,
       labels,
+      playerText(piece, labelMode),
       piece.id === draggedId,
       ctx.canvas.width / view.widthPx,
     );
@@ -105,6 +109,7 @@ function pieceSprite(
   piece: BoardPiece,
   radius: number,
   labels: boolean,
+  text: string,
   dragged: boolean,
   pixelRatio: number,
 ): HTMLCanvasElement {
@@ -113,7 +118,7 @@ function pieceSprite(
     piece.kind,
     piece.teamId,
     piece.role,
-    piece.label,
+    text,
     radius,
     labels,
     dragged,
@@ -147,20 +152,46 @@ function pieceSprite(
   ctx.fill();
   ctx.shadowColor = 'transparent';
   ctx.lineWidth = 2;
-  ctx.strokeStyle = piece.kind === 'BALL' ? '#183b30' : '#ffffff';
+  ctx.strokeStyle = piece.kind === 'BALL' ? '#20282b' : '#ffffff';
   ctx.stroke();
   if (piece.kind === 'BALL') {
-    ctx.fillStyle = '#183b30';
+    // 白い六角パネルと、中央・外周の黒い五角パネルを描く。
+    ctx.save();
     ctx.beginPath();
+    ctx.arc(0, 0, radius - 0.8, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = '#69777b';
+    ctx.lineWidth = 0.8;
+    const polygon = (x: number, y: number, r: number, angle: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = angle + (i * Math.PI * 2) / 5;
+        const px = x + Math.cos(a) * r,
+          py = y + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
     for (let i = 0; i < 5; i++) {
-      const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
-      const px = Math.cos(angle) * 4.5,
-        py = Math.sin(angle) * 4.5;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+      const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * radius * 0.4, Math.sin(a) * radius * 0.4);
+      ctx.lineTo(Math.cos(a) * radius * 0.83, Math.sin(a) * radius * 0.83);
+      ctx.stroke();
+      ctx.fillStyle = '#20282b';
+      polygon(
+        Math.cos(a) * radius,
+        Math.sin(a) * radius,
+        radius * 0.34,
+        a + Math.PI,
+      );
+      ctx.fill();
     }
-    ctx.closePath();
+    ctx.fillStyle = '#20282b';
+    polygon(0, 0, radius * 0.43, -Math.PI / 2);
     ctx.fill();
+    ctx.restore();
   } else {
     if (!home) {
       ctx.beginPath();
@@ -170,10 +201,13 @@ function pieceSprite(
       ctx.stroke();
     }
     ctx.fillStyle = home && piece.role === 'GK' ? '#243328' : '#ffffff';
-    ctx.font = '750 15px system-ui, sans-serif';
+    ctx.font =
+      '750 ' +
+      (text.length > 2 ? '11' : text.length > 1 ? '12' : '15') +
+      'px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if (labels) ctx.fillText(piece.label, 0, 0.5);
+    if (labels) ctx.fillText(text, 0, 0.5);
   }
 
   if (pieceSprites.size >= 128) pieceSprites.clear();

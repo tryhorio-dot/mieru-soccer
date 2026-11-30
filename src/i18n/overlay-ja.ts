@@ -14,7 +14,11 @@ export const overlayJa = {
   gk: '陣地の計算にGKを含める',
   zones: 'グラウンドの区分け',
   zoneChoices: { NONE: 'なし', THIRDS: '3 × 3', FIVE_LANES: '5レーン' },
-  labels: '背番号を表示',
+  labels: '背番号・ポジション名を表示',
+  labelMode: '選手に表示する文字',
+  labelModes: { NUMBER: '背番号', POSITION: 'ポジション名（CB・LWなど）' },
+  positionNote:
+    '初期配置から割り当てたポジション名です。コマを動かしても変わりません。',
   away: '相手のコマを表示',
   ink: '線・図形・文字を表示',
   globalRadius: '全員のカバー半径（m）',

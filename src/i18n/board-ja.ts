@@ -1,3 +1,4 @@
+import type { PlayerLabelMode } from '../domain/board/positions';
 import type { BoardPiece, FormatId } from '../domain/board/model';
 import type { Formation } from '../domain/board/formations';
 export const boardJa = {
@@ -120,13 +121,22 @@ export const boardJa = {
   directionLeft: '右から左',
   flip: '攻める向きを反転する',
 } as const;
-export function pieceLabel(piece: BoardPiece): string {
+export function playerText(piece: BoardPiece, mode: PlayerLabelMode): string {
+  return mode === 'POSITION'
+    ? (piece.position ?? piece.role ?? piece.label)
+    : piece.label;
+}
+export function pieceLabel(
+  piece: BoardPiece,
+  mode: PlayerLabelMode = 'NUMBER',
+): string {
   if (piece.kind === 'BALL') return boardJa.ball;
   return (
     (piece.teamId === 'HOME' ? boardJa.home : boardJa.away) +
     ' ' +
     piece.label +
     boardJa.number +
+    (mode === 'POSITION' ? '（' + playerText(piece, mode) + '）' : '') +
     (piece.role === 'GK' ? '（' + boardJa.goalkeeper + '）' : '')
   );
 }

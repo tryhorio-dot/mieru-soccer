@@ -250,7 +250,7 @@ test('背番号と相手のコマを隠せて、再表示しても位置を保�
   const original = await hash(page, 'canvas[role="img"]');
   await open(page);
   await page
-    .getByRole('checkbox', { name: '背番号を表示', exact: true })
+    .getByRole('checkbox', { name: '背番号・ポジション名を表示', exact: true })
     .uncheck();
   await close(page);
   await pad(page);

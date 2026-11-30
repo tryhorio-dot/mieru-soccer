@@ -240,6 +240,7 @@ export class BoardInput {
       state.selectedId,
       this.active?.pieceId,
       state.overlays.labels,
+      state.overlays.labelMode,
     );
     if (state.overlays.highlightOffside)
       drawOffsideMarkers(this.piecesContext, displayed, this.view, lines);

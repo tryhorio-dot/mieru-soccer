@@ -1,3 +1,5 @@
+import { formationPositions } from './positions';
+import type { PositionCode } from './positions';
 export interface Point {
   x: number;
   y: number;
@@ -44,6 +46,7 @@ export interface BoardPiece extends Point {
   role?: FormationPoint['role'];
   label: string;
   coverRadiusM?: number;
+  position?: PositionCode;
 }
 export type PitchView = 'FULL' | 'HALF_ATTACK' | 'HALF_DEFENSE';
 export interface Camera {
@@ -80,6 +83,7 @@ export function initialPieces(
       kind: 'PLAYER' as const,
       teamId,
       role: point.role,
+      position: formationPositions(formation, teamId === 'HOME')[index],
       label: String(index + 1),
       x: (teamId === 'HOME' ? point.x : 1 - point.x) * format.lengthM,
       y: point.y * format.widthM,

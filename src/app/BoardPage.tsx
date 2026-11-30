@@ -230,7 +230,10 @@ export function BoardPage({ store }: { store: BoardStore }) {
                         <button
                           key={piece.id}
                           className="board-piece-target"
-                          aria-label={pieceLabel(piece)}
+                          aria-label={pieceLabel(
+                            piece,
+                            state.overlays.labelMode,
+                          )}
                           aria-pressed={state.selectedId === piece.id}
                           style={{ left: point.x, top: point.y }}
                           onFocus={() => store.select(piece.id)}
