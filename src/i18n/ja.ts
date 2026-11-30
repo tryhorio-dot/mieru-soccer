@@ -9,9 +9,9 @@ export const ja = {
   titleFirst: 'みて、うごかして、',
   titleSecond: 'サッカーがわかる。',
   intro: '「ここに うごいたら どうなる？」を、いっしょに考える場所。',
-  milestone: 'ペンの書き心地を確認できます',
+  milestone: 'コマを動かしてみましょう',
   milestoneDetail:
-    'Duet で試せる、ペン入力の確認画面を用意しました。下のボタンからお試しください。',
+    '8人制からフットサルまで、グラウンドに選手を並べて動かせるようになりました。',
   installHelp: 'ホーム画面への追加方法',
   closeHelp: '閉じる',
   chromeHelp:

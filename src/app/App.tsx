@@ -2,13 +2,21 @@ import { useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { ja } from '../i18n/ja';
 import { PenTrial } from './PenTrial';
+import { BoardPage } from './BoardPage';
+import { BoardStore } from '../board/store';
+import { boardJa } from '../i18n/board-ja';
 
 export function App() {
-  const [penOpen, setPenOpen] = useState(
-    () => window.location.hash === '#pen-trial',
-  );
+  const readRoute = () =>
+    window.location.hash === '#board'
+      ? 'board'
+      : window.location.hash === '#pen-trial'
+        ? 'pen'
+        : 'home';
+  const [route, setRoute] = useState(readRoute);
+  const [boardStore] = useState(() => new BoardStore());
   useEffect(() => {
-    const change = () => setPenOpen(window.location.hash === '#pen-trial');
+    const change = () => setRoute(readRoute());
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
   }, []);
@@ -18,13 +26,9 @@ export function App() {
     updateServiceWorker,
   } = useRegisterSW();
   return (
-    <div className="app-shell">
+    <div className={'app-shell' + (route === 'board' ? ' board-shell' : '')}>
       <header className="header">
-        <a
-          className="brand"
-          href={import.meta.env.BASE_URL}
-          aria-label={ja.appName}
-        >
+        <a className="brand" href="#" aria-label={ja.appName}>
           <img
             src={import.meta.env.BASE_URL + 'icon.svg'}
             alt=""
@@ -36,7 +40,14 @@ export function App() {
         <span className="stage">{ja.previewStage}</span>
       </header>
       <main>
-        {penOpen ? (
+        {route === 'board' ? (
+          <>
+            <a className="button-link board-back" href="#">
+              {ja.backHome}
+            </a>
+            <BoardPage store={boardStore} />
+          </>
+        ) : route === 'pen' ? (
           <>
             <a className="button-link pen-back" href="#">
               {ja.backHome}
@@ -59,6 +70,9 @@ export function App() {
                   <p>{ja.milestoneDetail}</p>
                 </div>
                 <div className="pen-entry">
+                  <a className="button-link primary" href="#board">
+                    {boardJa.open}
+                  </a>
                   <a className="button-link primary" href="#pen-trial">
                     {ja.openPen}
                   </a>
