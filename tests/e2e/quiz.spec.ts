@@ -5,6 +5,7 @@ import type { BoardDocument } from '../../src/domain/workspace/document';
 import { findSolution } from '../../src/domain/quiz/generate';
 import { judgeQuiz, movableIds } from '../../src/domain/quiz/quiz';
 import type { Quiz } from '../../src/domain/quiz/quiz';
+import { pieceLabel } from '../../src/i18n/board-ja';
 import { dragOnQuiz, piece, screenPoint, startQuiz } from './quiz-helpers';
 async function click(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).click();
@@ -74,6 +75,14 @@ test('オフサイドは位置を回答し、回答後に理由とラインを�
 });
 test('守る問題は指定選手で相手のパスをふさぐ', async ({ page }) => {
   const quiz = await startQuiz(page, 'BLOCK_LANE', 'F8');
+  if (quiz.rule.type !== 'BLOCK_LANE') throw new Error('種類が違います');
+  // どのパスをふさぐかを、問いかけに出す。
+  await expect(page.locator('.quiz-target')).toHaveText(
+    'ふさぐ パス：' +
+      pieceLabel(piece(quiz, quiz.rule.ownerId), 'NUMBER') +
+      ' → ' +
+      pieceLabel(piece(quiz, quiz.rule.targetId), 'NUMBER'),
+  );
   await click(page, 'これでどう？');
   await expect(status(page)).toContainText('おしい！');
   await dragOnQuiz(page, quiz, mover(quiz), findSolution(quiz)!);

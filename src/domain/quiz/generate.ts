@@ -50,9 +50,9 @@ const between = (rng: Rng, min: number, max: number) =>
 const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
 
-// コマどうしの最小の間隔。スマホ縦でもコマ（直径約32px）が重ならず、指でつかめる距離。
+// コマどうしの最小の間隔。スマホの縦・横でもコマ（直径約32px）がほぼ重ならず、指でつかめる距離。
 export function minGapM(pitch: PitchFormat): number {
-  return Math.max(3, pitch.widthM * 0.09);
+  return Math.max(3, pitch.widthM * 0.115);
 }
 // 動かす選手が届く範囲（ここまでに答えがある問題だけを出す）。
 export function reachM(pitch: PitchFormat): number {
@@ -76,6 +76,20 @@ export function spaced(
   return players.every((a, i) =>
     players.every((b, j) => j <= i || dist(a, b) >= gap - 1e-9),
   );
+}
+
+// ボールが、持ち主以外の選手に重なっていないか（2番目に近い選手まで離れているか）。
+export function ballClear(
+  pieces: readonly BoardPiece[],
+  pitch: PitchFormat,
+): boolean {
+  const ball = pieces.find((p) => p.kind === 'BALL');
+  if (!ball) return false;
+  const near = pieces
+    .filter(isPlayer)
+    .map((p) => dist(p, ball))
+    .sort((a, b) => a - b);
+  return (near[1] ?? Infinity) >= minGapM(pitch) * 0.5;
 }
 
 // 試合らしい場面：フォーメーションを元に、あおが攻め上がり、あかが下がった形に散らす。
@@ -129,17 +143,30 @@ export function randomScene(setup: QuizSetup, rng: Rng): BoardPiece[] {
   ];
 }
 
-// ボールを持ち主の少し前（攻める向き）に置く。
+// ボールを持ち主のななめ前に置く。背番号が隠れないよう少し離し、
+// ほかの選手から最も離れる向きを選ぶ（動かす選手をつかみやすくするため）。
 function withBall(
   pieces: readonly BoardPiece[],
   owner: BoardPiece,
   pitch: PitchFormat,
 ): BoardPiece[] {
-  return pieces.map((p) =>
-    p.kind === 'BALL'
-      ? { ...p, x: clamp(owner.x + 0.9, 0, pitch.lengthM), y: owner.y }
-      : p,
+  const d = minGapM(pitch) * 0.5;
+  const others = pieces.filter((p) => isPlayer(p) && p.id !== owner.id);
+  const spots = [
+    [1, -1],
+    [1, 1],
+    [-1, -1],
+    [-1, 1],
+  ]
+    .map(([sx, sy]) => ({ x: owner.x + sx * d, y: owner.y + sy * d }))
+    .filter((p) => onPitch(p, pitch));
+  const room = (p: Point) =>
+    Math.min(Infinity, ...others.map((o) => dist(o, p)));
+  const ball = spots.reduce(
+    (best, p) => (room(p) > room(best) ? p : best),
+    spots[0] ?? { x: owner.x, y: owner.y },
   );
+  return pieces.map((p) => (p.kind === 'BALL' ? { ...p, ...ball } : p));
 }
 
 function moved(pieces: readonly BoardPiece[], id: string, to: Point) {
@@ -197,9 +224,22 @@ export function findSolution(quiz: Quiz): Point | null {
       candidates.push(point);
     }
   candidates.sort((a, b) => dist(a, start) - dist(b, start));
+  // ぎりぎりの答えではなく、まわり 0.5m に少しずれても正解のままの位置を選ぶ。
+  const solves = (point: Point) =>
+    onPitch(point, pitch) && judgeQuiz(quiz, moved(scene.pieces, id, point));
   return (
     candidates.find((point) =>
-      judgeQuiz(quiz, moved(scene.pieces, id, point)),
+      [
+        [0, 0],
+        [0.5, 0],
+        [-0.5, 0],
+        [0, 0.5],
+        [0, -0.5],
+        [0.5, 0.5],
+        [0.5, -0.5],
+        [-0.5, 0.5],
+        [-0.5, -0.5],
+      ].every(([dx, dy]) => solves({ x: point.x + dx, y: point.y + dy })),
     ) ?? null
   );
 }
@@ -417,7 +457,8 @@ export function generateQuiz(
       'gen-' + setup.pitch.id + '-' + type + '-' + seed,
       text,
     );
-    if (quiz && validQuiz(quiz)) return quiz;
+    if (quiz && validQuiz(quiz) && ballClear(quiz.scene.pieces, setup.pitch))
+      return quiz;
   }
   return null;
 }

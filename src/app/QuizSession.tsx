@@ -30,6 +30,12 @@ export function QuizSession({
       movableIds(quiz).includes(p.id) ||
       (quiz.rule.type === 'IS_OFFSIDE' && p.id === quiz.rule.playerId),
   );
+  // まもる問題は、どのパスをふさぐのかを言葉で示す（線はほかの味方にも出るため）。
+  const rule = quiz.rule;
+  const find = (id: string) => quiz.scene.pieces.find((p) => p.id === id);
+  const blockFrom = rule.type === 'BLOCK_LANE' ? find(rule.ownerId) : undefined;
+  const blockTo = rule.type === 'BLOCK_LANE' ? find(rule.targetId) : undefined;
+  const block = blockFrom && blockTo ? { from: blockFrom, to: blockTo } : null;
   return (
     <div className="quiz-session">
       <div className="quiz-prompt">
@@ -38,6 +44,14 @@ export function QuizSession({
           <p>
             {quiz.rule.type === 'IS_OFFSIDE' ? t.subject : t.moveMark}
             {marked.map((p) => pieceLabel(p, 'NUMBER')).join('、')}
+          </p>
+        )}
+        {block && (
+          <p className="quiz-target">
+            {t.blockPass(
+              pieceLabel(block.from, 'NUMBER'),
+              pieceLabel(block.to, 'NUMBER'),
+            )}
           </p>
         )}
         <p>

@@ -50,6 +50,7 @@ export const quizJa = {
     '味方がパスを出す瞬間の位置を考えよう。位置にいるだけでは反則にならないよ。プレーに関わるかどうかも大切だよ。',
   subject: '答える選手：',
   moveMark: '動かせる選手：',
+  blockPass: (from: string, to: string) => 'ふさぐ パス：' + from + ' → ' + to,
   tapPoint: '選んだ場所',
   spaceKeys: '矢印キーで場所を選び、Enterで答えられます。',
   types: {

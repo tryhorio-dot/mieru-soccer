@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { quizFormatIds, quizSetup } from '../../src/data/quiz-setup';
 import { quizText } from '../../src/i18n/quiz-ja';
 import {
+  ballClear,
   canGenerate,
   findSolution,
   generateQuiz,
@@ -56,6 +57,7 @@ for (const formatId of quizFormatIds) {
           expect(players).toHaveLength(setup.pitch.players * 2);
           expect(players.every((p) => onPitch(p, setup.pitch))).toBe(true);
           expect(spaced(quiz.scene.pieces, setup.pitch)).toBe(true);
+          expect(ballClear(quiz.scene.pieces, setup.pitch)).toBe(true);
           if (type === 'IS_OFFSIDE') {
             if (judgeQuiz(quiz, quiz.scene.pieces, { offside: true }))
               offside++;
@@ -75,6 +77,21 @@ for (const formatId of quizFormatIds) {
             p.id === id ? { ...p, ...point } : p,
           );
           expect(judgeQuiz(quiz, moved)).toBe(true);
+          // 少しずれても正解のまま（指で置く位置の誤差に強い答え）。
+          for (const [dx, dy] of [
+            [0.5, 0.5],
+            [-0.5, -0.5],
+            [0.5, -0.5],
+            [-0.5, 0],
+          ])
+            expect(
+              judgeQuiz(
+                quiz,
+                quiz.scene.pieces.map((p) =>
+                  p.id === id ? { ...p, x: point.x + dx, y: point.y + dy } : p,
+                ),
+              ),
+            ).toBe(true);
           const others = moved.filter(
             (p) => p.kind === 'PLAYER' && p.id !== id,
           );
