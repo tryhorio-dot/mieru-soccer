@@ -116,6 +116,37 @@ export function QuizStage({
     if (drag.current) setPieces(drag.current.before);
     drag.current = null;
   };
+  const keyPoint = (p: Point, key: string): Point | undefined => {
+    const delta: Record<string, Point> = {
+      ArrowLeft: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+      ArrowUp: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 },
+    };
+    const d = delta[key];
+    if (!d) return;
+    const screen = toScreen(p, view);
+    return toWorld(
+      { x: screen.x + d.x * view.scale, y: screen.y + d.y * view.scale },
+      view,
+    );
+  };
+  useEffect(() => {
+    const abort = () => {
+      if (drag.current) setPieces(drag.current.before);
+      drag.current = null;
+      contacts.current.clear();
+    };
+    const hidden = () => {
+      if (document.hidden) abort();
+    };
+    window.addEventListener('blur', abort);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('blur', abort);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, [setPieces]);
   return (
     <div ref={host} className="quiz-stage">
       <canvas
@@ -126,14 +157,16 @@ export function QuizStage({
         onPointerDown={(event) => {
           if (disabled || (event.pointerType === 'mouse' && event.button !== 0))
             return;
-          event.currentTarget.setPointerCapture(event.pointerId);
+          try {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          } catch {
+            /* 合成入力では捕捉できない場合がある。 */
+          }
           contacts.current.add(event.pointerId);
           if (contacts.current.size > 1) {
             cancel();
             return;
           }
-          if (disabled || (event.pointerType === 'mouse' && event.button !== 0))
-            return;
           const start = local(event),
             world = toWorld(start, view);
           const p = hitPiece(pieces, start, view);
@@ -142,7 +175,6 @@ export function QuizStage({
             (!p || !allowed.includes(p.id))
           )
             return;
-          event.currentTarget.setPointerCapture(event.pointerId);
           drag.current = {
             pointer: event.pointerId,
             id: quiz.rule.type === 'FIND_SPACE' ? null : p!.id,
@@ -179,20 +211,13 @@ export function QuizStage({
         }}
         onKeyDown={(event) => {
           if (disabled || quiz.rule.type !== 'FIND_SPACE') return;
-          const delta: Record<string, Point> = {
-            ArrowLeft: { x: -1, y: 0 },
-            ArrowRight: { x: 1, y: 0 },
-            ArrowUp: { x: 0, y: -1 },
-            ArrowDown: { x: 0, y: 1 },
-          };
+          const next = keyPoint(point, event.key);
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             answer({ point });
-          } else if (delta[event.key]) {
+          } else if (next) {
             event.preventDefault();
-            const d = delta[event.key],
-              p = { x: point.x + d.x, y: point.y + d.y };
-            if (onPitch(p, quiz.scene.pitch)) setPoint(p);
+            if (onPitch(next, quiz.scene.pitch)) setPoint(next);
           }
         }}
       />
@@ -209,16 +234,10 @@ export function QuizStage({
                 aria-label={pieceLabel(p, 'NUMBER')}
                 disabled={disabled}
                 onKeyDown={(event) => {
-                  const delta: Record<string, Point> = {
-                    ArrowLeft: { x: -1, y: 0 },
-                    ArrowRight: { x: 1, y: 0 },
-                    ArrowUp: { x: 0, y: -1 },
-                    ArrowDown: { x: 0, y: 1 },
-                  };
-                  const d = delta[event.key];
-                  if (d) {
+                  const next = keyPoint(p, event.key);
+                  if (next) {
                     event.preventDefault();
-                    move(p.id, { x: p.x + d.x, y: p.y + d.y });
+                    move(p.id, next);
                   }
                 }}
               />

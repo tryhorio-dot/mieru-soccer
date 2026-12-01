@@ -103,8 +103,7 @@ export function drawPieces(
       );
       ctx.drawImage(sprite, -40, -40, 80, 80);
       if (alpha === 1 && (piece.id === selectedId || piece.id === draggedId)) {
-        ctx.beginPath();
-        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        tracePieceShape(ctx, piece, radius);
         ctx.strokeStyle = '#f6fff8';
         ctx.lineWidth = 4;
         ctx.stroke();
@@ -113,6 +112,20 @@ export function drawPieces(
     }
   ctx.restore();
   drawPieceNotes(ctx, pieces, view);
+}
+
+// 色だけに頼らずチームを見分けられるよう、相手チームの選手は角の丸い四角にする。
+// 輪郭の色と太さは両チーム共通（選択中だけ太い白線）。
+function tracePieceShape(
+  ctx: CanvasRenderingContext2D,
+  piece: BoardPiece,
+  radius: number,
+) {
+  ctx.beginPath();
+  if (piece.kind === 'PLAYER' && piece.teamId === 'AWAY') {
+    const half = radius * 0.9;
+    ctx.roundRect(-half, -half, half * 2, half * 2, radius * 0.38);
+  } else ctx.arc(0, 0, radius, 0, Math.PI * 2);
 }
 
 // 影・輪郭・背番号はコマの見た目が変わる時だけ描く。ドラッグ中は画像を移動する。
@@ -146,8 +159,7 @@ function pieceSprite(
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.translate(40, 40);
   ctx.fillStyle = piece.kind === 'BALL' ? '#ffffff' : color;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  tracePieceShape(ctx, piece, radius);
   ctx.fill();
   ctx.shadowColor = 'transparent';
   ctx.lineWidth = 1.5;

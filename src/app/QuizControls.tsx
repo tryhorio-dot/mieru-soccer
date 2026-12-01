@@ -80,7 +80,9 @@ export function QuizControls({ store }: { store: BoardStore }) {
       />
       <dialog
         ref={dialog}
-        className="board-settings quiz-dialog"
+        className={
+          'board-settings quiz-dialog' + (playing ? ' quiz-playing' : '')
+        }
         aria-labelledby="quiz-title"
         onClose={() => {
           setDraft(null);
@@ -96,30 +98,32 @@ export function QuizControls({ store }: { store: BoardStore }) {
           />
         </div>
         {playing ? (
-          <>
-            <h3>{playing.question}</h3>
-            {(playing.rule.type === 'IS_OFFSIDE' ||
-              movableIds(playing).length > 0) && (
+          <div className="quiz-session">
+            <div className="quiz-prompt">
+              <h3>{playing.question}</h3>
+              {(playing.rule.type === 'IS_OFFSIDE' ||
+                movableIds(playing).length > 0) && (
+                <p>
+                  {playing.rule.type === 'IS_OFFSIDE' ? t.subject : t.moveMark}
+                  {playing.scene.pieces
+                    .filter(
+                      (p) =>
+                        movableIds(playing).includes(p.id) ||
+                        (playing.rule.type === 'IS_OFFSIDE' &&
+                          p.id === playing.rule.playerId),
+                    )
+                    .map((p) => pieceLabel(p, 'NUMBER'))
+                    .join('、')}
+                </p>
+              )}
               <p>
-                {playing.rule.type === 'IS_OFFSIDE' ? t.subject : t.moveMark}
-                {playing.scene.pieces
-                  .filter(
-                    (p) =>
-                      movableIds(playing).includes(p.id) ||
-                      (playing.rule.type === 'IS_OFFSIDE' &&
-                        p.id === playing.rule.playerId),
-                  )
-                  .map((p) => pieceLabel(p, 'NUMBER'))
-                  .join('、')}
+                {playing.rule.type === 'IS_OFFSIDE'
+                  ? t.offsideNote
+                  : playing.rule.type === 'FIND_SPACE'
+                    ? t.tap
+                    : t.instruction}
               </p>
-            )}
-            <p>
-              {playing.rule.type === 'IS_OFFSIDE'
-                ? t.offsideNote
-                : playing.rule.type === 'FIND_SPACE'
-                  ? t.tap
-                  : t.instruction}
-            </p>
+            </div>
             <QuizStage
               key={playing.id}
               base={state}
@@ -133,65 +137,69 @@ export function QuizControls({ store }: { store: BoardStore }) {
               disabled={result === true}
               answer={answer}
             />
-            {playing.rule.type === 'FIND_SPACE' && (
-              <p className="quiz-keyboard">{t.spaceKeys}</p>
-            )}
-            <div className="quiz-actions">
-              {playing.rule.type === 'IS_OFFSIDE' ? (
-                <>
-                  <button
-                    disabled={result === true}
-                    onClick={() => answer({ offside: true })}
-                  >
-                    {t.offside}
-                  </button>
-                  <button
-                    disabled={result === true}
-                    onClick={() => answer({ offside: false })}
-                  >
-                    {t.onside}
-                  </button>
-                </>
-              ) : (
-                playing.rule.type !== 'FIND_SPACE' && (
-                  <button disabled={result === true} onClick={() => answer()}>
-                    {t.check}
-                  </button>
-                )
+            <div className="quiz-answer">
+              {playing.rule.type === 'FIND_SPACE' && (
+                <p className="quiz-keyboard">{t.spaceKeys}</p>
               )}
-              <button
-                className="secondary"
-                onClick={() => {
-                  setPieces(playing.scene.pieces);
-                  setResult(null);
-                }}
+              <div className="quiz-actions">
+                {playing.rule.type === 'IS_OFFSIDE' ? (
+                  <>
+                    <button
+                      disabled={result === true}
+                      aria-label={t.offside}
+                      onClick={() => answer({ offside: true })}
+                    >
+                      {t.yes}
+                    </button>
+                    <button
+                      disabled={result === true}
+                      aria-label={t.onside}
+                      onClick={() => answer({ offside: false })}
+                    >
+                      {t.no}
+                    </button>
+                  </>
+                ) : (
+                  playing.rule.type !== 'FIND_SPACE' && (
+                    <button disabled={result === true} onClick={() => answer()}>
+                      {t.check}
+                    </button>
+                  )
+                )}
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    setPieces(playing.scene.pieces);
+                    setResult(null);
+                  }}
+                >
+                  {t.retry}
+                </button>
+                <button className="secondary" onClick={() => setPlaying(null)}>
+                  {t.list}
+                </button>
+              </div>
+              {playing.rule.type === 'IS_OFFSIDE' && result !== null && (
+                <p>
+                  {judgeQuiz(playing, pieces, { offside: true })
+                    ? t.offsideReason
+                    : t.onsideReason}
+                </p>
+              )}
+              <div
+                role="status"
+                aria-live="polite"
+                className={result === true ? 'quiz-success' : 'quiz-feedback'}
+                key={String(result)}
               >
-                {t.retry}
-              </button>
-              <button className="secondary" onClick={() => setPlaying(null)}>
-                {t.list}
-              </button>
+                {result === true
+                  ? t.good
+                  : result === false
+                    ? t.near + ' ' + playing.hint
+                    : ''}
+              </div>
             </div>
-            {playing.rule.type === 'IS_OFFSIDE' && result !== null && (
-              <p>
-                {judgeQuiz(playing, pieces, { offside: true })
-                  ? t.offsideReason
-                  : t.onsideReason}
-              </p>
-            )}
-            <div
-              role="status"
-              aria-live="polite"
-              className={result === true ? 'quiz-success' : 'quiz-feedback'}
-              key={String(result)}
-            >
-              {result === true
-                ? t.good
-                : result === false
-                  ? t.near + ' ' + playing.hint
-                  : ''}
-            </div>
-          </>
+          </div>
         ) : draft ? (
           <form
             onSubmit={(e) => {

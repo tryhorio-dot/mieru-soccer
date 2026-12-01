@@ -1,0 +1,560 @@
+/*
+ * ボード画面のレイアウト（UI 見直し）。
+ * - ページをスクロールさせず、画面の高さに収める
+ * - ボードに残りの高さをすべて使わせる
+ * - フォーメーション選択はフィールドの下（ステップ操作と同じ行）に置く
+ * styles.css・material.css の後に読み込み、ボード画面の配置だけを上書きする。
+ */
+
+/* ---------- 共通（PC・タブレットの横向き） ---------- */
+.app-shell.board-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: none;
+  padding: 0 12px;
+  overflow: hidden;
+}
+.board-shell > .header {
+  flex: none;
+  min-height: 52px;
+}
+.board-shell > main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.board-shell > footer {
+  display: none;
+}
+.board-shell .board-page {
+  flex: 1;
+  min-height: 0;
+  padding: 0 0 6px;
+  display: grid;
+  /* 上の行：左に表示の操作、右に作品・人数制。下の行：左にステップ、右にフォーメーション。 */
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'command tools'
+    'editor editor'
+    'steps formations'
+    'info info';
+  gap: 4px 12px;
+}
+.board-shell .board-toolbar {
+  grid-area: tools;
+  margin: 0;
+  min-height: 52px;
+}
+.board-shell .board-commandbar {
+  grid-area: command;
+  position: relative;
+  margin: 0;
+  min-width: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 4px 12px;
+  overflow-x: auto;
+}
+.board-shell .board-navigation,
+.board-shell .writing-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  width: auto;
+  flex: none;
+}
+.board-shell .board-editor {
+  grid-area: editor;
+  min-height: 0;
+  height: 100%;
+}
+.board-shell .board-editor .writing-palette {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.board-shell .board-stage {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
+/* ステップ操作：1行にまとめ、ステップが多いときは番号だけ横にスクロール。 */
+.board-shell .step-controls {
+  grid-area: steps;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  overflow-x: auto;
+}
+.board-shell .step-list {
+  flex: none;
+  overflow: visible;
+  padding: 2px;
+}
+.board-shell .step-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+/* フォーメーション：フィールドの下、ステップ操作の右に並べる。 */
+.board-shell .formation-container {
+  grid-area: formations;
+  align-self: center;
+  min-width: 0;
+}
+.board-shell .board-formations {
+  margin: 0;
+  grid-template-columns: repeat(2, minmax(120px, 180px));
+  justify-content: end;
+  gap: 8px;
+}
+.board-shell .board-formations label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 見出しの文字は読み上げ用に残し、画面ではチーム色の帯で示す。 */
+.board-shell .board-formations label > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.board-shell .board-formations select {
+  border-left: 8px solid currentColor;
+  color: inherit;
+  font-weight: 600;
+}
+
+/* ボードの下の情報：1行の小さな文字。 */
+.board-shell .board-info {
+  grid-area: info;
+  display: flex;
+  align-items: center;
+  gap: 4px 20px;
+  min-width: 0;
+  min-height: 24px;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.board-shell .board-info > *,
+.board-shell .board-info p {
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+}
+.board-shell .board-info .board-caption {
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.board-shell .board-info .offside-status,
+.board-shell .board-info .offside-status > div,
+.board-shell .board-info .offside-status p {
+  display: inline-flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+/* 書き込みの色・設定：ボードを押し下げず、下からのシートで開く。 */
+.board-shell .writing-options[open] {
+  flex: 0 0 48px;
+  width: 48px;
+  order: 0;
+  margin: 0;
+}
+.board-shell .writing-options[open] summary {
+  width: 48px;
+  padding: 0;
+  justify-content: center;
+}
+.board-shell .writing-options[open] .writing-options-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.board-shell .board-commandbar:has(.writing-options[open]) .writing-controls {
+  flex-basis: auto;
+}
+.board-shell .writing-options[open] .writing-properties {
+  position: fixed;
+  z-index: 50;
+  right: 12px;
+  bottom: 12px;
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(60dvh, 520px);
+  overflow-y: auto;
+  margin: 0;
+  box-shadow: 0 8px 28px #0003;
+}
+
+/* 表示するもの：横からのシート。ボードを見ながら切り替えられる。 */
+.board-shell dialog.overlay-settings {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(400px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border-radius: 28px 0 0 28px;
+  box-shadow: -8px 0 28px #0003;
+}
+.board-shell dialog.overlay-settings::backdrop {
+  background: transparent;
+}
+.board-shell .overlay-settings .overlay-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* オン／オフは大きなスイッチにする（行の高さ 48px 以上）。 */
+.board-shell .overlay-settings .overlay-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.board-shell .overlay-settings .overlay-check input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border: 2px solid var(--md-outline);
+  border-radius: 16px;
+  background: var(--md-surface-container-highest, #dde5dc);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.board-shell .overlay-settings .overlay-check input[type='checkbox']::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--md-outline);
+  transform: translateY(-50%);
+  transition:
+    left 0.15s,
+    width 0.15s,
+    height 0.15s;
+}
+.board-shell .overlay-settings .overlay-check input[type='checkbox']:checked {
+  border-color: var(--md-primary);
+  background: var(--md-primary);
+}
+.board-shell
+  .overlay-settings
+  .overlay-check
+  input[type='checkbox']:checked::before {
+  left: 22px;
+  width: 24px;
+  height: 24px;
+  background: var(--md-on-primary, #fff);
+}
+.board-shell .overlay-settings .overlay-check input[type='checkbox']:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.board-shell .overlay-more summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  color: var(--md-primary);
+  cursor: pointer;
+}
+
+/* 操作のヒント（設定シートの中）。 */
+.board-settings .board-guide {
+  margin: 16px 0 0;
+}
+.board-settings .pen-trial-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+/* ---------- スマホ（縦向き・幅 700px 以下） ---------- */
+@media (max-width: 700px) {
+  .app-shell.board-shell {
+    padding: 0 8px;
+  }
+  .board-shell .board-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      'tools'
+      'command'
+      'editor'
+      'steps'
+      'formations'
+      'info';
+    gap: 4px;
+  }
+  /* 操作列は折り返さず、横にスクロールする。 */
+  .board-shell .board-commandbar {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .board-shell .board-navigation,
+  .board-shell .writing-controls {
+    display: flex;
+    flex-wrap: nowrap;
+    width: auto;
+    flex: none;
+  }
+  .board-shell .board-editor {
+    display: flex;
+    flex-direction: column;
+  }
+  .board-shell .board-editor .writing-palette {
+    flex: none;
+    max-height: none;
+    overflow-y: visible;
+  }
+  .board-shell .board-stage {
+    flex: 1;
+    height: auto;
+  }
+  .board-shell .step-controls {
+    overflow-x: auto;
+  }
+  .board-shell .board-formations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* 狭い画面では、保存の状態とオフサイドの距離だけを残す。 */
+  .board-shell .board-info .board-caption,
+  .board-shell .board-info .board-rule,
+  .board-shell .board-info .step-hint {
+    display: none;
+  }
+  .board-shell dialog.overlay-settings {
+    inset: auto 0 0 0;
+    width: 100vw;
+    height: 60dvh;
+    border-radius: 28px 28px 0 0;
+  }
+}
+
+/* ---------- スマホの横向き（高さ 500px 以下） ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  /* ヘッダーは右上に重ね、ホームと更新のボタンだけを出す。 */
+  .board-shell > .header {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    right: 12px;
+    min-height: 52px;
+    border: 0;
+  }
+  .board-shell > .header .brand {
+    display: none;
+  }
+  .board-shell .board-page {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'command tools'
+      'editor editor'
+      'steps formations';
+    gap: 2px 8px;
+  }
+  .board-shell .board-toolbar {
+    padding-right: 112px;
+  }
+  .board-shell .board-commandbar {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+  .board-shell .board-navigation,
+  .board-shell .writing-controls {
+    display: flex;
+    flex-wrap: nowrap;
+    width: auto;
+    flex: none;
+  }
+  .board-shell .current-tool {
+    display: none;
+  }
+  .board-shell .board-formations {
+    grid-template-columns: repeat(2, 120px);
+  }
+  .board-shell .board-tools select {
+    width: 120px;
+  }
+  .board-shell .step-controls {
+    overflow-x: auto;
+  }
+  /* 情報の行は、保存に失敗したときだけ出す。 */
+  .board-shell .board-info:not(:has([role='alert'])) {
+    display: none;
+  }
+}
+
+/* ---------- 説明モード：ボードを画面いっぱいに ---------- */
+.board-shell .board-page.presentation {
+  padding: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'editor editor'
+    'steps overlays';
+  gap: 4px 8px;
+}
+.board-shell .board-page.presentation .step-controls {
+  justify-content: center;
+}
+.board-shell .presentation-overlays {
+  grid-area: overlays;
+  align-items: center;
+}
+
+/* 再生の速さは選択欄だけを見せる（読み上げ用の名前は選択欄に付いている）。 */
+.board-shell .step-actions label {
+  margin: 0 4px;
+  font-size: 0;
+}
+.board-shell .step-actions label select {
+  font-size: 14px;
+}
+/* 横にスクロールする列は、細いスクロールバーにする。 */
+.board-shell .board-commandbar,
+.board-shell .step-controls,
+.board-shell .step-list,
+.board-shell .board-info {
+  scrollbar-width: thin;
+}
+
+/* クイズも画面の高さに収め、盤面を残りの領域へ広げる。 */
+.quiz-dialog.quiz-playing[open] {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 12px;
+  overflow: hidden;
+}
+.quiz-playing > .board-settings-heading {
+  flex: none;
+  margin: 0 0 4px;
+}
+.quiz-session {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(80px, 1fr) auto;
+  gap: 6px;
+}
+.quiz-prompt {
+  min-width: 0;
+}
+.quiz-prompt h3 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+.quiz-prompt p,
+.quiz-answer p {
+  margin: 4px 0;
+}
+.quiz-session .quiz-stage {
+  height: 100%;
+  min-height: 0;
+}
+.quiz-answer {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.quiz-answer .quiz-actions {
+  margin: 4px 0;
+}
+.quiz-answer .quiz-feedback {
+  min-height: 40px;
+  font-size: 1rem;
+}
+.quiz-answer .quiz-success {
+  font-size: 2rem;
+  line-height: 1.25;
+}
+@media (max-width: 700px) {
+  .quiz-keyboard {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .quiz-dialog.quiz-playing[open] {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 8px;
+  }
+  .quiz-playing .board-settings-heading h2 {
+    font-size: 1rem;
+  }
+  .quiz-session {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .quiz-session .quiz-stage {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+  .quiz-prompt {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .quiz-prompt h3 {
+    font-size: 16px;
+  }
+  .quiz-answer {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .quiz-answer .quiz-actions {
+    gap: 4px;
+  }
+  .quiz-answer .quiz-actions button {
+    font-size: 14px;
+    padding-inline: 12px;
+  }
+  .quiz-answer .quiz-feedback {
+    font-size: 14px;
+  }
+  .quiz-keyboard {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

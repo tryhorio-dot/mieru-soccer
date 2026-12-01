@@ -16,10 +16,13 @@ const positions: Record<string, [number, number]> = {
 };
 function sample(id: string, rule: QuizRule): Quiz {
   const pieces = initialPieces(pitch, formationFor('F8')).map((p, index) => {
-    let [x, y] = positions[p.id] ?? [-3, index * 2];
+    let [x, y] = positions[p.id] ?? [-100, index * 2];
     if (rule.type === 'BLOCK_LANE' && p.id === 'away-1') y = 12;
     if (rule.type === 'IS_OFFSIDE') {
-      if (p.id === 'home-2') x = 60;
+      if (p.id === 'home-2') {
+        x = 60;
+        y = 12;
+      }
       if (p.id === 'away-1') x = 63;
       if (p.id === 'away-3') x = 45;
     }

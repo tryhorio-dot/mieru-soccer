@@ -111,19 +111,19 @@ export function StepControls({
               }
             />
             <IconButton
-              icon="undo"
+              icon="stepEarlier"
               label={t.earlier}
               disabled={busy || index === 0}
               onClick={() => store.reorderStep(-1)}
             />
             <IconButton
-              icon="redo"
+              icon="stepLater"
               label={t.later}
               disabled={busy || index === s.steps.length - 1}
               onClick={() => store.reorderStep(1)}
             />
             <IconButton
-              icon="delete"
+              icon="stepDelete"
               label={t.remove}
               disabled={busy || s.steps.length === 1}
               onClick={() => {

@@ -131,6 +131,13 @@ test('問題を作成・編集・保存し、作品ファイルとコピーの�
   await click(page, '問題を保存');
   await click(page, 'ボードに戻る');
   await expect(page.locator('.board-notice')).toContainText('端末に保存済み');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
   await context.setOffline(true);
   await page.reload();
   await click(page, 'クイズを選ぶ・作る');
@@ -178,4 +185,73 @@ test('問題を作成・編集・保存し、作品ファイルとコピーの�
   ) as BoardDocument;
   expect(after.content.pieces).toEqual(original);
   expect(after.content.quizzes).toEqual(doc.content.quizzes);
+});
+
+for (const pointerType of ['touch', 'pen']) {
+  test(
+    pointerType +
+      'でクイズのコマを動かし、離れ際に筆圧や接触面積が変わっても移動を確定する',
+    async ({ page }) => {
+      await open(page);
+      await sample(page, 'パスをもらえる場所はどこ？');
+      const canvas = page.locator('.quiz-stage canvas'),
+        start = await position(page, 30, 25),
+        end = await position(page, 20, 5);
+      const input = (type: string, p: { x: number; y: number }, extra = {}) =>
+        canvas.dispatchEvent(type, {
+          pointerId: 31,
+          pointerType,
+          button: 0,
+          buttons: 1,
+          pressure: 0.5,
+          width: 10,
+          height: 10,
+          clientX: p.x,
+          clientY: p.y,
+          ...extra,
+        });
+      await input('pointerdown', start);
+      await input('pointermove', end, { width: 45, height: 38 });
+      await input('pointerup', end, {
+        pressure: 0,
+        buttons: 0,
+        width: 1,
+        height: 1,
+      });
+      await click(page, 'これでどう？');
+      await expect(status(page)).toHaveText('やったね！');
+    },
+  );
+}
+test('キャンセルと2本指でクイズの途中の移動を確定せず、その後も操作できる', async ({
+  page,
+}) => {
+  await open(page);
+  await sample(page, 'パスをもらえる場所はどこ？');
+  const canvas = page.locator('.quiz-stage canvas'),
+    start = await position(page, 30, 25),
+    end = await position(page, 20, 5);
+  const input = (type: string, id: number, p: { x: number; y: number }) =>
+    canvas.dispatchEvent(type, {
+      pointerId: id,
+      pointerType: 'touch',
+      buttons: type === 'pointerup' ? 0 : 1,
+      clientX: p.x,
+      clientY: p.y,
+    });
+  await input('pointerdown', 1, start);
+  await input('pointermove', 1, end);
+  await input('pointercancel', 1, end);
+  await click(page, 'これでどう？');
+  await expect(status(page)).toContainText('おしい！');
+  await input('pointerdown', 1, start);
+  await input('pointermove', 1, end);
+  await input('pointerdown', 2, start);
+  await input('pointerup', 2, start);
+  await input('pointerup', 1, end);
+  await click(page, 'これでどう？');
+  await expect(status(page)).toContainText('おしい！');
+  await drag(page, 30, 25, 20, 5);
+  await click(page, 'これでどう？');
+  await expect(status(page)).toHaveText('やったね！');
 });

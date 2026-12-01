@@ -3,6 +3,7 @@ export const tacticsJa = {
   pass: 'パスコース',
   distance: 'セットプレーの距離',
   owner: 'ボールの持ち主',
+  more: 'くわしい設定（パスの判定幅など）',
   autoOwner: '自動（1.5m以内）',
   width: 'パス判定の基本幅（m）',
   growth: '距離1mごとの幅の補正（m）',

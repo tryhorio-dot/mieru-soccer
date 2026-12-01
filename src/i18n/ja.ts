@@ -1,7 +1,6 @@
 export const ja = {
   openPen: 'ペンの書き心地を試す',
   backHome: '最初の画面に戻る',
-  previewStage: '準備版',
   appName: 'みえるサッカー',
   description:
     'みて、うごかして、サッカーがわかる。子どもと一緒に使うサッカー戦術ボード。',

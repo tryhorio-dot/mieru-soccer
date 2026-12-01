@@ -114,9 +114,7 @@ export function App() {
               <span className="visually-hidden">{ja.backHome}</span>
             </a>
           </div>
-        ) : (
-          <span className="stage">{ja.previewStage}</span>
-        )}
+        ) : null}
       </header>
       <main>
         {route === 'board' ? (
@@ -154,9 +152,6 @@ export function App() {
                 <div className="pen-entry">
                   <a className="button-link primary" href="#board">
                     {boardJa.open}
-                  </a>
-                  <a className="button-link primary" href="#pen-trial">
-                    {ja.openPen}
                   </a>
                   <button
                     type="button"
