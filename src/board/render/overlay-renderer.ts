@@ -145,16 +145,49 @@ export class OverlayRenderer {
       ctx.rect(clip.x, clip.y, clip.width, clip.height);
       ctx.clip();
       for (const line of lines) {
-        const p = toScreen({ x: line.x, y: pitch.widthM / 2 }, view),
+        const p = toScreen(
+            {
+              x: line.x,
+              y:
+                line.defendingTeam === 'HOME'
+                  ? -Math.max(2.5, 11 / view.scale)
+                  : pitch.widthM + Math.max(2.5, 11 / view.scale),
+            },
+            view,
+          ),
           label = t.lineNames[line.defendingTeam];
         ctx.font = '700 12px system-ui,sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const width = ctx.measureText(label).width + 12;
+        // 名前はタッチライン外の余白へ置き、縦向きではライン沿いに回す。
+        // 拡大してタッチラインが画面外になったときも、フィールド内へは移さない。
+        const along = view.rotated ? p.y : p.x;
+        const low = Math.max(0, view.rotated ? clip.y : clip.x) + width / 2 + 2;
+        const high =
+          Math.min(
+            view.rotated ? view.heightPx : view.widthPx,
+            view.rotated ? clip.y + clip.height : clip.x + clip.width,
+          ) -
+          width / 2 -
+          2;
+        const across = view.rotated ? p.x : p.y;
+        if (
+          along < low - width / 2 ||
+          along > high + width / 2 ||
+          across < 10 ||
+          across > (view.rotated ? view.widthPx : view.heightPx) - 10
+        )
+          continue;
+        const center = Math.max(low, Math.min(high, along));
+        ctx.save();
+        ctx.translate(view.rotated ? p.x : center, view.rotated ? center : p.y);
+        if (view.rotated) ctx.rotate(Math.PI / 2);
         ctx.fillStyle = '#12372be8';
-        ctx.fillRect(p.x - width / 2, p.y - 10, width, 20);
+        ctx.fillRect(-width / 2, -10, width, 20);
         ctx.fillStyle = line.defendingTeam === 'HOME' ? '#b9efff' : '#ffe0b0';
-        ctx.fillText(label, p.x, p.y);
+        ctx.fillText(label, 0, 0);
+        ctx.restore();
       }
       ctx.restore();
     }
