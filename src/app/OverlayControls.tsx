@@ -1,3 +1,4 @@
+import { TacticsOptions } from './TacticsOptions';
 import { IconButton } from '../ui/Icon';
 import { includeOutsidePlayers } from '../data/overlay-defaults';
 import { useRef, useState, useSyncExternalStore } from 'react';
@@ -169,6 +170,7 @@ export function OverlayControls({ store }: { store: BoardStore }) {
           />
         </div>
         <div className="overlay-grid">
+          <TacticsOptions store={store} />
           <fieldset>
             <legend>{t.offside}</legend>
             {check('offsideLine', t.offside, !allowed)}

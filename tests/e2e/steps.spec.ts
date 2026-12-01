@@ -28,12 +28,17 @@ test('ステップを複製して配置を保持し、並べ替え・削除を�
     (await page.getByLabel('再生の速さ', { exact: true }).boundingBox())!
       .height,
   ).toBeGreaterThanOrEqual(48);
-  const colors = await page
-    .locator('.step-list > button')
-    .evaluateAll((buttons) =>
-      buttons.map((button) => getComputedStyle(button).backgroundColor),
-    );
-  expect(colors[0]).not.toBe(colors[1]);
+  // 選択色の切り替えアニメーションが描画されるまで待つ。
+  await expect
+    .poll(() =>
+      page.locator('.step-list > button').evaluateAll((buttons) => {
+        const colors = buttons.map(
+          (button) => getComputedStyle(button).backgroundColor,
+        );
+        return colors[0] !== colors[1];
+      }),
+    )
+    .toBe(true);
   await ball.focus();
   for (let i = 0; i < 8; i++) await ball.press('ArrowRight');
   const after = await ball.boundingBox();

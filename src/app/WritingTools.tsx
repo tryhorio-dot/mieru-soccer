@@ -1,3 +1,4 @@
+import { tacticsJa as tt } from '../i18n/tactics-ja';
 import { stepsJa as st } from '../i18n/steps-ja';
 import { pieceLabel } from '../i18n/board-ja';
 import { Icon, IconButton } from '../ui/Icon';
@@ -16,12 +17,14 @@ export function ToolPalette({
   cancel,
   choose,
   disabled = false,
+  pieceMenu,
 }: {
   store: BoardStore;
   finish: () => void;
   cancel: () => void;
   choose: () => void;
   disabled?: boolean;
+  pieceMenu: () => void;
 }) {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const toolIcons: Record<DrawingTool, IconName> = {
@@ -49,6 +52,7 @@ export function ToolPalette({
           }}
         />
       ))}
+      <IconButton icon="me" label={tt.playerMenu} onClick={pieceMenu} />
       {s.drawing.tool === 'POLYGON' && (
         <>
           <IconButton icon="check" label={t.finish} onClick={finish} />

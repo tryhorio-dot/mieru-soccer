@@ -1,3 +1,5 @@
+import { tacticsJa as tt } from '../i18n/tactics-ja';
+import { exportBoard } from '../domain/workspace/document';
 import { stepsJa as st } from '../i18n/steps-ja';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { Workspace } from './workspace';
@@ -20,6 +22,7 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
     [file, setFile] = useState<File | null>(null),
     [link, setLink] = useState('');
   const [pngFiles, setPngFiles] = useState<File[]>([]);
+  const [hideNames, setHideNames] = useState(true);
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -42,13 +45,14 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
     await workspace.flush(true).catch(() => {});
     if (kind === 'backup') await workspace.refresh();
     const current = workspace.getSnapshot();
+    const exported = exportBoard(current.document, hideNames);
     let blob: Blob, filename: string;
     if (kind === 'png') {
       const bounds = document
         .querySelector('.board-stage')
         ?.getBoundingClientRect();
       blob = await pngOf(
-        boardSnapshot(current.document.content),
+        boardSnapshot(exported.content),
         bounds?.width || 1200,
         bounds?.height || 800,
       );
@@ -59,10 +63,10 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
           ? backupOf([
               ...current.boards
                 .filter((row) => row.document.id !== current.document.id)
-                .map((row) => row.document),
-              current.document,
+                .map((row) => exportBoard(row.document, hideNames)),
+              exported,
             ])
-          : portableBoard(current.document);
+          : portableBoard(exported);
       blob = new Blob([JSON.stringify(value)], { type: 'application/json' });
       if (blob.size > maxFileBytes) throw new Error(t.largeFile);
       filename =
@@ -211,6 +215,19 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
             ))}
         </div>
         <h3>{t.exportTitle}</h3>
+        <label className="ink-check">
+          <input
+            type="checkbox"
+            checked={hideNames}
+            onChange={(e) => {
+              setHideNames(e.target.checked);
+              setFile(null);
+              setPngFiles([]);
+              setLink('');
+            }}
+          />
+          {tt.hideNames}
+        </label>
         <div className="workspace-actions">
           <button
             disabled={busy}
@@ -224,7 +241,9 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
               void run(async () => {
                 await workspace.flush(true).catch(() => {});
                 const current = workspace.getSnapshot(),
-                  snapshot = boardSnapshot(current.document.content);
+                  snapshot = boardSnapshot(
+                    exportBoard(current.document, hideNames).content,
+                  );
                 const bounds = document
                   .querySelector('.board-stage')
                   ?.getBoundingClientRect();
@@ -279,7 +298,7 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
               void run(async () => {
                 await workspace.flush().catch(() => {});
                 const url = await makeShareLink(
-                  workspace.getSnapshot().document,
+                  exportBoard(workspace.getSnapshot().document, hideNames),
                 );
                 if (url) setLink(url);
                 else setMessage(t.linkLong);

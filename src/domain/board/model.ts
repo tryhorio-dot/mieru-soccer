@@ -16,6 +16,7 @@ export interface PitchFormat {
   goalHeightM: number;
   goalDepthM: number;
   offsideEnabled: boolean;
+  freeKickDistanceM?: number;
   lineBase?: import('./pitch-settings').LineBase;
   markings: {
     kind: 'FOOTBALL' | 'FUTSAL';
@@ -46,6 +47,9 @@ export interface BoardPiece extends Point {
   role?: FormationPoint['role'];
   label: string;
   coverRadiusM?: number;
+  isMe?: boolean;
+  meName?: string;
+  bubble?: { text: string };
   position?: PositionCode;
 }
 export type PitchView = 'FULL' | 'HALF_ATTACK' | 'HALF_DEFENSE';

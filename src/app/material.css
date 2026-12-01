@@ -916,3 +916,19 @@ footer {
   color: var(--md-on-surface);
   font: inherit;
 }
+
+.pass-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.pass-legend span {
+  padding-left: 8px;
+  border-left: 6px solid #2e7636;
+}
+.pass-legend span:nth-child(2) {
+  border-left: 6px dashed #8b6900;
+}
+.pass-legend span:nth-child(3) {
+  border-left: 6px dotted #b33f40;
+}

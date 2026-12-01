@@ -8,7 +8,8 @@ test('Materialのアイコン操作に名前・選択状態・48pxの操作領�
     name: '書き込みツール',
     exact: true,
   });
-  await expect(palette.getByRole('button')).toHaveCount(9);
+  // 描画用9種類に、選手の目印・吹き出しの操作を加える。
+  await expect(palette.getByRole('button')).toHaveCount(10);
   for (const button of await palette.getByRole('button').all()) {
     expect(await button.getAttribute('aria-label')).toBeTruthy();
     await expect(button.locator('svg.material-symbol')).toHaveCount(1);

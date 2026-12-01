@@ -1,3 +1,5 @@
+import { formats } from '../../data/board';
+import { passDefaults } from '../board/pass-lanes';
 import { playbackDefaults } from '../board/steps';
 import { defaultAppearance } from '../board/model';
 import { readSavedFormation } from '../board/formations';
@@ -59,6 +61,9 @@ const piece = shape({
   x: num(-10000, 10000),
   y: num(-10000, 10000),
   coverRadiusM: optional(num(0.01, 10000)),
+  isMe: optional(bool),
+  meName: optional(str(30)),
+  bubble: optional(shape({ text: str(80) })),
 });
 const base = { id: str(100), color, widthM: num(0.001, 100) };
 const annotation: Check = (v) => {
@@ -149,6 +154,7 @@ const pitch = shape({
   goalHeightM: num(0.01, 1000),
   goalDepthM: num(0.01, 100),
   offsideEnabled: bool,
+  freeKickDistanceM: optional(num(0.1, 100)),
   lineBase: optional(one('EIGHT', 'SCALED_EIGHT', 'ELEVEN')),
   markings,
   source: str(6000),
@@ -184,6 +190,12 @@ const drawing = shape({
   side: one('left', 'right'),
 });
 const overlays = shape({
+  passLanes: bool,
+  setPieceDistance: bool,
+  laneWidthM: num(0.1, 10),
+  laneGrowth: num(0, 1),
+  maxPassM: num(1, 1000),
+  ownerId: (v) => v === null || str(100)(v),
   offsideLine: bool,
   highlightOffside: bool,
   offsideTarget: one('HOME', 'AWAY', 'BOTH'),
@@ -237,11 +249,28 @@ const document = shape({
 export const maxFileBytes = 16 * 1024 * 1024;
 export function readBoard(value: unknown): BoardDocument | null {
   if (!record(value) || !record(value.content)) return null;
-  // v1の既定外観が省略された作品を、現在の既定値で補う。
+  if (!record(value.content.overlays) || !record(value.content.pitch))
+    return null;
+  const legacyPitch = value.content.pitch;
+  const format = Object.values(formats).find((f) => f.id === legacyPitch.id);
+  // 旧版にない表示設定は初期値を補い、選手の任意情報はそのまま検査する。
   const migrated = {
     ...value,
     content: {
       ...value.content,
+      pitch: {
+        ...legacyPitch,
+        ...(legacyPitch.freeKickDistanceM === undefined &&
+        format?.freeKickDistanceM !== undefined
+          ? { freeKickDistanceM: format.freeKickDistanceM }
+          : {}),
+      },
+      overlays: {
+        ...passDefaults,
+        passLanes: false,
+        setPieceDistance: false,
+        ...value.content.overlays,
+      },
       steps: value.content.steps ?? [
         {
           id: 'step-1',

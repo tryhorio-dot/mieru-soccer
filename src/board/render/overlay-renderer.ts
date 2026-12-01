@@ -1,3 +1,4 @@
+import { passLanes, setPieceCircle } from '../../domain/board/pass-lanes';
 import {
   coverCircles,
   offsideLines,
@@ -134,6 +135,42 @@ export class OverlayRenderer {
           line.defendingTeam === 'HOME'
             ? [10 / view.scale, 4 / view.scale]
             : [3 / view.scale, 4 / view.scale],
+        );
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    if (options.setPieceDistance) {
+      const circle = setPieceCircle(pieces, pitch);
+      if (circle) {
+        ctx.beginPath();
+        ctx.arc(circle.x, circle.y, circle.radiusM, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fff5b0';
+        ctx.lineWidth = 2 / view.scale;
+        ctx.setLineDash([8 / view.scale, 5 / view.scale]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    if (options.passLanes)
+      for (const lane of passLanes(pieces, pitch, options)) {
+        ctx.beginPath();
+        ctx.moveTo(lane.from.x, lane.from.y);
+        ctx.lineTo(lane.to.x, lane.to.y);
+        ctx.strokeStyle = '#102b22';
+        ctx.lineWidth = 6 / view.scale;
+        ctx.stroke();
+        ctx.strokeStyle = {
+          OPEN: '#9ff18a',
+          RISK: '#ffe570',
+          BLOCKED: '#ff8b88',
+        }[lane.status];
+        ctx.lineWidth = 3 / view.scale;
+        ctx.setLineDash(
+          lane.status === 'OPEN'
+            ? []
+            : lane.status === 'RISK'
+              ? [10 / view.scale, 5 / view.scale]
+              : [3 / view.scale, 4 / view.scale],
         );
         ctx.stroke();
         ctx.setLineDash([]);

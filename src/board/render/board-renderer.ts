@@ -112,6 +112,7 @@ export function drawPieces(
       ctx.restore();
     }
   ctx.restore();
+  drawPieceNotes(ctx, pieces, view);
 }
 
 // 影・輪郭・背番号はコマの見た目が変わる時だけ描く。ドラッグ中は画像を移動する。
@@ -206,4 +207,79 @@ function pieceSprite(
   if (pieceSprites.size >= 128) pieceSprites.clear();
   pieceSprites.set(key, canvas);
   return canvas;
+}
+
+// 目印と吹き出しはコマの上に、画面サイズに合わせた文字で描く。
+function drawPieceNotes(
+  ctx: CanvasRenderingContext2D,
+  pieces: readonly BoardPiece[],
+  view: Viewport,
+) {
+  ctx.save();
+  ctx.font = '700 14px system-ui,sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const piece of pieces) {
+    if (!visiblePoint(piece, view)) continue;
+    const p = toScreen(piece, view);
+    if (piece.isMe) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI) / 5,
+          radius = i % 2 ? 5 : 11;
+        const x = p.x + 20 + Math.cos(angle) * radius,
+          y = p.y - 20 + Math.sin(angle) * radius;
+        if (i) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#ffe570';
+      ctx.strokeStyle = '#12372b';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+    }
+    const text = [piece.isMe ? piece.meName : '', piece.bubble?.text]
+      .filter(Boolean)
+      .join('\n');
+    if (!text) continue;
+    const max = Math.max(32, Math.min(220, view.widthPx - 16));
+    const chars = Array.from(text),
+      lines: string[] = [];
+    let line = '';
+    for (const char of chars) {
+      if (char === '\n') {
+        lines.push(line);
+        line = '';
+        continue;
+      }
+      if (ctx.measureText(line + char).width > max - 20) {
+        lines.push(line);
+        line = char;
+      } else line += char;
+    }
+    if (line) lines.push(line);
+    const width = Math.min(
+        max,
+        Math.max(...lines.map((s) => ctx.measureText(s).width)) + 20,
+      ),
+      height = lines.length * 20 + 12;
+    const x = Math.max(4, Math.min(view.widthPx - width - 4, p.x - width / 2));
+    const y =
+      p.y - height - 32 >= 4
+        ? p.y - height - 32
+        : Math.min(view.heightPx - height - 4, p.y + 28);
+    ctx.fillStyle = '#fffdf3';
+    ctx.strokeStyle = '#12372b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#12372b';
+    lines.forEach((text, i) =>
+      ctx.fillText(text, x + width / 2, y + 16 + i * 20),
+    );
+  }
+  ctx.restore();
 }

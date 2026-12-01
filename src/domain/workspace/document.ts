@@ -65,3 +65,27 @@ export function portableBoard(board: BoardDocument): BoardDocument {
     },
   };
 }
+
+export function exportBoard(
+  board: BoardDocument,
+  removeNames: boolean,
+): BoardDocument {
+  if (!removeNames) return board;
+  const strip = (pieces: BoardSnapshot['pieces']) =>
+    pieces.map((piece) => {
+      const { meName: removed, ...rest } = piece;
+      void removed;
+      return rest;
+    });
+  return {
+    ...board,
+    content: {
+      ...board.content,
+      pieces: strip(board.content.pieces),
+      steps: board.content.steps.map((step) => ({
+        ...step,
+        pieces: strip(step.pieces),
+      })),
+    },
+  };
+}

@@ -6,7 +6,7 @@ import {
 } from '../domain/board/steps';
 import type { BoardStep, PlaybackSettings } from '../domain/board/steps';
 import { initialCoverRadiusM } from '../data/overlay-defaults';
-import { defaultOverlays } from '../domain/board/overlays';
+import { defaultOverlays, onPitch } from '../domain/board/overlays';
 import type { OverlayOptions } from '../domain/board/overlays';
 import { drawingDefaults } from '../domain/board/annotations';
 import type { Annotation, DrawingOptions } from '../domain/board/annotations';
@@ -42,9 +42,32 @@ export class BoardStore {
     // 表示パネルからも、オフ／ライン／ライン＋目印の3状態に揃える。
     if (patch.offsideLine === false) overlays.highlightOffside = false;
     else if (patch.highlightOffside === true) overlays.offsideLine = true;
+    if (
+      !Number.isFinite(overlays.laneWidthM) ||
+      overlays.laneWidthM < 0.1 ||
+      overlays.laneWidthM > 10 ||
+      !Number.isFinite(overlays.laneGrowth) ||
+      overlays.laneGrowth < 0 ||
+      overlays.laneGrowth > 1 ||
+      !Number.isFinite(overlays.maxPassM) ||
+      overlays.maxPassM < 1 ||
+      overlays.maxPassM > 1000
+    )
+      return;
     if (!Number.isFinite(overlays.coverRadiusM) || overlays.coverRadiusM <= 0)
       return;
     this.update({ ...this.snapshot, overlays });
+  }
+  setPieceInfo(
+    id: string,
+    patch: Pick<Partial<BoardPiece>, 'isMe' | 'meName' | 'bubble'>,
+  ) {
+    this.update({
+      ...this.snapshot,
+      pieces: this.snapshot.pieces.map((p) =>
+        p.id === id && p.kind === 'PLAYER' ? { ...p, ...patch } : p,
+      ),
+    });
   }
   setCoverRadius(id: string, radiusM: number | null) {
     if (radiusM !== null && (!Number.isFinite(radiusM) || radiusM <= 0)) return;
@@ -231,6 +254,20 @@ export class BoardStore {
     };
   };
   private update(snapshot: BoardSnapshot, record = true) {
+    if (
+      snapshot.overlays.ownerId &&
+      !snapshot.pieces.some(
+        (p) =>
+          p.id === snapshot.overlays.ownerId &&
+          p.kind === 'PLAYER' &&
+          onPitch(p, snapshot.pitch),
+      )
+    )
+      snapshot = {
+        ...snapshot,
+        overlays: { ...snapshot.overlays, ownerId: null },
+      };
+
     const sharedIds = new Set(snapshot.sharedAnnotations.map((a) => a.id));
     const annotations = attachedAnnotations(
       snapshot.annotations,

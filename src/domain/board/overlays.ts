@@ -1,6 +1,10 @@
+import { passDefaults } from './pass-lanes';
+import type { PassSettings } from './pass-lanes';
 import type { PlayerLabelMode } from './positions';
 import type { BoardPiece, PitchFormat, Point, TeamId } from './model';
-export interface OverlayOptions {
+export interface OverlayOptions extends PassSettings {
+  passLanes: boolean;
+  setPieceDistance: boolean;
   offsideLine: boolean;
   offsideTarget: 'HOME' | 'AWAY' | 'BOTH';
   highlightOffside: boolean;
@@ -31,6 +35,9 @@ export function nextOffsideDisplay(
 }
 export function defaultOverlays(coverRadiusM: number): OverlayOptions {
   return {
+    ...passDefaults,
+    passLanes: false,
+    setPieceDistance: false,
     offsideLine: false,
     offsideTarget: 'BOTH',
     highlightOffside: false,

@@ -1,3 +1,5 @@
+import { PieceOptions } from './PieceOptions';
+import { tacticsJa as tt } from '../i18n/tactics-ja';
 import { Playback } from '../board/playback/playback';
 import { StepControls } from './StepControls';
 import { stepsJa as st } from '../i18n/steps-ja';
@@ -42,6 +44,7 @@ export function BoardPage({
     textDialogRef = useRef<HTMLDialogElement>(null);
   const [textPoint, setTextPoint] = useState<Point>({ x: 0, y: 0 }),
     [textValue, setTextValue] = useState('');
+  const pieceDialogRef = useRef<HTMLDialogElement>(null);
   const controlRef = useRef<BoardInput | null>(null),
     dialogRef = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<Viewport | null>(null),
@@ -96,6 +99,10 @@ export function BoardPage({
           textDialogRef.current?.showModal();
         },
         overlayRef.current,
+        (id) => {
+          store.select(id);
+          pieceDialogRef.current?.showModal();
+        },
       );
     } catch {
       let mounted = true;
@@ -274,6 +281,10 @@ export function BoardPage({
       <div className={'board-editor tools-' + state.drawing.side}>
         <ToolPalette
           disabled={readOnly}
+          pieceMenu={() => {
+            controlRef.current?.cancelDrawing();
+            pieceDialogRef.current?.showModal();
+          }}
           store={store}
           finish={() => controlRef.current?.finishPolygon()}
           cancel={() => controlRef.current?.cancelDrawing()}
@@ -327,6 +338,17 @@ export function BoardPage({
                             piece,
                             state.overlays.labelMode,
                           )}
+                          aria-description={
+                            [
+                              piece.isMe
+                                ? tt.me +
+                                  (piece.meName ? ' ' + piece.meName : '')
+                                : '',
+                              piece.bubble?.text,
+                            ]
+                              .filter(Boolean)
+                              .join('。') || undefined
+                          }
                           aria-pressed={state.selectedId === piece.id}
                           style={{ left: point.x, top: point.y }}
                           onFocus={() => store.select(piece.id)}
@@ -454,6 +476,7 @@ export function BoardPage({
       </div>
       <OverlayStatus store={store} />
 
+      <PieceOptions store={store} dialogRef={pieceDialogRef} />
       <dialog
         ref={textDialogRef}
         className="board-settings"

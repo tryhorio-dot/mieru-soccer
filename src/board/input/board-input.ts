@@ -46,6 +46,12 @@ export class BoardInput {
   private view: Viewport | undefined;
   private active:
     { id: number; pieceId: string; offset: Point; preview: Point } | undefined;
+  private hold:
+    { timer: ReturnType<typeof setTimeout>; point: Point } | undefined;
+  private clearHold() {
+    if (this.hold) clearTimeout(this.hold.timer);
+    this.hold = undefined;
+  }
   private contacts = new Map<number, Contact>();
   private gesture: NavigationGesture | undefined;
   private blocked = false;
@@ -74,6 +80,7 @@ export class BoardInput {
     private inkCanvas: HTMLCanvasElement,
     requestText: (point: Point) => void,
     private overlayCanvas: HTMLCanvasElement,
+    private requestPieceMenu: (id: string) => void = () => {},
   ) {
     const pitchContext = pitch.getContext('2d', { alpha: false });
     // 透明な複数レイヤーは通常の合成描画を使う。低遅延描画はChromeの一部環境で
@@ -108,7 +115,22 @@ export class BoardInput {
     this.listen('lostpointercapture', this.cancel);
     this.listen('pointerenter', this.observePen);
     this.listen('pointerleave', this.observePen);
-    const context = (event: Event) => event.preventDefault();
+    const context = (event: MouseEvent) => {
+      event.preventDefault();
+      if (this.readOnly || !this.view) return;
+      const piece = hitPiece(
+        visiblePieces(
+          this.store.getSnapshot().pieces,
+          this.store.getSnapshot().overlays,
+        ),
+        this.local(event),
+        this.view,
+      );
+      if (piece?.kind === 'PLAYER') {
+        this.abortAll();
+        this.requestPieceMenu(piece.id);
+      }
+    };
     canvas.addEventListener('contextmenu', context);
     canvas.addEventListener('wheel', this.wheel, { passive: false });
     this.cleanups.push(
@@ -130,6 +152,7 @@ export class BoardInput {
       store.subscribe(() => {
         const next = store.getSnapshot();
         if (before.pieces !== next.pieces && this.active) {
+          this.clearHold();
           this.active = undefined;
           this.blocked = this.contacts.size > 0;
         }
@@ -145,6 +168,7 @@ export class BoardInput {
           before.homeAttacksRight !== next.homeAttacksRight;
         before = next;
         if (geometryChanged) {
+          this.clearHold();
           this.ink.cancel();
           this.gesture = undefined;
           this.active = undefined;
@@ -164,6 +188,7 @@ export class BoardInput {
     this.cleanups.push(() => this.canvas.removeEventListener(type, listener));
   }
   dispose() {
+    this.clearHold();
     this.cleanups.forEach((cleanup) => cleanup());
     this.observer.disconnect();
     this.contacts.clear();
@@ -189,6 +214,7 @@ export class BoardInput {
     );
   }
   private resize = () => {
+    this.clearHold();
     this.active = undefined;
     this.ink.cancel();
     this.gesture = undefined;
@@ -318,6 +344,7 @@ export class BoardInput {
     this.blocked = false;
   };
   private down = (event: PointerEvent) => {
+    this.clearHold();
     event.preventDefault();
     if (this.readOnly) return;
     this.observePen(event);
@@ -390,6 +417,17 @@ export class BoardInput {
     }
     if (!piece) return;
     this.store.select(piece.id);
+    if (event.pointerType === 'touch' && piece.kind === 'PLAYER')
+      this.hold = {
+        point,
+        timer: setTimeout(() => {
+          this.active = undefined;
+          this.blocked = true;
+          this.clearHold();
+          this.requestPieceMenu(piece.id);
+          this.schedule();
+        }, 550),
+      };
     this.active = {
       id: event.pointerId,
       pieceId: piece.id,
@@ -425,6 +463,14 @@ export class BoardInput {
       });
   }
   private move = (event: PointerEvent) => {
+    if (
+      this.hold &&
+      Math.hypot(
+        this.local(event).x - this.hold.point.x,
+        this.local(event).y - this.hold.point.y,
+      ) > 2
+    )
+      this.clearHold();
     event.preventDefault();
     this.observePen(event);
     const contact = this.contacts.get(event.pointerId);
@@ -441,6 +487,7 @@ export class BoardInput {
     }
   };
   private up = (event: PointerEvent) => {
+    this.clearHold();
     this.ink.track(event);
     const contact = this.contacts.get(event.pointerId);
     if (contact) contact.point = this.local(event);
@@ -464,6 +511,7 @@ export class BoardInput {
     this.schedule();
   };
   private cancel = (event: PointerEvent) => {
+    this.clearHold();
     if (event.type === 'pointercancel') this.ink.track(event);
     if (!this.contacts.has(event.pointerId)) return;
     if (this.ink.hasPointer(event.pointerId)) this.ink.cancel();
@@ -482,6 +530,7 @@ export class BoardInput {
     this.paintAll();
   }
   private abortAll() {
+    this.clearHold();
     this.ink.resetPointers();
     this.active = undefined;
     this.contacts.clear();
