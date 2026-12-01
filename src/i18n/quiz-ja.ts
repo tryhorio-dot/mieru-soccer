@@ -1,3 +1,5 @@
+import type { QuizText } from '../domain/quiz/generate';
+import { boardJa } from './board-ja';
 export const quizJa = {
   title: '問題を作る',
   stage: 'もんだいの グラウンド',
@@ -40,7 +42,8 @@ export const quizJa = {
   near: 'おしい！',
   instruction:
     '目印のある選手だけ動かせるよ。動かしたら「これでどう？」をおしてね。',
-  tap: 'あいてから はなれた、じぶんのチームの ばしょをタップしてね。',
+  tap: (team: string) =>
+    'あいてから はなれた、' + team + 'チームの ばしょを タップしてね。',
   offside: 'オフサイドの位置にいる',
   onside: 'オフサイドの位置にいない',
   offsideNote:
@@ -62,18 +65,20 @@ export const quizJa = {
     FIND_SPACE:
       'じぶんのチームが ちかくて、あいてが とおい ばしょを さがそう。',
   },
+  spaceQuestion: (team: string) =>
+    team + 'チームの 空いている スペースは どこ？',
+  spaceHint: (team: string) =>
+    team + 'チームが ちかくて、あいてが とおい ばしょを さがそう。',
   // もんだいモード（ホームから入る、解くための画面）
   mode: {
     title: 'もんだい',
     choose: 'どの もんだいに チャレンジする？',
-    count: (n: number) => n + 'もん',
     back: 'しゅるいを えらぶ',
-    list: 'もんだいの いちらん',
     own: 'この作品で作った問題',
-    number: (n: number) => 'もんだい ' + n,
-    empty: 'この しゅるいの もんだいは まだ ないよ。',
+    noOffside: '5人制は オフサイドが ないよ',
+    failed: 'もんだいを 作れなかったよ。もういちど えらんでね。',
     makeHint:
-      '大人の方へ：フリーボードの「問題を作る・なおす」から、いまのボードの場面を問題にできます。',
+      '大人の方へ：もんだいは、えらんだ人数制の場面から毎回ちがう配置で作ります。フリーボードの「問題を作る・なおす」で作った問題は、この作品の問題として下に出ます。',
   },
   categories: {
     PASS_RECEIVE: {
@@ -93,4 +98,17 @@ export const quizJa = {
       detail: 'あいている ばしょを みつけよう',
     },
   },
+};
+const team = (id: 'HOME' | 'AWAY') =>
+  id === 'HOME' ? boardJa.home : boardJa.away;
+// 作った問題の問いかけとヒント。空きスペースはどちらのチームかを入れる。
+export const quizText: QuizText = {
+  question: (rule) =>
+    rule.type === 'FIND_SPACE'
+      ? quizJa.spaceQuestion(team(rule.teamId))
+      : quizJa.types[rule.type],
+  hint: (rule) =>
+    rule.type === 'FIND_SPACE'
+      ? quizJa.spaceHint(team(rule.teamId))
+      : quizJa.hints[rule.type],
 };

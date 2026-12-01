@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sampleQuizzes } from '../../src/data/quiz-samples';
+import { sampleQuizzes } from '../fixtures/quiz-samples';
 import {
   judgeQuiz,
   movableIds,

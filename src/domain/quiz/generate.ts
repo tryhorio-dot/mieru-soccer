@@ -1,0 +1,423 @@
+import type {
+  BoardPiece,
+  FormationPoint,
+  PieceAppearance,
+  PitchFormat,
+  Point,
+  TeamId,
+} from '../board/model';
+import { initialPieces } from '../board/model';
+import type { PassSettings } from '../board/pass-lanes';
+import { passLanes } from '../board/pass-lanes';
+import { offsideAvailable, offsideLines, onPitch } from '../board/overlays';
+import type { Quiz, QuizRule } from './quiz';
+import { judgeQuiz, movableIds, validQuiz } from './quiz';
+
+// もんだいモードの問題を、人数制ごとにその場で作る。
+// 同じ seed からは必ず同じ問題ができる（テストと「もう一度」のため）。
+
+export type Rng = () => number;
+// 小さく速い疑似乱数（mulberry32）。暗号用ではない。
+export function seededRng(seed: number): Rng {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface QuizSetup {
+  pitch: PitchFormat;
+  // その人数制で使えるフォーメーション（人数はGKを含む）
+  formations: readonly (readonly FormationPoint[])[];
+  pass: PassSettings;
+  appearance: PieceAppearance;
+}
+
+export interface QuizText {
+  question: (rule: QuizRule) => string;
+  hint: (rule: QuizRule) => string;
+}
+
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const pick = <T>(rng: Rng, items: readonly T[]): T =>
+  items[Math.floor(rng() * items.length)];
+const between = (rng: Rng, min: number, max: number) =>
+  min + rng() * (max - min);
+const clamp = (v: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, v));
+
+// コマどうしの最小の間隔。スマホ縦でもコマ（直径約32px）が重ならず、指でつかめる距離。
+export function minGapM(pitch: PitchFormat): number {
+  return Math.max(3, pitch.widthM * 0.09);
+}
+// 動かす選手が届く範囲（ここまでに答えがある問題だけを出す）。
+export function reachM(pitch: PitchFormat): number {
+  return Math.max(8, pitch.lengthM * 0.15);
+}
+// 空きスペースの問題で、相手から離れていてほしい距離。
+export function spaceDistanceM(pitch: PitchFormat): number {
+  return Math.max(3, Math.round(pitch.lengthM * 0.06));
+}
+
+const isPlayer = (p: BoardPiece) => p.kind === 'PLAYER';
+const field = (pieces: readonly BoardPiece[], team: TeamId) =>
+  pieces.filter((p) => isPlayer(p) && p.teamId === team && p.role !== 'GK');
+
+export function spaced(
+  pieces: readonly BoardPiece[],
+  pitch: PitchFormat,
+): boolean {
+  const gap = minGapM(pitch);
+  const players = pieces.filter(isPlayer);
+  return players.every((a, i) =>
+    players.every((b, j) => j <= i || dist(a, b) >= gap - 1e-9),
+  );
+}
+
+// 試合らしい場面：フォーメーションを元に、あおが攻め上がり、あかが下がった形に散らす。
+// あおは右へ攻める。
+export function randomScene(setup: QuizSetup, rng: Rng): BoardPiece[] {
+  const { pitch } = setup;
+  const L = pitch.lengthM,
+    W = pitch.widthM;
+  const gap = minGapM(pitch);
+  const home = initialPieces(pitch, pick(rng, setup.formations)).filter(
+    (p) => p.teamId === 'HOME',
+  );
+  const away = initialPieces(pitch, pick(rng, setup.formations)).filter(
+    (p) => p.teamId === 'AWAY',
+  );
+  const push = between(rng, 0.05, 0.3) * L,
+    drop = between(rng, 0, 0.12) * L;
+  const placed: BoardPiece[] = [];
+  for (const p of [...home, ...away]) {
+    const gk = p.role === 'GK';
+    const baseX =
+      p.x + (p.teamId === 'HOME' ? push * (gk ? 0.2 : 1) : gk ? 0 : drop);
+    let best: BoardPiece = p,
+      bestGap = -1;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const x = clamp(
+        baseX + between(rng, -1, 1) * (gk ? 0.02 : 0.07) * L,
+        1,
+        L - 1,
+      );
+      const y = clamp(
+        p.y + between(rng, -1, 1) * (gk ? 0.08 : 0.12) * W,
+        1,
+        W - 1,
+      );
+      const nearest = Math.min(
+        Infinity,
+        ...placed.map((q) => dist(q, { x, y })),
+      );
+      if (nearest > bestGap) {
+        best = { ...p, x, y };
+        bestGap = nearest;
+      }
+      if (nearest >= gap) break;
+    }
+    placed.push(best);
+  }
+  return [
+    ...placed,
+    { id: 'ball', kind: 'BALL', label: '', x: L / 2, y: W / 2 },
+  ];
+}
+
+// ボールを持ち主の少し前（攻める向き）に置く。
+function withBall(
+  pieces: readonly BoardPiece[],
+  owner: BoardPiece,
+  pitch: PitchFormat,
+): BoardPiece[] {
+  return pieces.map((p) =>
+    p.kind === 'BALL'
+      ? { ...p, x: clamp(owner.x + 0.9, 0, pitch.lengthM), y: owner.y }
+      : p,
+  );
+}
+
+function moved(pieces: readonly BoardPiece[], id: string, to: Point) {
+  return pieces.map((p) => (p.id === id ? { ...p, x: to.x, y: to.y } : p));
+}
+
+// 動かす選手の答えになる位置を、はじめの位置から近い順に探す。
+// 小さく動かしただけの答えや、ほかのコマと重なる答えは数えない。
+export function findSolution(quiz: Quiz): Point | null {
+  const { scene, rule } = quiz;
+  const pitch = scene.pitch;
+  const gap = minGapM(pitch);
+  if (rule.type === 'IS_OFFSIDE') return null;
+  if (rule.type === 'FIND_SPACE') {
+    const players = scene.pieces.filter((p) => isPlayer(p) && p.teamId);
+    let best: Point | null = null,
+      bestScore = -Infinity;
+    for (let x = 1; x < pitch.lengthM; x += 1)
+      for (let y = 1; y < pitch.widthM; y += 1) {
+        const point = { x, y };
+        const own = Math.min(
+          ...players
+            .filter((p) => p.teamId === rule.teamId)
+            .map((p) => dist(p, point)),
+        );
+        const other = Math.min(
+          ...players
+            .filter((p) => p.teamId !== rule.teamId)
+            .map((p) => dist(p, point)),
+        );
+        if (own < other && other >= rule.minDistanceM && other > bestScore) {
+          best = point;
+          bestScore = other;
+        }
+      }
+    return best && judgeQuiz(quiz, scene.pieces, { point: best }) ? best : null;
+  }
+  const id = movableIds(quiz)[0];
+  const start = scene.pieces.find((p) => p.id === id);
+  if (!start) return null;
+  const others = scene.pieces.filter((p) => p.id !== id);
+  const reach = reachM(pitch);
+  const candidates: Point[] = [];
+  for (let dx = -reach; dx <= reach; dx += 1)
+    for (let dy = -reach; dy <= reach; dy += 1) {
+      const point = { x: start.x + dx, y: start.y + dy };
+      const d = Math.hypot(dx, dy);
+      if (
+        d < 2 ||
+        d > reach ||
+        !onPitch(point, pitch) ||
+        others.some((p) => dist(p, point) < gap)
+      )
+        continue;
+      candidates.push(point);
+    }
+  candidates.sort((a, b) => dist(a, start) - dist(b, start));
+  return (
+    candidates.find((point) =>
+      judgeQuiz(quiz, moved(scene.pieces, id, point)),
+    ) ?? null
+  );
+}
+
+function build(
+  setup: QuizSetup,
+  id: string,
+  pieces: readonly BoardPiece[],
+  rule: QuizRule,
+  text: QuizText,
+): Quiz {
+  return {
+    id,
+    question: text.question(rule),
+    hint: text.hint(rule),
+    rule,
+    scene: {
+      pitch: setup.pitch,
+      pieces,
+      homeAttacksRight: true,
+      appearance: setup.appearance,
+      pass: { ...setup.pass, ownerId: null },
+    },
+  };
+}
+
+function laneStatus(
+  pieces: readonly BoardPiece[],
+  setup: QuizSetup,
+  ownerId: string,
+  targetId: string,
+) {
+  return passLanes(pieces, setup.pitch, { ...setup.pass, ownerId }).find(
+    (lane) => lane.to.id === targetId,
+  )?.status;
+}
+
+// パスを出す選手と受ける選手。近すぎず、パスが届く距離の組み合わせ。
+function passPair(pieces: readonly BoardPiece[], setup: QuizSetup, rng: Rng) {
+  const home = field(pieces, 'HOME');
+  const owner = pick(rng, home);
+  const far = Math.min(setup.pass.maxPassM * 0.8, setup.pitch.lengthM * 0.45);
+  const targets = home.filter(
+    (p) =>
+      p.id !== owner.id &&
+      dist(p, owner) >= minGapM(setup.pitch) * 2.5 &&
+      dist(p, owner) <= far,
+  );
+  return targets.length ? { owner, target: pick(rng, targets) } : null;
+}
+
+function passReceive(
+  setup: QuizSetup,
+  rng: Rng,
+  id: string,
+  text: QuizText,
+): Quiz | null {
+  const base = randomScene(setup, rng);
+  const pair = passPair(base, setup, rng);
+  if (!pair) return null;
+  const { owner, target } = pair;
+  let pieces = withBall(base, owner, setup.pitch);
+  // はじめはパスが通らない場面にする。通ってしまうときは、相手をひとり線の上に入れる。
+  if (laneStatus(pieces, setup, owner.id, target.id) === 'OPEN') {
+    const t = between(rng, 0.4, 0.6);
+    const spot = {
+      x: owner.x + (target.x - owner.x) * t,
+      y: owner.y + (target.y - owner.y) * t,
+    };
+    const blocker = field(pieces, 'AWAY').sort(
+      (a, b) => dist(a, spot) - dist(b, spot),
+    )[0];
+    if (!blocker) return null;
+    pieces = moved(pieces, blocker.id, spot);
+  }
+  if (laneStatus(pieces, setup, owner.id, target.id) === 'OPEN') return null;
+  if (!spaced(pieces, setup.pitch)) return null;
+  const quiz = build(
+    setup,
+    id,
+    pieces,
+    { type: 'PASS_RECEIVE', ownerId: owner.id, playerId: target.id },
+    text,
+  );
+  return findSolution(quiz) ? quiz : null;
+}
+
+function blockLane(
+  setup: QuizSetup,
+  rng: Rng,
+  id: string,
+  text: QuizText,
+): Quiz | null {
+  const base = randomScene(setup, rng);
+  const pair = passPair(base, setup, rng);
+  if (!pair) return null;
+  const { owner, target } = pair;
+  const pieces = withBall(base, owner, setup.pitch);
+  // はじめは「とおる（みどり）」のパスを、守る選手が動いてふさぐ。
+  if (laneStatus(pieces, setup, owner.id, target.id) !== 'OPEN') return null;
+  if (!spaced(pieces, setup.pitch)) return null;
+  const mid = {
+    x: (owner.x + target.x) / 2,
+    y: (owner.y + target.y) / 2,
+  };
+  const defenders = field(pieces, 'AWAY')
+    .sort((a, b) => dist(a, mid) - dist(b, mid))
+    .slice(0, 2);
+  if (!defenders.length) return null;
+  const defender = pick(rng, defenders);
+  const quiz = build(
+    setup,
+    id,
+    pieces,
+    {
+      type: 'BLOCK_LANE',
+      ownerId: owner.id,
+      targetId: target.id,
+      playerId: defender.id,
+    },
+    text,
+  );
+  return findSolution(quiz) ? quiz : null;
+}
+
+function isOffside(
+  setup: QuizSetup,
+  rng: Rng,
+  id: string,
+  text: QuizText,
+): Quiz | null {
+  const { pitch } = setup;
+  const L = pitch.lengthM;
+  let pieces = randomScene(setup, rng);
+  const home = field(pieces, 'HOME').sort((a, b) => b.x - a.x);
+  if (home.length < 2) return null;
+  // 前の方の選手を答える選手にし、うしろの味方がボールを持つ。
+  const subject = pick(rng, home.slice(0, Math.min(3, home.length - 1)));
+  const holders = home.filter((p) => p.x < subject.x - minGapM(pitch));
+  if (!holders.length) return null;
+  pieces = withBall(pieces, pick(rng, holders), pitch);
+  const line = offsideLines(pieces, pitch, true, false).find(
+    (l) => l.attackingTeam === 'HOME',
+  );
+  if (!line) return null;
+  // 見て分かる差にする：ちょうど同じライン（セーフ）か、はっきり前・うしろ。
+  const clear = Math.max(1.5, L * 0.025);
+  const roll = rng();
+  const x =
+    roll < 0.2
+      ? line.x
+      : roll < 0.6
+        ? line.x + between(rng, clear, clear + 4)
+        : line.x - between(rng, clear, clear + 4);
+  if (x < 1 || x > L - 1) return null;
+  pieces = moved(pieces, subject.id, { x, y: subject.y });
+  // 動かしたあとも、選手やボールがラインを変えていないか確かめる。
+  const after = offsideLines(pieces, pitch, true, false).find(
+    (l) => l.attackingTeam === 'HOME',
+  );
+  if (!after || Math.abs(after.x - line.x) > 1e-9) return null;
+  if (!spaced(pieces, pitch)) return null;
+  return build(
+    setup,
+    id,
+    pieces,
+    { type: 'IS_OFFSIDE', playerId: subject.id },
+    text,
+  );
+}
+
+function findSpace(
+  setup: QuizSetup,
+  rng: Rng,
+  id: string,
+  text: QuizText,
+): Quiz | null {
+  const pieces = randomScene(setup, rng);
+  if (!spaced(pieces, setup.pitch)) return null;
+  const owner = pick(rng, field(pieces, 'HOME'));
+  const teamId: TeamId = rng() < 0.7 ? 'HOME' : 'AWAY';
+  const quiz = build(
+    setup,
+    id,
+    withBall(pieces, owner, setup.pitch),
+    { type: 'FIND_SPACE', teamId, minDistanceM: spaceDistanceM(setup.pitch) },
+    text,
+  );
+  return findSolution(quiz) ? quiz : null;
+}
+
+export function canGenerate(type: QuizRule['type'], pitch: PitchFormat) {
+  return type !== 'IS_OFFSIDE' || offsideAvailable(pitch);
+}
+
+// seed から問題を1つ作る。作れなかった場合は seed を変えて何度か試す。
+export function generateQuiz(
+  type: QuizRule['type'],
+  setup: QuizSetup,
+  seed: number,
+  text: QuizText,
+): Quiz | null {
+  if (!canGenerate(type, setup.pitch) || !setup.formations.length) return null;
+  const make = {
+    PASS_RECEIVE: passReceive,
+    BLOCK_LANE: blockLane,
+    IS_OFFSIDE: isOffside,
+    FIND_SPACE: findSpace,
+  }[type];
+  const rng = seededRng(seed);
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const quiz = make(
+      setup,
+      rng,
+      'gen-' + setup.pitch.id + '-' + type + '-' + seed,
+      text,
+    );
+    if (quiz && validQuiz(quiz)) return quiz;
+  }
+  return null;
+}

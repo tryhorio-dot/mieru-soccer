@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createViewport, toScreen } from '../../src/domain/board/viewport';
+import { findSolution } from '../../src/domain/quiz/generate';
+import { judgeQuiz, movableIds } from '../../src/domain/quiz/quiz';
+import { chooseFormat, currentQuiz, dragOnQuiz, piece } from './quiz-helpers';
 async function click(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).click();
 }
@@ -27,12 +29,19 @@ test('ホームで「フリーボード」と「もんだい」を選べ、も�
   await expect(page).toHaveURL(/#quiz$/);
   await expect(page.locator('.brand')).toContainText('もんだい');
   await expect(page.locator('.quiz-category')).toHaveCount(4);
-  for (const name of ['パス', 'オフサイド', 'まもる', 'スペース']) {
+  // 種類を押すと、すぐにその種類の問題が出る。
+  for (const [name, type] of [
+    ['パス', 'PASS_RECEIVE'],
+    ['オフサイド', 'IS_OFFSIDE'],
+    ['まもる', 'BLOCK_LANE'],
+    ['スペース', 'FIND_SPACE'],
+  ]) {
     await category(page, name);
-    await expect(
-      page.getByRole('heading', { level: 1, name, exact: true }),
-    ).toBeVisible();
-    await expect(page.locator('.quiz-pick').first()).toBeVisible();
+    await expect(page.locator('.quiz-playing-page')).toHaveAttribute(
+      'data-type',
+      type,
+    );
+    await expect(page.locator('.quiz-stage canvas')).toBeVisible();
     await click(page, 'しゅるいを えらぶ');
   }
   // もんだいモードにはボードの道具を出さない。
@@ -78,15 +87,13 @@ test('もんだいモードで解いても、フリーボードのコマと作�
   await page.getByRole('link', { name: '最初の画面に戻る' }).click();
   await page.getByRole('link', { name: /^もんだい/ }).click();
   await category(page, 'パス');
-  await page.locator('.quiz-pick').first().click();
-  const box = (await page.locator('.quiz-stage canvas').boundingBox())!;
-  const view = createViewport(box.width, box.height, 68, 50);
-  const a = toScreen({ x: 30, y: 25 }, view),
-    b = toScreen({ x: 20, y: 5 }, view);
-  await page.mouse.move(box.x + a.x, box.y + a.y);
-  await page.mouse.down();
-  await page.mouse.move(box.x + b.x, box.y + b.y, { steps: 5 });
-  await page.mouse.up();
+  const quiz = await currentQuiz(page);
+  await dragOnQuiz(
+    page,
+    quiz,
+    piece(quiz, movableIds(quiz)[0]),
+    findSolution(quiz)!,
+  );
   await click(page, 'これでどう？');
   await expect(status(page)).toHaveText('やったね！');
   await page.getByRole('link', { name: '最初の画面に戻る' }).click();
@@ -102,7 +109,61 @@ test('もんだいモードで解いても、フリーボードのコマと作�
     .not.toBe(before?.y);
 });
 
-test('フリーボードで作った問題が、もんだいモードの先頭に出て、つぎの問題へ進める', async ({
+test('人数制を選ぶと、その人数制の場面で問題ができ、5人制はオフサイドを選べない', async ({
+  page,
+}) => {
+  await page.goto('./#quiz');
+  // ボードの人数制（はじめは8人制）が選ばれている。
+  await expect(page.getByLabel('人数制', { exact: true })).toHaveValue('F8');
+  for (const [format, players] of [
+    ['F5S', 5],
+    ['F8', 8],
+    ['F11', 11],
+  ] as const) {
+    await chooseFormat(page, format);
+    const offside = page
+      .locator('.quiz-category')
+      .filter({ has: page.locator('strong', { hasText: 'オフサイド' }) });
+    if (format === 'F5S') {
+      await expect(offside).toBeDisabled();
+      await expect(offside).toContainText('5人制は オフサイドが ないよ');
+    } else await expect(offside).toBeEnabled();
+    await category(page, 'パス');
+    const quiz = await currentQuiz(page);
+    expect(quiz.scene.pitch.id).toBe(format);
+    expect(
+      quiz.scene.pieces.filter(
+        (p) => p.kind === 'PLAYER' && p.teamId === 'HOME',
+      ),
+    ).toHaveLength(players);
+    await click(page, 'しゅるいを えらぶ');
+  }
+  // もんだいモードの人数制は、ボードの人数制を変えない。
+  await page.goto('./#board');
+  await expect(page.getByLabel('人数制', { exact: true })).toHaveValue('F8');
+});
+
+test('正解すると「つぎの もんだい」で、ちがう配置の問題が出る', async ({
+  page,
+}) => {
+  await page.goto('./#quiz');
+  await category(page, 'オフサイド');
+  const first = await currentQuiz(page);
+  const offside = judgeQuiz(first, first.scene.pieces, { offside: true });
+  await page
+    .getByRole('button', {
+      name: offside ? 'オフサイドの位置にいる' : 'オフサイドの位置にいない',
+    })
+    .click();
+  await expect(status(page)).toHaveText('やったね！');
+  await click(page, 'つぎの もんだい');
+  await expect(status(page)).toBeEmpty();
+  const next = await currentQuiz(page);
+  expect(next.id).not.toBe(first.id);
+  expect(next.scene.pieces).not.toEqual(first.scene.pieces);
+});
+
+test('フリーボードで作った問題が、もんだいモードの「この作品で作った問題」に出る', async ({
   page,
 }) => {
   await page.goto('./#board');
@@ -120,21 +181,16 @@ test('フリーボードで作った問題が、もんだいモードの先頭�
   await page.getByRole('link', { name: '最初の画面に戻る' }).click();
   await page.getByRole('link', { name: /^もんだい/ }).click();
   await expect(
-    page
-      .locator('.quiz-category')
-      .filter({ has: page.locator('strong', { hasText: 'オフサイド' }) }),
-  ).toContainText('2もん');
-  await category(page, 'オフサイド');
-  const first = page.locator('.quiz-pick').first();
-  await expect(first).toContainText('わたしの オフサイド問題');
-  await expect(first).toContainText('この作品で作った問題');
-  await first.click();
+    page.getByRole('heading', { name: 'この作品で作った問題' }),
+  ).toBeVisible();
+  const own = page.locator('.quiz-pick');
+  await expect(own).toHaveCount(1);
+  await expect(own).toContainText('わたしの オフサイド問題');
+  await expect(own).toContainText('8人制');
+  await own.click();
   await expect(
     page.getByRole('heading', { name: 'わたしの オフサイド問題' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'つぎの もんだい' }),
-  ).toHaveCount(0);
   await page.getByRole('button', { name: 'オフサイドの位置にいる' }).click();
   await expect(status(page)).not.toBeEmpty();
   if ((await status(page).textContent()) !== 'やったね！')
@@ -142,9 +198,10 @@ test('フリーボードで作った問題が、もんだいモードの先頭�
       .getByRole('button', { name: 'オフサイドの位置にいない' })
       .click();
   await expect(status(page)).toHaveText('やったね！');
-  await click(page, 'つぎの もんだい');
+  // 作品の問題が1つだけなので、つぎの問題はない。
   await expect(
-    page.getByRole('heading', { name: 'オフサイドの位置にいる？' }),
-  ).toBeVisible();
-  await expect(status(page)).toBeEmpty();
+    page.getByRole('button', { name: 'つぎの もんだい' }),
+  ).toHaveCount(0);
+  await click(page, 'しゅるいを えらぶ');
+  await expect(page.locator('.quiz-category')).toHaveCount(4);
 });

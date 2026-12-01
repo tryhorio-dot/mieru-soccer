@@ -1,105 +1,82 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createViewport, toScreen } from '../../src/domain/board/viewport';
 import { readFile } from 'node:fs/promises';
 import type { BoardDocument } from '../../src/domain/workspace/document';
+import { findSolution } from '../../src/domain/quiz/generate';
+import { judgeQuiz, movableIds } from '../../src/domain/quiz/quiz';
+import type { Quiz } from '../../src/domain/quiz/quiz';
+import { dragOnQuiz, piece, screenPoint, startQuiz } from './quiz-helpers';
 async function click(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).click();
-}
-// もんだいモード（ホームの「もんだい」）を開く。
-async function open(page: Page) {
-  await page.goto('./#quiz');
 }
 // フリーボードの「問題を作る・なおす」を開く。
 async function openMaker(page: Page) {
   await page.goto('./#board');
   await click(page, '問題を作る・なおす');
 }
-const categories: Record<string, string> = {
-  'パスをもらえる場所はどこ？': 'パス',
-  'オフサイドの位置にいる？': 'オフサイド',
-  'どこを守る？': 'まもる',
-  '空いているスペースはどこ？': 'スペース',
-};
-async function sample(page: Page, title: string) {
-  await page
-    .locator('.quiz-category')
-    .filter({
-      has: page.locator('strong', { hasText: categories[title] }),
-    })
-    .click();
-  await page.locator('.quiz-pick').filter({ hasText: title }).first().click();
-}
-async function position(page: Page, x: number, y: number) {
-  const box = (await page.locator('.quiz-stage canvas').boundingBox())!;
-  const p = toScreen({ x, y }, createViewport(box.width, box.height, 68, 50));
-  return { x: box.x + p.x, y: box.y + p.y };
-}
-async function drag(
-  page: Page,
-  x: number,
-  y: number,
-  nextX: number,
-  nextY: number,
-) {
-  const a = await position(page, x, y),
-    b = await position(page, nextX, nextY);
-  await page.mouse.move(a.x, a.y);
-  await page.mouse.down();
-  await page.mouse.move(b.x, b.y, { steps: 5 });
-  await page.mouse.up();
-}
 const status = (page: Page) => page.locator('.quiz-session [role="status"]');
-test('パス問題は指定のコマだけ動き、ヒント・正解・やり直しが使える', async ({
-  page,
-}) => {
-  await open(page);
-  await sample(page, 'パスをもらえる場所はどこ？');
-  await expect(page.locator('.writing-palette')).toHaveCount(0);
-  await expect(page.locator('.quiz-stage .board-piece-target')).toHaveCount(1);
-  const canvas = page.locator('.quiz-stage canvas');
-  const before = await canvas.evaluate((c) =>
-    (c as HTMLCanvasElement).toDataURL(),
+const mover = (quiz: Quiz) => piece(quiz, movableIds(quiz)[0]);
+const owner = (quiz: Quiz) =>
+  piece(quiz, 'ownerId' in quiz.rule ? quiz.rule.ownerId : '');
+const snapshot = (page: Page) =>
+  page
+    .locator('.quiz-stage canvas')
+    .evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+
+for (const format of ['F8', 'F11'] as const)
+  test(
+    format + 'のパス問題は指定のコマだけ動き、ヒント・正解・やり直しが使える',
+    async ({ page }) => {
+      const quiz = await startQuiz(page, 'PASS_RECEIVE', format);
+      await expect(page.locator('.writing-palette')).toHaveCount(0);
+      await expect(page.locator('.quiz-stage .board-piece-target')).toHaveCount(
+        1,
+      );
+      const solution = findSolution(quiz)!;
+      const before = await snapshot(page);
+      // パスを出す選手（固定のコマ）は動かない。
+      await dragOnQuiz(page, quiz, owner(quiz), solution);
+      await expect.poll(() => snapshot(page)).toBe(before);
+      await click(page, 'これでどう？');
+      await expect(status(page)).toContainText('おしい！');
+      await dragOnQuiz(page, quiz, mover(quiz), solution);
+      await click(page, 'これでどう？');
+      await expect(status(page)).toHaveText('やったね！');
+      await click(page, 'もういちど');
+      await click(page, 'これでどう？');
+      await expect(status(page)).toContainText('おしい！');
+      await page.screenshot({ path: `test-results/quiz-pass-${format}.png` });
+    },
   );
-  await drag(page, 20, 25, 20, 5);
-  await expect
-    .poll(() => canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL()))
-    .toBe(before);
-  await click(page, 'これでどう？');
-  await expect(status(page)).toContainText('おしい！');
-  await drag(page, 30, 25, 20, 5);
-  await click(page, 'これでどう？');
-  await expect(status(page)).toHaveText('やったね！');
-  await click(page, 'もういちど');
-  await click(page, 'これでどう？');
-  await expect(status(page)).toContainText('おしい！');
-  await page.screenshot({ path: 'test-results/quiz-pass.png' });
-});
 test('オフサイドは位置を回答し、回答後に理由とラインを見せる', async ({
   page,
 }) => {
-  await open(page);
-  await sample(page, 'オフサイドの位置にいる？');
+  const quiz = await startQuiz(page, 'IS_OFFSIDE', 'F8');
+  const offside = judgeQuiz(quiz, quiz.scene.pieces, { offside: true });
+  const right = offside ? 'オフサイドの位置にいる' : 'オフサイドの位置にいない';
+  const wrong = offside ? 'オフサイドの位置にいない' : 'オフサイドの位置にいる';
   await expect(page.locator('.quiz-stage .board-piece-target')).toHaveCount(0);
-  const canvas = page.locator('.quiz-stage canvas'),
-    before = await canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
-  await click(page, 'オフサイドの位置にいない');
+  const before = await snapshot(page);
+  await click(page, wrong);
   await expect(status(page)).toContainText('おしい！');
-  await expect
-    .poll(() => canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL()))
-    .not.toBe(before);
+  await expect.poll(() => snapshot(page)).not.toBe(before);
   await expect(
     page.getByText('位置にいるだけでは反則にならないよ。', { exact: false }),
   ).toBeVisible();
-  await click(page, 'オフサイドの位置にいる');
+  await expect(
+    page.getByText(
+      offside ? 'あいての半分にいるよ' : 'オフサイドの位置にはいないよ',
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await click(page, right);
   await expect(status(page)).toHaveText('やったね！');
 });
 test('守る問題は指定選手で相手のパスをふさぐ', async ({ page }) => {
-  await open(page);
-  await sample(page, 'どこを守る？');
+  const quiz = await startQuiz(page, 'BLOCK_LANE', 'F8');
   await click(page, 'これでどう？');
   await expect(status(page)).toContainText('おしい！');
-  await drag(page, 20, 12, 20, 25);
+  await dragOnQuiz(page, quiz, mover(quiz), findSolution(quiz)!);
   await click(page, 'これでどう？');
   await expect(status(page)).toHaveText('やったね！');
 });
@@ -108,12 +85,17 @@ test.describe('タッチ画面', () => {
   test('空きスペースはタップして陣地を確かめ、何度でも答えられる', async ({
     page,
   }) => {
-    await open(page);
-    await sample(page, '空いているスペースはどこ？');
-    let p = await position(page, 20, 25);
+    const quiz = await startQuiz(page, 'FIND_SPACE', 'F5S');
+    if (quiz.rule.type !== 'FIND_SPACE') throw new Error('種類が違います');
+    // 相手の選手の上は、相手のほうが近いので正解にならない。
+    const teamId = quiz.rule.teamId;
+    const rival = quiz.scene.pieces.find(
+      (p) => p.kind === 'PLAYER' && p.teamId !== teamId,
+    )!;
+    let p = await screenPoint(page, quiz, rival);
     await page.touchscreen.tap(p.x, p.y);
     await expect(status(page)).toContainText('おしい！');
-    p = await position(page, 5, 5);
+    p = await screenPoint(page, quiz, findSolution(quiz)!);
     await page.touchscreen.tap(p.x, p.y);
     await expect(status(page)).toHaveText('やったね！');
     await expect(page.locator('.quiz-session')).toBeInViewport();
@@ -205,11 +187,10 @@ for (const pointerType of ['touch', 'pen']) {
     pointerType +
       'でクイズのコマを動かし、離れ際に筆圧や接触面積が変わっても移動を確定する',
     async ({ page }) => {
-      await open(page);
-      await sample(page, 'パスをもらえる場所はどこ？');
+      const quiz = await startQuiz(page, 'PASS_RECEIVE', 'F8');
       const canvas = page.locator('.quiz-stage canvas'),
-        start = await position(page, 30, 25),
-        end = await position(page, 20, 5);
+        start = await screenPoint(page, quiz, mover(quiz)),
+        end = await screenPoint(page, quiz, findSolution(quiz)!);
       const input = (type: string, p: { x: number; y: number }, extra = {}) =>
         canvas.dispatchEvent(type, {
           pointerId: 31,
@@ -239,11 +220,11 @@ for (const pointerType of ['touch', 'pen']) {
 test('キャンセルと2本指でクイズの途中の移動を確定せず、その後も操作できる', async ({
   page,
 }) => {
-  await open(page);
-  await sample(page, 'パスをもらえる場所はどこ？');
+  const quiz = await startQuiz(page, 'PASS_RECEIVE', 'F8');
+  const solution = findSolution(quiz)!;
   const canvas = page.locator('.quiz-stage canvas'),
-    start = await position(page, 30, 25),
-    end = await position(page, 20, 5);
+    start = await screenPoint(page, quiz, mover(quiz)),
+    end = await screenPoint(page, quiz, solution);
   const input = (type: string, id: number, p: { x: number; y: number }) =>
     canvas.dispatchEvent(type, {
       pointerId: id,
@@ -264,7 +245,7 @@ test('キャンセルと2本指でクイズの途中の移動を確定せず、�
   await input('pointerup', 1, end);
   await click(page, 'これでどう？');
   await expect(status(page)).toContainText('おしい！');
-  await drag(page, 30, 25, 20, 5);
+  await dragOnQuiz(page, quiz, mover(quiz), solution);
   await click(page, 'これでどう？');
   await expect(status(page)).toHaveText('やったね！');
 });

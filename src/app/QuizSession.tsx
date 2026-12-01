@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { BoardSnapshot } from '../domain/board/model';
 import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
 import { judgeQuiz, movableIds } from '../domain/quiz/quiz';
-import { pieceLabel } from '../i18n/board-ja';
+import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { quizJa as t } from '../i18n/quiz-ja';
 import { QuizStage } from './QuizStage';
 
@@ -44,7 +44,7 @@ export function QuizSession({
           {quiz.rule.type === 'IS_OFFSIDE'
             ? t.offsideNote
             : quiz.rule.type === 'FIND_SPACE'
-              ? t.tap
+              ? t.tap(quiz.rule.teamId === 'HOME' ? boardJa.home : boardJa.away)
               : t.instruction}
         </p>
       </div>

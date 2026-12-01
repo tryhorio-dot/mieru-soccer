@@ -842,3 +842,37 @@ button.quiz-pick:focus-visible {
     padding-right: 60px;
   }
 }
+/* もんだいモード：人数制の選択と、選べない種類（5人制のオフサイド）。 */
+.quiz-page > .quiz-page-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 8px 0 16px;
+}
+.quiz-format {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.quiz-format select {
+  min-height: 48px;
+  min-width: 120px;
+  font-size: 17px;
+  font-weight: 700;
+}
+button.quiz-category:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  border-left-color: var(--md-outline, #74796f);
+}
+button.quiz-category:disabled strong {
+  color: var(--md-on-surface-variant, #48554b);
+}
+button.quiz-category:disabled:hover {
+  background: var(--md-surface-container, #eef4ef);
+}
+.quiz-own-title {
+  margin: 24px 0 8px;
+  font-size: 18px;
+}

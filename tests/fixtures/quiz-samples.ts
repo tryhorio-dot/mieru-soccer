@@ -1,9 +1,9 @@
-// サンプル問題の内容は LICENSE-CONTENT（CC BY-NC 4.0）に従う。
-import type { Quiz, QuizRule } from '../domain/quiz/quiz';
-import { initialPieces, defaultAppearance } from '../domain/board/model';
-import { formats, formationFor } from './board';
-import { passDefaults } from '../domain/board/pass-lanes';
-import { quizJa as t } from '../i18n/quiz-ja';
+// 単体テスト用の固定の問題（もんだいモードでは使わない）。内容は LICENSE-CONTENT（CC BY-NC 4.0）に従う。
+import type { Quiz, QuizRule } from '../../src/domain/quiz/quiz';
+import { initialPieces, defaultAppearance } from '../../src/domain/board/model';
+import { formats, formationFor } from '../../src/data/board';
+import { passDefaults } from '../../src/domain/board/pass-lanes';
+import { quizJa as t } from '../../src/i18n/quiz-ja';
 const pitch = formats.F8;
 const positions: Record<string, [number, number]> = {
   'home-1': [10, 25],

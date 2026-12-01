@@ -48,7 +48,7 @@ for (const size of [
       ['パス', 'パスをもらえる場所はどこ？'],
       ['オフサイド', 'オフサイドの位置にいる？'],
       ['まもる', 'どこを守る？'],
-      ['スペース', '空いているスペースはどこ？'],
+      ['スペース', '空いている スペースは どこ？'],
     ]) {
       await inside(page, page.locator('.quiz-category').last());
       await page
@@ -56,7 +56,7 @@ for (const size of [
         .filter({ has: page.locator('strong', { hasText: category }) })
         .first()
         .click();
-      await page.locator('.quiz-pick').filter({ hasText: title }).click();
+      await expect(page.locator('.quiz-prompt h3')).toContainText(title);
       await inside(page, page.locator('.quiz-stage'));
       expect(
         (await page.locator('.quiz-stage').boundingBox())!.height,
@@ -65,7 +65,7 @@ for (const size of [
         await page
           .getByRole('button', { name: 'オフサイドの位置にいる', exact: true })
           .click();
-      else if (title === '空いているスペースはどこ？') {
+      else if (title === '空いている スペースは どこ？') {
         await page.locator('.quiz-stage canvas').focus();
         await page.locator('.quiz-stage canvas').press('Enter');
       } else
@@ -83,7 +83,7 @@ for (const size of [
       );
       await inside(
         page,
-        page.getByRole('button', { name: 'もんだいの いちらん', exact: true }),
+        page.getByRole('button', { name: 'しゅるいを えらぶ', exact: true }),
       );
       await inside(page, page.getByRole('link', { name: '最初の画面に戻る' }));
       await expect
@@ -105,9 +105,6 @@ for (const size of [
         await page.screenshot({
           path: `test-results/layout-quiz-${size.width}.png`,
         });
-      await page
-        .getByRole('button', { name: 'もんだいの いちらん', exact: true })
-        .click();
       await page
         .getByRole('button', { name: 'しゅるいを えらぶ', exact: true })
         .click();
