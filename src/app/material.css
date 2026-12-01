@@ -932,3 +932,26 @@ footer {
 .pass-legend span:nth-child(3) {
   border-left: 6px dotted #b33f40;
 }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.board-shell .header {
+  gap: 12px;
+}
+.board-shell .header .brand {
+  min-width: 0;
+  flex: 1;
+}
+.board-shell .header .brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-shell .header-actions .board-back {
+  position: static;
+  margin: 0;
+}

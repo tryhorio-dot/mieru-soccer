@@ -1,7 +1,7 @@
 import { Workspace } from './workspace';
 import { installFileHandling } from './file-handling';
 import { workspaceJa as wt } from '../i18n/workspace-ja';
-import { Icon } from '../ui/Icon';
+import { Icon, IconButton } from '../ui/Icon';
 import { boardJa } from '../i18n/board-ja';
 import { useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
@@ -48,6 +48,12 @@ export function App() {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW();
+  const applyUpdate = () => {
+    void workspace
+      .flush()
+      .then(() => updateServiceWorker(true))
+      .catch(() => {});
+  };
   return (
     <div
       className={'app-shell' + (route === 'board' ? ' board-shell' : '')}
@@ -78,11 +84,26 @@ export function App() {
             {route === 'board' && ws.ready ? ws.document.name : ja.appName}
           </span>
         </a>
-        <span className="stage">{ja.previewStage}</span>
-      </header>
-      <main>
         {route === 'board' ? (
-          <>
+          <div className="header-actions">
+            {needRefresh && (
+              <>
+                <IconButton
+                  icon="restart_alt"
+                  label={ja.updateNow}
+                  badge={ja.updateBadge}
+                  aria-describedby="board-update-note"
+                  onClick={applyUpdate}
+                />
+                <span
+                  id="board-update-note"
+                  className="visually-hidden"
+                  role="status"
+                >
+                  {ja.updateTitle}
+                </span>
+              </>
+            )}
             <a
               className="button-link board-back material-icon-link"
               href="#"
@@ -92,6 +113,14 @@ export function App() {
               <Icon name="home" />
               <span className="visually-hidden">{ja.backHome}</span>
             </a>
+          </div>
+        ) : (
+          <span className="stage">{ja.previewStage}</span>
+        )}
+      </header>
+      <main>
+        {route === 'board' ? (
+          <>
             <>
               {ws.ready ? (
                 <BoardPage store={boardStore} workspace={workspace} />
@@ -196,7 +225,7 @@ export function App() {
           </>
         )}
         {route !== 'board' && ws.message && <p role="alert">{ws.message}</p>}
-        {needRefresh && (
+        {needRefresh && route !== 'board' && (
           <section
             className="update"
             role="alert"
@@ -205,15 +234,7 @@ export function App() {
             <h2 id="update-title">{ja.updateTitle}</h2>
             <p>{ja.updateNote}</p>
             <div className="actions">
-              <button
-                aria-label={ja.updateNow}
-                onClick={() => {
-                  void workspace
-                    .flush()
-                    .then(() => updateServiceWorker(true))
-                    .catch(() => {});
-                }}
-              >
+              <button aria-label={ja.updateNow} onClick={applyUpdate}>
                 {ja.updateNow}
               </button>
               <button

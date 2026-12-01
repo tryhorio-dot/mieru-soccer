@@ -32,5 +32,6 @@ export const ja = {
   updateTitle: '新しい版があります。更新しますか？',
   updateNote: '更新すると画面を読み込み直します。',
   updateNow: '更新する',
+  updateBadge: '!',
   updateLater: 'あとで',
 } as const;
