@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import materialSymbols from './material-symbols.json';
 // 再生用の単純な幾何アイコンはアプリ独自のSVG。
 const playbackPaths = {
+  quiz: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1 15h2v2h-2zm1-12a4 4 0 0 1 2 7c-1 .6-1 1-1 3h-2c0-3 .3-3.5 2-4.7A2 2 0 1 0 10 8H8a4 4 0 0 1 4-3Z',
   me: 'm12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
   play: 'M8 5v14l11-7z',
   pause: 'M6 5h4v14H6zM14 5h4v14h-4z',

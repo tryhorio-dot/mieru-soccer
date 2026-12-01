@@ -35,6 +35,9 @@ import type {
   TeamId,
 } from '../domain/board/model';
 export class BoardStore {
+  setQuizzes(quizzes: BoardSnapshot['quizzes']) {
+    this.update({ ...this.snapshot, quizzes });
+  }
   private snapshot: BoardSnapshot;
   private listeners = new Set<() => void>();
   setOverlays(patch: Partial<OverlayOptions>) {
@@ -216,6 +219,7 @@ export class BoardStore {
       pieces = initialPieces(pitch, formationFor(id)),
       formationIds = { HOME: formation.id, AWAY: formation.id };
     return {
+      quizzes: [],
       steps: [
         {
           id: 'step-1',

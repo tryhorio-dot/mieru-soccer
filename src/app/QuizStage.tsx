@@ -1,0 +1,230 @@
+import { useEffect, useRef, useState } from 'react';
+import type { BoardSnapshot, BoardPiece, Point } from '../domain/board/model';
+import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
+import { movableIds, quizBoard } from '../domain/quiz/quiz';
+import {
+  createViewport,
+  hitPiece,
+  toScreen,
+  toWorld,
+} from '../domain/board/viewport';
+import { onPitch } from '../domain/board/overlays';
+import { renderBoard } from '../export/png';
+import { pieceLabel } from '../i18n/board-ja';
+import { quizJa as t } from '../i18n/quiz-ja';
+export function QuizStage({
+  base,
+  quiz,
+  pieces,
+  setPieces,
+  reveal,
+  disabled,
+  answer,
+}: {
+  base: BoardSnapshot;
+  quiz: Quiz;
+  pieces: readonly BoardPiece[];
+  setPieces: (p: readonly BoardPiece[]) => void;
+  reveal: boolean;
+  disabled: boolean;
+  answer: (r: QuizResponse) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null),
+    host = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 600, height: 400 });
+  const [point, setPoint] = useState<Point>({
+    x: quiz.scene.pitch.lengthM / 2,
+    y: quiz.scene.pitch.widthM / 2,
+  });
+  const contacts = useRef(new Set<number>());
+  const drag = useRef<{
+    pointer: number;
+    id: string | null;
+    offset: Point;
+    start: Point;
+    before: readonly BoardPiece[];
+  } | null>(null);
+  const view = createViewport(
+    size.width,
+    size.height,
+    quiz.scene.pitch.lengthM,
+    quiz.scene.pitch.widthM,
+  );
+  const allowed = movableIds(quiz);
+  useEffect(() => {
+    const observer = new ResizeObserver((entries) => {
+      const r = entries[0].contentRect;
+      if (r.width > 0 && r.height > 0)
+        setSize({ width: r.width, height: r.height });
+    });
+    observer.observe(host.current!);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const c = canvas.current!;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = Math.ceil(size.width * ratio);
+    c.height = Math.ceil(size.height * ratio);
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(
+      renderBoard(
+        quizBoard(base, quiz, pieces, reveal),
+        size.width,
+        size.height,
+        ratio,
+      ),
+      0,
+      0,
+    );
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const ids =
+      quiz.rule.type === 'IS_OFFSIDE' ? [quiz.rule.playerId] : movableIds(quiz);
+    const v = createViewport(
+      size.width,
+      size.height,
+      quiz.scene.pitch.lengthM,
+      quiz.scene.pitch.widthM,
+    );
+    for (const p of pieces.filter((p) => ids.includes(p.id))) {
+      const s = toScreen(p, v);
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 22, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = '#182b22';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    if (quiz.rule.type === 'FIND_SPACE') {
+      const s = toScreen(point, v);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(s.x - 8, s.y - 8, 16, 16);
+    }
+  }, [base, quiz, pieces, reveal, size, point]);
+  const local = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const r = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - r.left, y: event.clientY - r.top };
+  };
+  const move = (id: string, next: Point) => {
+    if (disabled || !allowed.includes(id) || !onPitch(next, quiz.scene.pitch))
+      return;
+    setPieces(pieces.map((p) => (p.id === id ? { ...p, ...next } : p)));
+  };
+  const cancel = () => {
+    if (drag.current) setPieces(drag.current.before);
+    drag.current = null;
+  };
+  return (
+    <div ref={host} className="quiz-stage">
+      <canvas
+        ref={canvas}
+        aria-label={t.title}
+        role="img"
+        tabIndex={quiz.rule.type === 'FIND_SPACE' ? 0 : -1}
+        onPointerDown={(event) => {
+          if (disabled || (event.pointerType === 'mouse' && event.button !== 0))
+            return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          contacts.current.add(event.pointerId);
+          if (contacts.current.size > 1) {
+            cancel();
+            return;
+          }
+          if (disabled || (event.pointerType === 'mouse' && event.button !== 0))
+            return;
+          const start = local(event),
+            world = toWorld(start, view);
+          const p = hitPiece(pieces, start, view);
+          if (
+            quiz.rule.type !== 'FIND_SPACE' &&
+            (!p || !allowed.includes(p.id))
+          )
+            return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = {
+            pointer: event.pointerId,
+            id: quiz.rule.type === 'FIND_SPACE' ? null : p!.id,
+            offset: p ? { x: p.x - world.x, y: p.y - world.y } : { x: 0, y: 0 },
+            start,
+            before: pieces,
+          };
+        }}
+        onPointerMove={(event) => {
+          const d = drag.current;
+          if (!d || d.pointer !== event.pointerId || !d.id) return;
+          const p = toWorld(local(event), view);
+          move(d.id, { x: p.x + d.offset.x, y: p.y + d.offset.y });
+        }}
+        onPointerUp={(event) => {
+          contacts.current.delete(event.pointerId);
+          const d = drag.current;
+          if (!d || d.pointer !== event.pointerId) return;
+          const end = local(event),
+            p = toWorld(end, view);
+          if (d.id) move(d.id, { x: p.x + d.offset.x, y: p.y + d.offset.y });
+          else if (Math.hypot(end.x - d.start.x, end.y - d.start.y) < 12) {
+            setPoint(p);
+            answer({ point: p });
+          }
+          drag.current = null;
+        }}
+        onPointerCancel={(event) => {
+          contacts.current.delete(event.pointerId);
+          cancel();
+        }}
+        onLostPointerCapture={() => {
+          if (drag.current) cancel();
+        }}
+        onKeyDown={(event) => {
+          if (disabled || quiz.rule.type !== 'FIND_SPACE') return;
+          const delta: Record<string, Point> = {
+            ArrowLeft: { x: -1, y: 0 },
+            ArrowRight: { x: 1, y: 0 },
+            ArrowUp: { x: 0, y: -1 },
+            ArrowDown: { x: 0, y: 1 },
+          };
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            answer({ point });
+          } else if (delta[event.key]) {
+            event.preventDefault();
+            const d = delta[event.key],
+              p = { x: point.x + d.x, y: point.y + d.y };
+            if (onPitch(p, quiz.scene.pitch)) setPoint(p);
+          }
+        }}
+      />
+      <div className="board-piece-targets">
+        {pieces
+          .filter((p) => allowed.includes(p.id))
+          .map((p) => {
+            const s = toScreen(p, view);
+            return (
+              <button
+                key={p.id}
+                className="board-piece-target"
+                style={{ left: s.x, top: s.y }}
+                aria-label={pieceLabel(p, 'NUMBER')}
+                disabled={disabled}
+                onKeyDown={(event) => {
+                  const delta: Record<string, Point> = {
+                    ArrowLeft: { x: -1, y: 0 },
+                    ArrowRight: { x: 1, y: 0 },
+                    ArrowUp: { x: 0, y: -1 },
+                    ArrowDown: { x: 0, y: 1 },
+                  };
+                  const d = delta[event.key];
+                  if (d) {
+                    event.preventDefault();
+                    move(p.id, { x: p.x + d.x, y: p.y + d.y });
+                  }
+                }}
+              />
+            );
+          })}
+      </div>
+    </div>
+  );
+}

@@ -1,3 +1,4 @@
+import { QuizControls } from './QuizControls';
 import { PieceOptions } from './PieceOptions';
 import { tacticsJa as tt } from '../i18n/tactics-ja';
 import { Playback } from '../board/playback/playback';
@@ -437,6 +438,9 @@ export function BoardPage({
             </>
           )}
         </div>
+      </div>
+      <div inert={readOnly}>
+        <QuizControls store={store} />
       </div>
       <StepControls
         store={store}

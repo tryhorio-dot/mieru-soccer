@@ -72,6 +72,7 @@ export const defaultAppearance: PieceAppearance = {
   awayGkColor: '#733e9d',
 };
 export interface BoardSnapshot {
+  quizzes: readonly import('../quiz/quiz').Quiz[];
   steps: readonly import('./steps').BoardStep[];
   activeStepId: string;
   sharedAnnotations: readonly import('./annotations').Annotation[];

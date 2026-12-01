@@ -22,6 +22,7 @@ export interface BoardBackup {
 }
 export function boardContent(snapshot: BoardSnapshot): BoardContent {
   return {
+    quizzes: snapshot.quizzes,
     steps: snapshot.steps,
     activeStepId: snapshot.activeStepId,
     sharedAnnotations: snapshot.sharedAnnotations,
@@ -81,6 +82,10 @@ export function exportBoard(
     ...board,
     content: {
       ...board.content,
+      quizzes: board.content.quizzes.map((q) => ({
+        ...q,
+        scene: { ...q.scene, pieces: strip(q.scene.pieces) },
+      })),
       pieces: strip(board.content.pieces),
       steps: board.content.steps.map((step) => ({
         ...step,

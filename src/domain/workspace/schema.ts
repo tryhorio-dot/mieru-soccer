@@ -1,3 +1,4 @@
+import { validQuiz } from '../quiz/quiz';
 import { formats } from '../../data/board';
 import { passDefaults } from '../board/pass-lanes';
 import { playbackDefaults } from '../board/steps';
@@ -214,7 +215,49 @@ const step = shape({
   annotations: array(annotation, 5000),
   formationIds: shape({ HOME: str(100), AWAY: str(100) }),
 });
+const quizRule: Check = (v) => {
+  if (!record(v)) return false;
+  if (v.type === 'PASS_RECEIVE')
+    return shape({
+      type: one('PASS_RECEIVE'),
+      ownerId: str(100),
+      playerId: str(100),
+    })(v);
+  if (v.type === 'BLOCK_LANE')
+    return shape({
+      type: one('BLOCK_LANE'),
+      ownerId: str(100),
+      targetId: str(100),
+      playerId: str(100),
+    })(v);
+  if (v.type === 'IS_OFFSIDE')
+    return shape({ type: one('IS_OFFSIDE'), playerId: str(100) })(v);
+  return shape({
+    type: one('FIND_SPACE'),
+    teamId: one('HOME', 'AWAY'),
+    minDistanceM: num(0.1, 1000),
+  })(v);
+};
+const quiz = shape({
+  id: str(100),
+  question: str(200),
+  hint: str(200),
+  rule: quizRule,
+  scene: shape({
+    pitch,
+    pieces: array(piece, 100),
+    homeAttacksRight: bool,
+    appearance,
+    pass: shape({
+      laneWidthM: num(0.1, 10),
+      laneGrowth: num(0, 1),
+      maxPassM: num(1, 1000),
+      ownerId: (v) => v === null || str(100)(v),
+    }),
+  }),
+});
 const content = shape({
+  quizzes: array(quiz, 300),
   steps: array(step, 300),
   activeStepId: str(100),
   sharedAnnotations: array(annotation, 5000),
@@ -258,6 +301,7 @@ export function readBoard(value: unknown): BoardDocument | null {
     ...value,
     content: {
       ...value.content,
+      quizzes: value.content.quizzes ?? [],
       pitch: {
         ...legacyPitch,
         ...(legacyPitch.freeKickDistanceM === undefined &&
@@ -288,6 +332,11 @@ export function readBoard(value: unknown): BoardDocument | null {
   if (!document(migrated)) return null;
   const board = migrated as unknown as BoardDocument;
   const c = board.content;
+  if (
+    new Set(c.quizzes.map((q) => q.id)).size !== c.quizzes.length ||
+    c.quizzes.some((q) => !validQuiz(q))
+  )
+    return null;
   if (!board.id || !board.name.trim() || c.pitch.id !== c.formatId) return null;
   if (
     new Set(c.pieces.map((p) => p.id)).size !== c.pieces.length ||
