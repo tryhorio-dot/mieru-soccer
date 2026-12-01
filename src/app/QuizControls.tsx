@@ -84,6 +84,7 @@ export function QuizControls({ store }: { store: BoardStore }) {
           'board-settings quiz-dialog' + (playing ? ' quiz-playing' : '')
         }
         aria-labelledby="quiz-title"
+        onKeyDown={(event) => event.stopPropagation()}
         onClose={() => {
           setDraft(null);
           setPlaying(null);

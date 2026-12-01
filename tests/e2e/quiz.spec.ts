@@ -255,3 +255,19 @@ test('キャンセルと2本指でクイズの途中の移動を確定せず、�
   await click(page, 'これでどう？');
   await expect(status(page)).toHaveText('やったね！');
 });
+
+test('クイズ中の取り消しキーが元のボードを変更しない', async ({ page }) => {
+  await page.goto('./#board');
+  const player = page.getByRole('button', { name: 'あお 2ばん', exact: true });
+  await player.focus();
+  await player.press('ArrowRight');
+  const edited = await player.boundingBox();
+  await click(page, 'クイズを選ぶ・作る');
+  await sample(page, 'パスをもらえる場所はどこ？');
+  await page.locator('.quiz-stage canvas').focus();
+  await page.locator('.quiz-stage canvas').press('Control+z');
+  await click(page, 'ボードに戻る');
+  await expect
+    .poll(async () => (await player.boundingBox())?.x)
+    .toBe(edited?.x);
+});
