@@ -1,3 +1,4 @@
+import { playbackDefaults } from '../board/steps';
 import { defaultAppearance } from '../board/model';
 import { readSavedFormation } from '../board/formations';
 import type { BoardDocument, BoardBackup } from './document';
@@ -83,6 +84,7 @@ const annotation: Check = (v) => {
       end: point,
       control: optional(point),
       style: one('run', 'pass', 'dribble'),
+      attachedPieceId: optional(str(100)),
     }),
     ellipse: shape({
       ...base,
@@ -194,7 +196,21 @@ const overlays = shape({
   labelMode: one('NUMBER', 'POSITION'),
   awayTeam: bool,
 });
+const step = shape({
+  id: str(100),
+  pieces: array(piece, 100),
+  annotations: array(annotation, 5000),
+  formationIds: shape({ HOME: str(100), AWAY: str(100) }),
+});
 const content = shape({
+  steps: array(step, 300),
+  activeStepId: str(100),
+  sharedAnnotations: array(annotation, 5000),
+  playback: shape({
+    speed: one('SLOW', 'NORMAL', 'FAST'),
+    loop: bool,
+    onionSkin: bool,
+  }),
   pitch,
   formatId: one('F5S', 'F8', 'F11'),
   appearance,
@@ -226,6 +242,17 @@ export function readBoard(value: unknown): BoardDocument | null {
     ...value,
     content: {
       ...value.content,
+      steps: value.content.steps ?? [
+        {
+          id: 'step-1',
+          pieces: value.content.pieces,
+          annotations: value.content.annotations,
+          formationIds: value.content.formationIds,
+        },
+      ],
+      activeStepId: value.content.activeStepId ?? 'step-1',
+      sharedAnnotations: value.content.sharedAnnotations ?? [],
+      playback: value.content.playback ?? { ...playbackDefaults },
       appearance: value.content.appearance ?? { ...defaultAppearance },
     },
   };
@@ -264,6 +291,47 @@ export function readBoard(value: unknown): BoardDocument | null {
       players.filter((p) => p.role === 'GK').length !== 1
     )
       return null;
+  }
+  if (
+    !c.steps.length ||
+    new Set(c.steps.map((step) => step.id)).size !== c.steps.length ||
+    !c.steps.some((step) => step.id === c.activeStepId)
+  )
+    return null;
+  const sharedIds = new Set(c.sharedAnnotations.map((a) => a.id));
+  if (sharedIds.size !== c.sharedAnnotations.length) return null;
+  for (const step of c.steps) {
+    if (
+      !step.id ||
+      new Set(step.pieces.map((p) => p.id)).size !== step.pieces.length ||
+      new Set(step.annotations.map((a) => a.id)).size !==
+        step.annotations.length ||
+      step.annotations.some((a) => sharedIds.has(a.id))
+    )
+      return null;
+    if (step.pieces.filter((p) => p.kind === 'BALL').length !== 1) return null;
+    for (const team of ['HOME', 'AWAY'] as const) {
+      const players = step.pieces.filter(
+        (p) => p.kind === 'PLAYER' && p.teamId === team,
+      );
+      if (
+        players.length !== c.counts[team] ||
+        players.filter((p) => p.role === 'GK').length !== 1
+      )
+        return null;
+    }
+    if (
+      step.pieces.some((p) => !p.id || (p.kind === 'PLAYER' && !p.teamId)) ||
+      step.annotations.some((a) => !a.id)
+    )
+      return null;
+    for (const a of [...step.annotations, ...c.sharedAnnotations])
+      if (
+        a.type === 'arrow' &&
+        a.attachedPieceId &&
+        !step.pieces.some((p) => p.id === a.attachedPieceId)
+      )
+        return null;
   }
   return structuredClone(board);
 }

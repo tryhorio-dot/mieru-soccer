@@ -43,6 +43,7 @@ export type Annotation =
       end: Point;
       control?: Point;
       style: ArrowStyle;
+      attachedPieceId?: string;
     })
   | (AnnotationBase & {
       type: 'ellipse' | 'rect';

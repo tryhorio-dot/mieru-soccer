@@ -1,3 +1,5 @@
+import { stepsJa as st } from '../i18n/steps-ja';
+import { pieceLabel } from '../i18n/board-ja';
 import { Icon, IconButton } from '../ui/Icon';
 import type { IconName } from '../ui/Icon';
 import { useSyncExternalStore } from 'react';
@@ -13,11 +15,13 @@ export function ToolPalette({
   finish,
   cancel,
   choose,
+  disabled = false,
 }: {
   store: BoardStore;
   finish: () => void;
   cancel: () => void;
   choose: () => void;
+  disabled?: boolean;
 }) {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const toolIcons: Record<DrawingTool, IconName> = {
@@ -32,7 +36,7 @@ export function ToolPalette({
     ERASER: 'ink_eraser',
   };
   return (
-    <nav className="writing-palette" aria-label={t.palette}>
+    <nav className="writing-palette" aria-label={t.palette} inert={disabled}>
       {(Object.keys(t.tools) as DrawingTool[]).map((tool) => (
         <IconButton
           key={tool}
@@ -254,6 +258,43 @@ export function WritingOptions({ store }: { store: BoardStore }) {
               ))}
             </select>
           </label>
+          {selected && (
+            <label className="ink-check">
+              <input
+                type="checkbox"
+                checked={s.sharedAnnotations.some((a) => a.id === selected.id)}
+                onChange={(e) =>
+                  store.shareAnnotation(selected.id, e.target.checked)
+                }
+              />
+              {st.allSteps}
+            </label>
+          )}
+          {selected?.type === 'arrow' && (
+            <label>
+              {st.attach}
+              <select
+                aria-label={st.attached}
+                value={selected.attachedPieceId ?? ''}
+                onChange={(e) => {
+                  const { attachedPieceId: unused, ...arrow } = selected;
+                  void unused;
+                  store.editAnnotation(
+                    e.target.value
+                      ? { ...arrow, attachedPieceId: e.target.value }
+                      : arrow,
+                  );
+                }}
+              >
+                <option value="">{st.detached}</option>
+                {s.pieces.map((piece) => (
+                  <option key={piece.id} value={piece.id}>
+                    {pieceLabel(piece, s.overlays.labelMode)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {selected?.type === 'text' && (
             <label>
               {t.editText}

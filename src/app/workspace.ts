@@ -240,6 +240,13 @@ export class Workspace {
         document.content.formationIds[team] =
           ids.get(document.content.formationIds[team]) ??
           document.content.formationIds[team];
+      document.content.steps = document.content.steps.map((step) => ({
+        ...step,
+        formationIds: {
+          HOME: ids.get(step.formationIds.HOME) ?? step.formationIds.HOME,
+          AWAY: ids.get(step.formationIds.AWAY) ?? step.formationIds.AWAY,
+        },
+      }));
       return {
         document,
         thumbnail: thumbnail(boardSnapshot(document.content)),

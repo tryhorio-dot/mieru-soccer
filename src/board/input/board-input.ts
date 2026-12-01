@@ -1,3 +1,6 @@
+import { attachedAnnotations } from '../../domain/board/steps';
+import type { Annotation } from '../../domain/board/annotations';
+import type { BoardPiece } from '../../domain/board/model';
 import {
   OverlayRenderer,
   drawOffsideMarkers,
@@ -47,6 +50,19 @@ export class BoardInput {
   private gesture: NavigationGesture | undefined;
   private blocked = false;
   private panMode = false;
+  private previewFrame: {
+    pieces: readonly BoardPiece[];
+    annotations: readonly Annotation[];
+  } | null = null;
+  private readOnly = false;
+  setReadOnly(value: boolean) {
+    this.abortAll();
+    this.readOnly = value;
+  }
+  setPlaybackFrame(value: typeof this.previewFrame) {
+    this.previewFrame = value;
+    this.render();
+  }
   private frame = 0;
   private observer: ResizeObserver;
   private cleanups: (() => void)[] = [];
@@ -215,9 +231,11 @@ export class BoardInput {
   private render() {
     if (!this.view) return;
     const state = this.store.getSnapshot();
-    const pieces = this.active
-      ? movePiece(state.pieces, this.active.pieceId, this.active.preview)
-      : state.pieces;
+    const pieces =
+      this.previewFrame?.pieces ??
+      (this.active
+        ? movePiece(state.pieces, this.active.pieceId, this.active.preview)
+        : state.pieces);
     const displayed = visiblePieces(pieces, state.overlays);
     const lines = this.overlays.draw(
       pieces,
@@ -230,19 +248,37 @@ export class BoardInput {
     );
     drawAnnotations(
       this.inkContext,
-      state.drawing.visible ? this.ink.preview() : [],
+      state.drawing.visible
+        ? attachedAnnotations(
+            this.previewFrame?.annotations ?? this.ink.preview(),
+            pieces,
+          )
+        : [],
       this.view,
-      state.selectedAnnotationId,
+      this.readOnly ? null : state.selectedAnnotationId,
     );
     drawPieces(
       this.piecesContext,
       displayed,
       this.view,
-      state.selectedId,
+      this.readOnly ? '' : state.selectedId,
       this.active?.pieceId,
       state.overlays.labels,
       state.overlays.labelMode,
       state.appearance,
+      state.playback.onionSkin && !this.previewFrame
+        ? visiblePieces(
+            state.steps[
+              Math.max(
+                0,
+                state.steps.findIndex(
+                  (step) => step.id === state.activeStepId,
+                ) - 1,
+              )
+            ].pieces,
+            state.overlays,
+          ).filter(() => state.steps[0].id !== state.activeStepId)
+        : [],
     );
     if (state.overlays.highlightOffside)
       drawOffsideMarkers(this.piecesContext, displayed, this.view, lines);
@@ -283,6 +319,7 @@ export class BoardInput {
   };
   private down = (event: PointerEvent) => {
     event.preventDefault();
+    if (this.readOnly) return;
     this.observePen(event);
     if (
       (event.button !== 0 &&
@@ -453,7 +490,7 @@ export class BoardInput {
   }
   private wheel = (event: WheelEvent) => {
     event.preventDefault();
-    if (!this.view || this.contacts.size) return;
+    if (this.readOnly || !this.view || this.contacts.size) return;
     const unit =
       event.deltaMode === 1
         ? 16
@@ -484,6 +521,7 @@ export class BoardInput {
     this.ink.cancel(false);
   }
   moveAnnotationWithKey(id: string, key: string, control = false): boolean {
+    if (this.readOnly) return false;
     const dirs: Record<string, Point> = {
       ArrowLeft: { x: -1, y: 0 },
       ArrowRight: { x: 1, y: 0 },
@@ -508,6 +546,7 @@ export class BoardInput {
     return true;
   }
   moveWithKey(id: string, key: string): boolean {
+    if (this.readOnly) return false;
     const directions: Record<string, Point> = {
       ArrowLeft: { x: -1, y: 0 },
       ArrowRight: { x: 1, y: 0 },

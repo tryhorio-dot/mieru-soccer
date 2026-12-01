@@ -22,6 +22,10 @@ export interface BoardBackup {
 }
 export function boardContent(snapshot: BoardSnapshot): BoardContent {
   return {
+    steps: snapshot.steps,
+    activeStepId: snapshot.activeStepId,
+    sharedAnnotations: snapshot.sharedAnnotations,
+    playback: snapshot.playback,
     pitch: snapshot.pitch,
     formatId: snapshot.formatId,
     appearance: snapshot.appearance,
@@ -47,7 +51,10 @@ export function boardSnapshot(content: BoardContent): BoardSnapshot {
   };
 }
 export function portableBoard(board: BoardDocument): BoardDocument {
-  const ids = new Set(Object.values(board.content.formationIds));
+  const ids = new Set([
+    ...Object.values(board.content.formationIds),
+    ...board.content.steps.flatMap((step) => Object.values(step.formationIds)),
+  ]);
   return {
     ...board,
     content: {

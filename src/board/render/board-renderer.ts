@@ -67,6 +67,7 @@ export function drawPieces(
   labels = true,
   labelMode: PlayerLabelMode = 'NUMBER',
   appearance: PieceAppearance = defaultAppearance,
+  previous: readonly BoardPiece[] = [],
 ) {
   ctx.clearRect(0, 0, view.widthPx, view.heightPx);
   ctx.save();
@@ -74,37 +75,42 @@ export function drawPieces(
   ctx.beginPath();
   ctx.rect(bounds.x, bounds.y, bounds.width, bounds.height);
   ctx.clip();
-  for (const piece of pieces) {
-    if (!visiblePoint(piece, view)) continue;
-    const { x, y } = toScreen(piece, view);
-    const radius =
-      piece.kind === 'BALL' ? 10 : { S: 12, M: 16, L: 21 }[appearance.size];
-    ctx.save();
-    ctx.translate(x, y);
-    const sprite = pieceSprite(
-      piece,
-      radius,
-      labels,
-      piece.role === 'GK'
-        ? piece.teamId === 'HOME'
-          ? appearance.homeGkColor
-          : appearance.awayGkColor
-        : piece.teamId === 'HOME'
-          ? appearance.homeColor
-          : appearance.awayColor,
-      playerText(piece, labelMode),
-      ctx.canvas.width / view.widthPx,
-    );
-    ctx.drawImage(sprite, -40, -40, 80, 80);
-    if (piece.id === selectedId || piece.id === draggedId) {
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = '#f6fff8';
-      ctx.lineWidth = 4;
-      ctx.stroke();
+  for (const [layer, alpha] of [
+    [previous, 0.22],
+    [pieces, 1],
+  ] as const)
+    for (const piece of layer) {
+      if (!visiblePoint(piece, view)) continue;
+      const { x, y } = toScreen(piece, view);
+      const radius =
+        piece.kind === 'BALL' ? 10 : { S: 12, M: 16, L: 21 }[appearance.size];
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      const sprite = pieceSprite(
+        piece,
+        radius,
+        labels,
+        piece.role === 'GK'
+          ? piece.teamId === 'HOME'
+            ? appearance.homeGkColor
+            : appearance.awayGkColor
+          : piece.teamId === 'HOME'
+            ? appearance.homeColor
+            : appearance.awayColor,
+        playerText(piece, labelMode),
+        ctx.canvas.width / view.widthPx,
+      );
+      ctx.drawImage(sprite, -40, -40, 80, 80);
+      if (alpha === 1 && (piece.id === selectedId || piece.id === draggedId)) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = '#f6fff8';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.restore();
-  }
   ctx.restore();
 }
 

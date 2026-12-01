@@ -1,7 +1,14 @@
+import {
+  playbackDefaults,
+  attachedAnnotations,
+  transformScenes,
+  validAttachments,
+} from '../domain/board/steps';
+import type { BoardStep, PlaybackSettings } from '../domain/board/steps';
 import { initialCoverRadiusM } from '../data/overlay-defaults';
 import { defaultOverlays } from '../domain/board/overlays';
 import type { OverlayOptions } from '../domain/board/overlays';
-import { drawingDefaults, mapAnnotation } from '../domain/board/annotations';
+import { drawingDefaults } from '../domain/board/annotations';
 import type { Annotation, DrawingOptions } from '../domain/board/annotations';
 import {
   defaultFormation,
@@ -14,15 +21,12 @@ import {
   initialPieces,
   movePiece,
 } from '../domain/board/model';
-import {
-  arrangeTeam,
-  nearestFormations,
-  rescalePieces,
-} from '../domain/board/formations';
+import { arrangeTeam, nearestFormations } from '../domain/board/formations';
 import type { Formation, SavedFormation } from '../domain/board/formations';
 import { initialCamera } from '../domain/board/navigation';
 import type {
   BoardSnapshot,
+  BoardPiece,
   Camera,
   FormatId,
   PitchFormat,
@@ -110,13 +114,50 @@ export class BoardStore {
     const snapshot = from.pop();
     if (!snapshot) return;
     to.push(this.snapshot);
+    const savedFormations = this.snapshot.savedFormations;
+    const steps = this.repairFormationIds(
+      snapshot.steps,
+      savedFormations,
+      snapshot,
+    );
     this.update(
-      { ...snapshot, savedFormations: this.snapshot.savedFormations },
+      {
+        ...snapshot,
+        steps,
+        formationIds: steps.find((step) => step.id === snapshot.activeStepId)!
+          .formationIds,
+        savedFormations,
+      },
       false,
     );
   }
-  private transformInk(transform: (p: Point) => Point) {
-    return this.snapshot.annotations.map((a) => mapAnnotation(a, transform));
+  private updateScenes(
+    steps: readonly BoardStep[],
+    patch: Partial<BoardSnapshot> = {},
+    shared = this.snapshot.sharedAnnotations,
+  ) {
+    const active = steps.find(
+      (step) => step.id === this.snapshot.activeStepId,
+    )!;
+    const normalized = steps.map((step) => ({
+      ...step,
+      annotations: validAttachments(step.annotations, step.pieces),
+    }));
+    const sharedAnnotations = validAttachments(shared, active.pieces);
+    this.update({
+      ...this.snapshot,
+      ...patch,
+      steps: normalized,
+      sharedAnnotations,
+      pieces: active.pieces,
+      formationIds: active.formationIds,
+      annotations: [
+        ...normalized.find((step) => step.id === active.id)!.annotations,
+        ...sharedAnnotations,
+      ],
+      selectedId: '',
+      selectedAnnotationId: null,
+    });
   }
   replace(snapshot: BoardSnapshot) {
     this.past = [];
@@ -148,8 +189,21 @@ export class BoardStore {
     savedFormations: readonly SavedFormation[],
   ): BoardSnapshot {
     const pitch = formats[id],
-      formation = defaultFormation(id);
+      formation = defaultFormation(id),
+      pieces = initialPieces(pitch, formationFor(id)),
+      formationIds = { HOME: formation.id, AWAY: formation.id };
     return {
+      steps: [
+        {
+          id: 'step-1',
+          pieces,
+          annotations: [],
+          formationIds,
+        },
+      ],
+      activeStepId: 'step-1',
+      sharedAnnotations: [],
+      playback: { ...playbackDefaults },
       formatId: id,
       pitch,
       appearance: { ...defaultAppearance },
@@ -157,9 +211,9 @@ export class BoardStore {
       homeAttacksRight: true,
       camera: initialCamera(pitch, 'FULL', true),
       counts: { HOME: pitch.players, AWAY: pitch.players },
-      formationIds: { HOME: formation.id, AWAY: formation.id },
+      formationIds,
       savedFormations,
-      pieces: initialPieces(pitch, formationFor(id)),
+      pieces,
       selectedId: 'ball',
       annotations: [],
       selectedAnnotationId: null,
@@ -177,6 +231,38 @@ export class BoardStore {
     };
   };
   private update(snapshot: BoardSnapshot, record = true) {
+    const sharedIds = new Set(snapshot.sharedAnnotations.map((a) => a.id));
+    const annotations = attachedAnnotations(
+      snapshot.annotations,
+      snapshot.pieces,
+    );
+    const sharedAnnotations = annotations.filter((a) => sharedIds.has(a.id));
+    const local = annotations.filter((a) => !sharedIds.has(a.id));
+    const active = snapshot.steps.find(
+      (step) => step.id === snapshot.activeStepId,
+    );
+    const changed =
+      snapshot.pieces !== active?.pieces ||
+      snapshot.annotations !== this.snapshot.annotations ||
+      snapshot.formationIds !== active?.formationIds ||
+      snapshot.sharedAnnotations !== this.snapshot.sharedAnnotations;
+    if (changed)
+      snapshot = {
+        ...snapshot,
+        annotations,
+        sharedAnnotations,
+        steps: snapshot.steps.map((step) =>
+          step.id === snapshot.activeStepId
+            ? {
+                ...step,
+                pieces: snapshot.pieces,
+                annotations: local,
+                formationIds: snapshot.formationIds,
+              }
+            : step,
+        ),
+      };
+
     if (record) {
       this.past = [...this.past, this.snapshot].slice(-100);
       this.future = [];
@@ -187,6 +273,87 @@ export class BoardStore {
       annotationRedoCount: this.future.length,
     };
     this.listeners.forEach((listener) => listener());
+  }
+  selectStep(id: string) {
+    const s = this.snapshot,
+      step = s.steps.find((step) => step.id === id);
+    if (!step || id === s.activeStepId) return;
+    this.update(
+      {
+        ...s,
+        activeStepId: id,
+        pieces: step.pieces,
+        annotations: [...step.annotations, ...s.sharedAnnotations],
+        formationIds: step.formationIds,
+        selectedId: '',
+        selectedAnnotationId: null,
+      },
+      false,
+    );
+  }
+  duplicateStep() {
+    const s = this.snapshot;
+    if (s.steps.length >= 300) return;
+    const index = s.steps.findIndex((step) => step.id === s.activeStepId);
+    const step = { ...s.steps[index], id: 'step-' + crypto.randomUUID() };
+    this.update({
+      ...s,
+      steps: [
+        ...s.steps.slice(0, index + 1),
+        step,
+        ...s.steps.slice(index + 1),
+      ],
+      activeStepId: step.id,
+      selectedId: '',
+      selectedAnnotationId: null,
+    });
+  }
+  removeStep() {
+    const s = this.snapshot;
+    if (s.steps.length <= 1) return;
+    const index = s.steps.findIndex((step) => step.id === s.activeStepId);
+    const steps = s.steps.filter((step) => step.id !== s.activeStepId),
+      step = steps[Math.min(index, steps.length - 1)];
+    this.update({
+      ...s,
+      steps,
+      activeStepId: step.id,
+      pieces: step.pieces,
+      annotations: [...step.annotations, ...s.sharedAnnotations],
+      formationIds: step.formationIds,
+      selectedId: '',
+      selectedAnnotationId: null,
+    });
+  }
+  reorderStep(delta: number) {
+    const s = this.snapshot,
+      index = s.steps.findIndex((step) => step.id === s.activeStepId),
+      next = index + delta;
+    if (next < 0 || next >= s.steps.length) return;
+    const steps = [...s.steps];
+    [steps[index], steps[next]] = [steps[next], steps[index]];
+    this.update({ ...s, steps });
+  }
+  setPlayback(patch: Partial<PlaybackSettings>) {
+    this.update({
+      ...this.snapshot,
+      playback: { ...this.snapshot.playback, ...patch },
+    });
+  }
+  shareAnnotation(id: string, shared: boolean) {
+    const s = this.snapshot,
+      annotation = s.annotations.find((a) => a.id === id);
+    if (!annotation) return;
+    this.update({
+      ...s,
+      sharedAnnotations: shared
+        ? [...s.sharedAnnotations.filter((a) => a.id !== id), annotation]
+        : s.sharedAnnotations.filter((a) => a.id !== id),
+      steps: s.steps.map((step) => ({
+        ...step,
+        annotations: step.annotations.filter((a) => a.id !== id),
+      })),
+    });
   }
   select(id: string) {
     if (
@@ -227,19 +394,21 @@ export class BoardStore {
   flipDirection() {
     const s = this.snapshot,
       homeAttacksRight = !s.homeAttacksRight;
-    this.update({
-      ...s,
-      homeAttacksRight,
-      annotations: this.transformInk((p) => ({
-        x: s.pitch.lengthM - p.x,
-        y: p.y,
-      })),
-      pieces: s.pieces.map((piece) => ({
-        ...piece,
-        x: s.pitch.lengthM - piece.x,
-      })),
-      camera: initialCamera(s.pitch, s.viewMode, homeAttacksRight),
-    });
+    const scene = transformScenes(
+      s.steps,
+      s.sharedAnnotations,
+      s.pitch,
+      s.pitch,
+      true,
+    );
+    this.updateScenes(
+      scene.steps,
+      {
+        homeAttacksRight,
+        camera: initialCamera(s.pitch, s.viewMode, homeAttacksRight),
+      },
+      scene.shared,
+    );
   }
   choices(team: TeamId): Formation[] {
     const s = this.snapshot;
@@ -276,32 +445,51 @@ export class BoardStore {
     if (!Number.isInteger(count) || count < 1 || count > 11) return;
     const s = this.snapshot,
       formation = nearestFormations(presets, count, s.formatId)[0];
-    this.update({
-      ...s,
-      counts: { ...s.counts, [team]: count },
-      formationIds: { ...s.formationIds, [team]: formation.id },
+    const steps = s.steps.map((step) => ({
+      ...step,
+      formationIds: { ...step.formationIds, [team]: formation.id },
       pieces: arrangeTeam(
-        s.pieces,
+        step.pieces,
         team,
         formation,
         count,
         s.pitch,
         s.homeAttacksRight,
       ),
-      selectedId: 'ball',
-    });
+    }));
+    this.updateScenes(steps, { counts: { ...s.counts, [team]: count } });
+  }
+  private repairFormationIds(
+    steps: readonly BoardStep[],
+    formations: readonly SavedFormation[],
+    s = this.snapshot,
+  ) {
+    const available = [...presets, ...formations];
+    return steps.map((step) => ({
+      ...step,
+      formationIds: Object.fromEntries(
+        (['HOME', 'AWAY'] as const).map((team) => [
+          team,
+          available.some((f) => f.id === step.formationIds[team])
+            ? step.formationIds[team]
+            : nearestFormations(presets, s.counts[team], s.formatId)[0].id,
+        ]),
+      ) as Record<TeamId, string>,
+    }));
   }
   setSaved(formations: readonly SavedFormation[]) {
     const s = this.snapshot,
-      formationIds = { ...s.formationIds };
-    for (const team of ['HOME', 'AWAY'] as const)
-      if (![...presets, ...formations].some((f) => f.id === formationIds[team]))
-        formationIds[team] = nearestFormations(
-          presets,
-          s.counts[team],
-          s.formatId,
-        )[0].id;
-    this.update({ ...s, formationIds, savedFormations: formations }, false);
+      steps = this.repairFormationIds(s.steps, formations);
+    this.update(
+      {
+        ...s,
+        steps,
+        formationIds: steps.find((step) => step.id === s.activeStepId)!
+          .formationIds,
+        savedFormations: formations,
+      },
+      false,
+    );
   }
   addSaved(formation: SavedFormation, team: TeamId, select = true) {
     const s = this.snapshot;
@@ -315,50 +503,64 @@ export class BoardStore {
   }
   removeSaved(id: string) {
     const s = this.snapshot,
-      formationIds = { ...s.formationIds };
-    for (const team of ['HOME', 'AWAY'] as const)
-      if (formationIds[team] === id)
-        formationIds[team] = nearestFormations(
-          presets,
-          s.counts[team],
-          s.formatId,
-        )[0].id;
-    this.update({
-      ...s,
-      formationIds,
-      savedFormations: s.savedFormations.filter(
+      savedFormations = s.savedFormations.filter(
         (formation) => formation.id !== id,
-      ),
-    });
+      );
+    const steps = this.repairFormationIds(s.steps, savedFormations);
+    this.updateScenes(steps, { savedFormations });
   }
   setPitch(pitch: PitchFormat) {
-    const s = this.snapshot;
-    this.update({
-      ...s,
-      pitch,
-      annotations: this.transformInk((p) => ({
-        x: (p.x * pitch.lengthM) / s.pitch.lengthM,
-        y: (p.y * pitch.widthM) / s.pitch.widthM,
-      })),
-      pieces: rescalePieces(s.pieces, s.pitch, pitch),
-      camera: initialCamera(pitch, s.viewMode, s.homeAttacksRight),
-    });
+    const s = this.snapshot,
+      scene = transformScenes(s.steps, s.sharedAnnotations, s.pitch, pitch);
+    this.updateScenes(
+      scene.steps,
+      { pitch, camera: initialCamera(pitch, s.viewMode, s.homeAttacksRight) },
+      scene.shared,
+    );
   }
   reset(id?: FormatId) {
     const s = this.snapshot;
     if (id) {
-      const next = this.initial(id, s.savedFormations);
-      const annotations = this.transformInk((p) => ({
-        x: (p.x * next.pitch.lengthM) / s.pitch.lengthM,
-        y: (p.y * next.pitch.widthM) / s.pitch.widthM,
-      }));
-      this.update({
-        ...next,
-        annotations,
-        drawing: s.drawing,
-        appearance: s.appearance,
-        overlays: s.overlays,
+      const pitch = formats[id],
+        formation = defaultFormation(id);
+      const scene = transformScenes(
+        s.steps,
+        s.sharedAnnotations,
+        s.pitch,
+        pitch,
+      );
+      const steps = scene.steps.map((step) => {
+        // 残るコマの動きは比率で保ち、増えるコマだけを新しい配置へ置く。
+        const previous = new Map(step.pieces.map((p) => [p.id, p]));
+        let pieces: readonly BoardPiece[] = step.pieces;
+        for (const team of ['HOME', 'AWAY'] as const)
+          pieces = arrangeTeam(
+            pieces,
+            team,
+            formation,
+            pitch.players,
+            pitch,
+            s.homeAttacksRight,
+          );
+        return {
+          ...step,
+          formationIds: { HOME: formation.id, AWAY: formation.id },
+          pieces: pieces.map((p) => {
+            const old = previous.get(p.id);
+            return old ? { ...p, x: old.x, y: old.y } : p;
+          }),
+        };
       });
+      this.updateScenes(
+        steps,
+        {
+          formatId: id,
+          pitch,
+          counts: { HOME: pitch.players, AWAY: pitch.players },
+          camera: initialCamera(pitch, s.viewMode, s.homeAttacksRight),
+        },
+        scene.shared,
+      );
       return;
     }
     let pieces = s.pieces

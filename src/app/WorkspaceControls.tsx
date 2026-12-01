@@ -1,3 +1,4 @@
+import { stepsJa as st } from '../i18n/steps-ja';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { Workspace } from './workspace';
 import { IconButton } from '../ui/Icon';
@@ -18,6 +19,7 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
     [message, setMessage] = useState(''),
     [file, setFile] = useState<File | null>(null),
     [link, setLink] = useState('');
+  const [pngFiles, setPngFiles] = useState<File[]>([]);
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -35,6 +37,7 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
     }
   };
   const prepare = async (kind: 'png' | 'board' | 'backup') => {
+    setPngFiles([]);
     // 端末内の保存に失敗しても、ファイルに書き出して退避できる。
     await workspace.flush(true).catch(() => {});
     if (kind === 'backup') await workspace.refresh();
@@ -85,6 +88,7 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
           setName(state.document.name);
           setMessage('');
           setFile(null);
+          setPngFiles([]);
           setLink('');
           dialog.current?.showModal();
           void run(async () => {
@@ -216,6 +220,49 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
           </button>
           <button
             disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await workspace.flush(true).catch(() => {});
+                const current = workspace.getSnapshot(),
+                  snapshot = boardSnapshot(current.document.content);
+                const bounds = document
+                  .querySelector('.board-stage')
+                  ?.getBoundingClientRect();
+                const files: File[] = [];
+                for (const [index, step] of snapshot.steps.entries()) {
+                  const blob = await pngOf(
+                    {
+                      ...snapshot,
+                      activeStepId: step.id,
+                      pieces: step.pieces,
+                      annotations: [
+                        ...step.annotations,
+                        ...snapshot.sharedAnnotations,
+                      ],
+                    },
+                    bounds?.width || 1200,
+                    bounds?.height || 800,
+                  );
+                  files.push(
+                    new File(
+                      [blob],
+                      safeFileName(current.document.name) +
+                        '-' +
+                        (index + 1) +
+                        '.png',
+                      { type: 'image/png' },
+                    ),
+                  );
+                }
+                setFile(null);
+                setPngFiles(files);
+              })
+            }
+          >
+            {st.allPng}
+          </button>
+          <button
+            disabled={busy}
             onClick={() => void run(() => prepare('board'))}
           >
             {t.tacboard}
@@ -266,6 +313,12 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
             <button onClick={() => downloadFile(file)}>{t.download}</button>
           </div>
         )}
+        {pngFiles.map((file) => (
+          <div className="prepared-file" key={file.name}>
+            <p>{file.name}</p>
+            <button onClick={() => downloadFile(file)}>{t.download}</button>
+          </div>
+        ))}
         {link && (
           <div className="prepared-link">
             <label>

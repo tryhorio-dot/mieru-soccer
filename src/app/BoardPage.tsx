@@ -1,3 +1,6 @@
+import { Playback } from '../board/playback/playback';
+import { StepControls } from './StepControls';
+import { stepsJa as st } from '../i18n/steps-ja';
 import { WorkspaceControls } from './WorkspaceControls';
 import type { Workspace } from './workspace';
 import { workspaceJa as wt } from '../i18n/workspace-ja';
@@ -44,6 +47,29 @@ export function BoardPage({
   const [view, setView] = useState<Viewport | null>(null),
     [failed, setFailed] = useState(false),
     [panMode, setPanMode] = useState(false);
+  const [playback] = useState(() => new Playback(store));
+  const runtime = useSyncExternalStore(
+    playback.subscribe,
+    playback.getSnapshot,
+  );
+  const [presenting, setPresenting] = useState(false);
+  const readOnly = presenting || runtime.playing || runtime.paused;
+  useEffect(
+    () =>
+      playback.attach((frame) => controlRef.current?.setPlaybackFrame(frame)),
+    [playback],
+  );
+  useEffect(() => {
+    controlRef.current?.setReadOnly(readOnly);
+  }, [readOnly]);
+  useEffect(() => {
+    if (!presenting) return;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = before;
+    };
+  }, [presenting]);
   const format = state.pitch;
   const offsideMode = offsideAvailable(format)
     ? offsideDisplay(state.overlays)
@@ -91,9 +117,18 @@ export function BoardPage({
   }, [panMode]);
   return (
     <section
-      className="board-page"
+      className={
+        'board-page' +
+        (presenting ? ' presentation' : '') +
+        (runtime.playing || runtime.paused ? ' playback-active' : '')
+      }
       aria-labelledby="board-title"
       onKeyDown={(event) => {
+        if (event.key === 'Escape' && presenting) {
+          setPresenting(false);
+          return;
+        }
+        if (readOnly) return;
         if (
           event.target instanceof HTMLInputElement ||
           event.target instanceof HTMLTextAreaElement ||
@@ -112,7 +147,7 @@ export function BoardPage({
         if (event.key === 'Escape') controlRef.current?.cancelDrawing();
       }}
     >
-      <div className="board-toolbar">
+      <div className="board-toolbar" inert={runtime.playing || runtime.paused}>
         <h1 className="visually-hidden" id="board-title">
           {t.title}
         </h1>
@@ -160,7 +195,10 @@ export function BoardPage({
           />
         </div>
       </div>
-      <div className="board-commandbar">
+      <div
+        className="board-commandbar"
+        inert={runtime.playing || runtime.paused}
+      >
         <div className="board-navigation">
           <IconButton
             icon="remove"
@@ -235,6 +273,7 @@ export function BoardPage({
       </div>
       <div className={'board-editor tools-' + state.drawing.side}>
         <ToolPalette
+          disabled={readOnly}
           store={store}
           finish={() => controlRef.current?.finishPolygon()}
           cancel={() => controlRef.current?.cancelDrawing()}
@@ -274,6 +313,7 @@ export function BoardPage({
               />
               <div className="board-piece-targets">
                 {view &&
+                  !readOnly &&
                   visiblePieces(state.pieces, state.overlays)
                     .filter((piece) => visiblePoint(piece, view))
                     .map((piece) => {
@@ -306,6 +346,7 @@ export function BoardPage({
               </div>
               <div className="board-piece-targets">
                 {view &&
+                  !readOnly &&
                   state.drawing.visible &&
                   state.annotations.map((a, i) => {
                     const b = annotationBounds(a),
@@ -341,6 +382,7 @@ export function BoardPage({
                     );
                   })}
                 {view &&
+                  !readOnly &&
                   state.drawing.visible &&
                   state.annotations.map((a) => {
                     if (
@@ -374,7 +416,42 @@ export function BoardPage({
           )}
         </div>
       </div>
-      <BoardFormations store={store} />
+      <StepControls
+        store={store}
+        playback={playback}
+        presenting={presenting}
+        present={() => {
+          controlRef.current?.cancelDrawing();
+          setPanMode(false);
+          setPresenting(!presenting);
+        }}
+      />
+      {presenting && (
+        <div className="presentation-overlays">
+          <IconButton
+            icon="border_vertical"
+            label={t.quickOffside}
+            disabled={!offsideAvailable(format)}
+            aria-pressed={
+              offsideMode === 'MARKERS' ? 'mixed' : offsideMode === 'LINE'
+            }
+            badge={offsideMode === 'MARKERS' ? t.offsideBadge : undefined}
+            onClick={() =>
+              store.setOverlays(nextOffsideDisplay(state.overlays))
+            }
+          />
+          <OverlayControls store={store} />
+        </div>
+      )}
+      {!presenting && state.steps.length === 1 && (
+        <p className="step-hint">{st.hint}</p>
+      )}
+      <div
+        className="formation-container"
+        inert={runtime.playing || runtime.paused}
+      >
+        <BoardFormations store={store} />
+      </div>
       <OverlayStatus store={store} />
 
       <dialog

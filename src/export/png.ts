@@ -1,3 +1,4 @@
+import { attachedAnnotations } from '../domain/board/steps';
 import type { BoardSnapshot } from '../domain/board/model';
 import { boardViewport } from '../domain/board/navigation';
 import { visiblePieces } from '../domain/board/overlays';
@@ -51,7 +52,9 @@ export function renderBoard(
   const ink = layer();
   drawAnnotations(
     ink,
-    snapshot.drawing.visible ? snapshot.annotations : [],
+    snapshot.drawing.visible
+      ? attachedAnnotations(snapshot.annotations, snapshot.pieces)
+      : [],
     view,
     null,
   );
@@ -67,6 +70,19 @@ export function renderBoard(
     snapshot.overlays.labels,
     snapshot.overlays.labelMode,
     snapshot.appearance,
+    snapshot.playback.onionSkin
+      ? visiblePieces(
+          snapshot.steps[
+            Math.max(
+              0,
+              snapshot.steps.findIndex(
+                (step) => step.id === snapshot.activeStepId,
+              ) - 1,
+            )
+          ].pieces,
+          snapshot.overlays,
+        ).filter(() => snapshot.steps[0].id !== snapshot.activeStepId)
+      : [],
   );
   if (snapshot.overlays.highlightOffside)
     drawOffsideMarkers(pieces, displayed, view, lines);

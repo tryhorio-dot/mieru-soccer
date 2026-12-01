@@ -68,6 +68,10 @@ export const defaultAppearance: PieceAppearance = {
   awayGkColor: '#733e9d',
 };
 export interface BoardSnapshot {
+  steps: readonly import('./steps').BoardStep[];
+  activeStepId: string;
+  sharedAnnotations: readonly import('./annotations').Annotation[];
+  playback: import('./steps').PlaybackSettings;
   pitch: PitchFormat;
   appearance: PieceAppearance;
   viewMode: PitchView;

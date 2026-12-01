@@ -793,3 +793,126 @@ footer {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* ステップ操作はフィールド直下、狭い画面では横へスクロールする。 */
+.step-controls {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.step-list {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px;
+  align-items: center;
+}
+.step-list > button {
+  flex: 0 0 48px;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 16px;
+}
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.step-actions label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 8px;
+}
+.step-actions output {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.step-hint {
+  color: var(--md-on-surface-variant);
+}
+.playback-active > .board-toolbar,
+.playback-active > .board-commandbar,
+.playback-active > .board-formations,
+.playback-active .writing-palette {
+  pointer-events: none;
+  opacity: 0.5;
+}
+.playback-active > .board-toolbar *,
+.playback-active > .board-commandbar *,
+.playback-active > .board-formations *,
+.playback-active .writing-palette * {
+  pointer-events: none;
+}
+.board-page.presentation {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  padding: 8px;
+  background: #f6faf3;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 4px;
+  overflow: hidden;
+}
+.board-page.presentation
+  > :not(.board-editor):not(.step-controls):not(.presentation-overlays):not(
+    dialog
+  ) {
+  display: none;
+}
+.board-page.presentation .board-editor {
+  display: block;
+  min-height: 0;
+  height: 100%;
+}
+.board-page.presentation .writing-palette {
+  display: none;
+}
+.board-page.presentation .board-stage {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+}
+.board-page.presentation .step-controls {
+  margin: 0;
+}
+.presentation-overlays {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.board-page.presentation .step-actions {
+  justify-content: center;
+}
+@media (max-width: 600px) {
+  .step-actions label {
+    margin: 0;
+  }
+  .step-actions {
+    gap: 2px;
+  }
+}
+
+.step-list > button {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+}
+.step-list > button[aria-pressed='true'] {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+.step-actions select {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--md-outline);
+  border-radius: 12px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  font: inherit;
+}

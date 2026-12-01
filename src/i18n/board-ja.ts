@@ -28,8 +28,10 @@ export const boardJa = {
   formatLabel: '人数制',
   reset: '初期配置に戻す',
   resetShort: '並べ直す',
-  resetConfirm: '両チームを、選んだフォーメーションの初期配置に戻しますか？',
-  switchConfirm: '人数制を変えて、コマを初期配置に戻しますか？',
+  resetConfirm:
+    'このステップの両チームを、選んだフォーメーションの初期配置に戻しますか？',
+  switchConfirm:
+    'すべてのステップの人数制を変えますか？ 人数とグラウンドを合わせます。',
   noSave:
     'コマを動かし、線や図形を書けます。配置・書き込みは再読み込みで初期状態に戻ります。保存したフォーメーションは、この端末に残ります。',
   padLabel: '選手とボールを動かせるサッカーボード',
@@ -72,7 +74,7 @@ export const boardJa = {
   teamFormation: 'のフォーメーション',
   people: '人',
   includesGk: '人数はGKを含みます。',
-  arrangedNote: '人数・配置を選ぶと、そのチームを並べ直します。',
+  arrangedNote: '人数は全ステップ、配置は今のステップに反映します。',
   adapted: '人の配置を調整',
   diamond: 'ダイヤモンド（GK含む）',
   box: 'ボックス（GK含む）',

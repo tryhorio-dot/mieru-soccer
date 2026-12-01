@@ -1,7 +1,31 @@
 import { useEffect, useState } from 'react';
 import type { ButtonHTMLAttributes, FocusEvent, PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import symbols from './material-symbols.json';
+import materialSymbols from './material-symbols.json';
+// 再生用の単純な幾何アイコンはアプリ独自のSVG。
+const playbackPaths = {
+  play: 'M8 5v14l11-7z',
+  pause: 'M6 5h4v14H6zM14 5h4v14h-4z',
+  stop: 'M5 5h14v14H5z',
+  previous: 'M5 5h2v14H5zM18 5v14L8 12z',
+  next: 'M17 5h2v14h-2zM6 5l10 7-10 7z',
+  repeat:
+    'M7 5h10V2l5 4-5 4V7H7v4H5V7a2 2 0 0 1 2-2Zm10 14H7v3l-5-4 5-4v3h10v-4h2v4a2 2 0 0 1-2 2Z',
+  ghost:
+    'M12 2a7 7 0 0 0-7 7v13l4-3 3 3 3-3 4 3V9a7 7 0 0 0-7-7Zm-3 7h2v3H9zm4 0h2v3h-2z',
+  present: 'M2 3h20v14h-9v3h4v2H7v-2h4v-3H2zm2 2v10h16V5z',
+};
+const symbols = {
+  ...materialSymbols,
+  ...Object.fromEntries(
+    Object.entries(playbackPaths).map(([name, d]) => [
+      name,
+      { viewBox: '0 0 24 24', paths: [d] },
+    ]),
+  ),
+} as typeof materialSymbols &
+  Record<keyof typeof playbackPaths, { viewBox: string; paths: string[] }>;
+
 // ダイアログの自動フォーカスでは説明を出さず、キーボード操作時に表示する。
 let keyboardInput = false,
   iconUsers = 0;
