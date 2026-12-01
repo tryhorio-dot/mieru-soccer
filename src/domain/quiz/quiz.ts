@@ -196,3 +196,26 @@ export function quizBoard(
     },
   };
 }
+// もんだいモードで種類ごとに選べるよう、出す順番を決めておく。
+export const quizTypes = [
+  'PASS_RECEIVE',
+  'IS_OFFSIDE',
+  'BLOCK_LANE',
+  'FIND_SPACE',
+] as const satisfies readonly QuizRule['type'][];
+// 作品の問題を先に、入っている問題を後に並べる。同じ id は最初の1つだけ使う。
+export function quizzesOfType(
+  type: QuizRule['type'],
+  own: readonly Quiz[],
+  samples: readonly Quiz[],
+): readonly { quiz: Quiz; own: boolean }[] {
+  const seen = new Set<string>();
+  return [
+    ...own.map((quiz) => ({ quiz, own: true })),
+    ...samples.map((quiz) => ({ quiz, own: false })),
+  ].filter(({ quiz }) => {
+    if (quiz.rule.type !== type || seen.has(quiz.id)) return false;
+    seen.add(quiz.id);
+    return true;
+  });
+}

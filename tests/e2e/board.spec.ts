@@ -88,7 +88,7 @@ test('マウスで移動し、ページを往復しても配置が残る', async
   await page.mouse.up();
   await at(piece, end);
   await page.getByRole('link', { name: '最初の画面に戻る' }).click();
-  await page.getByRole('link', { name: 'ボードを開く' }).click();
+  await page.getByRole('link', { name: /^フリーボード/ }).click();
   await at(piece, end);
 });
 for (const kind of ['touch', 'pen'])

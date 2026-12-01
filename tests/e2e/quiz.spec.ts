@@ -6,16 +6,29 @@ import type { BoardDocument } from '../../src/domain/workspace/document';
 async function click(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).click();
 }
+// もんだいモード（ホームの「もんだい」）を開く。
 async function open(page: Page) {
-  await page.goto('./#board');
-  await click(page, 'クイズを選ぶ・作る');
+  await page.goto('./#quiz');
 }
+// フリーボードの「問題を作る・なおす」を開く。
+async function openMaker(page: Page) {
+  await page.goto('./#board');
+  await click(page, '問題を作る・なおす');
+}
+const categories: Record<string, string> = {
+  'パスをもらえる場所はどこ？': 'パス',
+  'オフサイドの位置にいる？': 'オフサイド',
+  'どこを守る？': 'まもる',
+  '空いているスペースはどこ？': 'スペース',
+};
 async function sample(page: Page, title: string) {
   await page
-    .locator('.quiz-list > li')
-    .filter({ hasText: title })
-    .getByRole('button', { name: 'はじめる', exact: true })
+    .locator('.quiz-category')
+    .filter({
+      has: page.locator('strong', { hasText: categories[title] }),
+    })
     .click();
+  await page.locator('.quiz-pick').filter({ hasText: title }).first().click();
 }
 async function position(page: Page, x: number, y: number) {
   const box = (await page.locator('.quiz-stage canvas').boundingBox())!;
@@ -36,13 +49,13 @@ async function drag(
   await page.mouse.move(b.x, b.y, { steps: 5 });
   await page.mouse.up();
 }
-const status = (page: Page) => page.locator('.quiz-dialog [role="status"]');
+const status = (page: Page) => page.locator('.quiz-session [role="status"]');
 test('パス問題は指定のコマだけ動き、ヒント・正解・やり直しが使える', async ({
   page,
 }) => {
   await open(page);
   await sample(page, 'パスをもらえる場所はどこ？');
-  await expect(page.locator('.quiz-dialog .writing-palette')).toHaveCount(0);
+  await expect(page.locator('.writing-palette')).toHaveCount(0);
   await expect(page.locator('.quiz-stage .board-piece-target')).toHaveCount(1);
   const canvas = page.locator('.quiz-stage canvas');
   const before = await canvas.evaluate((c) =>
@@ -103,7 +116,7 @@ test.describe('タッチ画面', () => {
     p = await position(page, 5, 5);
     await page.touchscreen.tap(p.x, p.y);
     await expect(status(page)).toHaveText('やったね！');
-    await expect(page.locator('.quiz-dialog')).toBeInViewport();
+    await expect(page.locator('.quiz-session')).toBeInViewport();
     await page.screenshot({ path: 'test-results/quiz-touch.png' });
   });
 });
@@ -111,7 +124,7 @@ test('問題を作成・編集・保存し、作品ファイルとコピーの�
   page,
   context,
 }) => {
-  await open(page);
+  await openMaker(page);
   await click(page, 'いまのボードから作る');
   await page
     .getByLabel('クイズの種類', { exact: true })
@@ -140,7 +153,7 @@ test('問題を作成・編集・保存し、作品ファイルとコピーの�
     .toBe(true);
   await context.setOffline(true);
   await page.reload();
-  await click(page, 'クイズを選ぶ・作る');
+  await click(page, '問題を作る・なおす');
   row = page
     .locator('.quiz-list > li')
     .filter({ hasText: 'ひろい場所を見つけよう' });
@@ -164,11 +177,11 @@ test('問題を作成・編集・保存し、作品ファイルとコピーの�
       buffer: Buffer.from(text),
     });
   await expect(page.locator('.workspace-dialog')).not.toBeVisible();
-  await click(page, 'クイズを選ぶ・作る');
+  await click(page, '問題を作る・なおす');
   row = page
     .locator('.quiz-list > li')
     .filter({ hasText: 'ひろい場所を見つけよう' });
-  await row.getByRole('button', { name: 'はじめる', exact: true }).click();
+  await row.getByRole('button', { name: 'ためす', exact: true }).click();
   const canvas = page.locator('.quiz-stage canvas');
   await canvas.focus();
   await canvas.press('ArrowLeft');
@@ -262,8 +275,9 @@ test('クイズ中の取り消しキーが元のボードを変更しない', as
   await player.focus();
   await player.press('ArrowRight');
   const edited = await player.boundingBox();
-  await click(page, 'クイズを選ぶ・作る');
-  await sample(page, 'パスをもらえる場所はどこ？');
+  await click(page, '問題を作る・なおす');
+  await click(page, 'いまのボードから作る');
+  await click(page, '保存して試す');
   await page.locator('.quiz-stage canvas').focus();
   await page.locator('.quiz-stage canvas').press('Control+z');
   await click(page, 'ボードに戻る');

@@ -562,3 +562,283 @@
     clip-path: inset(50%);
   }
 }
+
+/* ---------- もんだいモード（ホームから入る、解くための画面） ---------- */
+.app-shell.quiz-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 1100px;
+  padding: 0 12px;
+  overflow: hidden;
+}
+.quiz-shell > .header {
+  flex: none;
+  min-height: 52px;
+}
+.quiz-shell > footer {
+  display: none;
+}
+.quiz-shell > main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.quiz-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0 16px;
+}
+.quiz-page h1 {
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.4;
+  letter-spacing: 0;
+  margin: 8px 0 16px;
+}
+.quiz-page-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.quiz-page-heading h1 {
+  margin: 0;
+}
+.quiz-page-heading button {
+  min-height: 48px;
+}
+.quiz-page-lead {
+  font-size: 18px;
+  margin: 12px 0;
+}
+.quiz-page-note {
+  margin-top: 20px;
+  font-size: 14px;
+  color: var(--md-on-surface-variant, #435e52);
+}
+.quiz-category-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.quiz-category {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-height: 120px;
+  padding: 18px 20px;
+  border: 0;
+  border-left: 10px solid var(--category, #145c43);
+  border-radius: 20px;
+  background: var(--md-surface-container, #eef4ef);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.quiz-category strong {
+  font-size: 26px;
+  color: var(--category, #145c43);
+}
+.quiz-category span {
+  font-size: 17px;
+}
+.quiz-category small {
+  font-size: 14px;
+  color: var(--md-on-surface-variant, #435e52);
+}
+.quiz-category-pass_receive {
+  --category: #1f7a4a;
+}
+.quiz-category-is_offside {
+  --category: #b3261e;
+}
+.quiz-category-block_lane {
+  --category: #1d5fa8;
+}
+.quiz-category-find_space {
+  --category: #8a5a00;
+}
+.quiz-pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.quiz-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 20px;
+  border: 2px solid var(--md-outline-variant, #c4cfc1);
+  border-radius: 16px;
+  background: var(--md-surface, #fff);
+  color: inherit;
+  text-align: left;
+  font-size: 17px;
+  cursor: pointer;
+}
+.quiz-pick small {
+  font-size: 13px;
+  color: var(--md-primary, #145c43);
+}
+/* 解いている間は、画面の高さに収めて盤面を広げる。 */
+.quiz-page.quiz-playing-page {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 4px 0 8px;
+}
+.quiz-playing-page > .quiz-session {
+  flex: 1;
+}
+.quiz-session .quiz-next {
+  font-weight: 800;
+}
+@media (max-width: 700px) {
+  .app-shell.quiz-shell {
+    padding: 0 8px;
+  }
+  .quiz-category-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quiz-category {
+    min-height: 88px;
+    padding: 12px 16px;
+  }
+  .quiz-category strong {
+    font-size: 22px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .quiz-shell > .header {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    right: 12px;
+    border: 0;
+  }
+  .quiz-shell > .header .brand {
+    display: none;
+  }
+  .quiz-page-heading {
+    padding-right: 72px;
+  }
+  .quiz-category {
+    min-height: 96px;
+  }
+}
+
+/* ---------- ホーム：あそびかたを選ぶ ---------- */
+.mode-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0 16px;
+}
+.mode-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 132px;
+  padding: 20px;
+  border-radius: 20px;
+  text-decoration: none;
+  color: #fff;
+  background: #145c43;
+  box-shadow: 0 6px 0 #0d3d2c;
+}
+.mode-card.mode-quiz {
+  background: #9a4a0c;
+  box-shadow: 0 6px 0 #6a3207;
+}
+.mode-card strong {
+  font-size: 26px;
+  line-height: 1.3;
+}
+.mode-card span {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.mode-card:active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #0d3d2c;
+}
+.mode-card:focus-visible {
+  outline: 4px solid #ba671c;
+  outline-offset: 3px;
+}
+@media (max-width: 520px) {
+  .mode-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mode-card {
+    min-height: 0;
+  }
+}
+/* 問題の種類・一覧のカードは、ボタン共通の塗りではなく枠と明るさで反応を示す。 */
+button.quiz-category:hover,
+button.quiz-pick:hover {
+  background: var(--md-surface-container-high, #e1e9de);
+  color: inherit;
+}
+button.quiz-pick:hover {
+  border-color: var(--md-primary, #145c43);
+}
+button.quiz-category:focus-visible,
+button.quiz-pick:focus-visible {
+  outline: 4px solid #ba671c;
+  outline-offset: 2px;
+}
+/* 「やったね！」は盤面の上に大きく重ね、答えの欄を押し広げない。 */
+.quiz-session {
+  position: relative;
+}
+.quiz-session .quiz-answer .quiz-success {
+  position: absolute;
+  z-index: 3;
+  top: 45%;
+  left: 50%;
+  translate: -50% -50%;
+  min-height: 0;
+  padding: 12px 40px;
+  border-radius: 999px;
+  background: #fffdf3;
+  box-shadow: 0 8px 28px #0004;
+  font-size: clamp(2rem, 7vw, 3.5rem);
+  white-space: nowrap;
+  pointer-events: none;
+  animation:
+    quiz-celebrate 600ms ease-out,
+    quiz-fade 500ms ease-in 1.8s forwards;
+}
+@keyframes quiz-fade {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-session .quiz-answer .quiz-success {
+    position: static;
+    translate: none;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 1.5rem;
+    animation: none;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* 右上に重ねたホームのボタンと、問いかけの文字が重ならないようにする。 */
+  .quiz-playing-page .quiz-prompt {
+    padding-right: 60px;
+  }
+}

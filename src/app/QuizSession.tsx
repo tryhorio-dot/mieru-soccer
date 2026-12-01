@@ -1,0 +1,133 @@
+import { useState } from 'react';
+import type { BoardSnapshot } from '../domain/board/model';
+import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
+import { judgeQuiz, movableIds } from '../domain/quiz/quiz';
+import { pieceLabel } from '../i18n/board-ja';
+import { quizJa as t } from '../i18n/quiz-ja';
+import { QuizStage } from './QuizStage';
+
+// 問題を解く画面。フリーボードの「保存して試す」と、もんだいモードの両方で使う。
+// 解いている間の位置はこの画面の中だけで持ち、ボードや作品には書き込まない。
+export function QuizSession({
+  base,
+  quiz,
+  backLabel,
+  onBack,
+  onNext,
+}: {
+  base: BoardSnapshot;
+  quiz: Quiz;
+  backLabel: string;
+  onBack: () => void;
+  onNext?: () => void;
+}) {
+  const [pieces, setPieces] = useState(quiz.scene.pieces);
+  const [result, setResult] = useState<boolean | null>(null);
+  const answer = (r: QuizResponse = {}) =>
+    setResult(judgeQuiz(quiz, pieces, r));
+  const marked = quiz.scene.pieces.filter(
+    (p) =>
+      movableIds(quiz).includes(p.id) ||
+      (quiz.rule.type === 'IS_OFFSIDE' && p.id === quiz.rule.playerId),
+  );
+  return (
+    <div className="quiz-session">
+      <div className="quiz-prompt">
+        <h3>{quiz.question}</h3>
+        {marked.length > 0 && (
+          <p>
+            {quiz.rule.type === 'IS_OFFSIDE' ? t.subject : t.moveMark}
+            {marked.map((p) => pieceLabel(p, 'NUMBER')).join('、')}
+          </p>
+        )}
+        <p>
+          {quiz.rule.type === 'IS_OFFSIDE'
+            ? t.offsideNote
+            : quiz.rule.type === 'FIND_SPACE'
+              ? t.tap
+              : t.instruction}
+        </p>
+      </div>
+      <QuizStage
+        key={quiz.id}
+        base={base}
+        quiz={quiz}
+        pieces={pieces}
+        setPieces={(p) => {
+          setPieces(p);
+          setResult(null);
+        }}
+        reveal={result !== null}
+        disabled={result === true}
+        answer={answer}
+      />
+      <div className="quiz-answer">
+        {quiz.rule.type === 'FIND_SPACE' && (
+          <p className="quiz-keyboard">{t.spaceKeys}</p>
+        )}
+        <div className="quiz-actions">
+          {quiz.rule.type === 'IS_OFFSIDE' ? (
+            <>
+              <button
+                disabled={result === true}
+                aria-label={t.offside}
+                onClick={() => answer({ offside: true })}
+              >
+                {t.yes}
+              </button>
+              <button
+                disabled={result === true}
+                aria-label={t.onside}
+                onClick={() => answer({ offside: false })}
+              >
+                {t.no}
+              </button>
+            </>
+          ) : (
+            quiz.rule.type !== 'FIND_SPACE' && (
+              <button disabled={result === true} onClick={() => answer()}>
+                {t.check}
+              </button>
+            )
+          )}
+          {result === true && onNext && (
+            <button className="quiz-next" onClick={onNext}>
+              {t.next}
+            </button>
+          )}
+          <button
+            className="secondary"
+            onClick={() => {
+              setPieces(quiz.scene.pieces);
+              setResult(null);
+            }}
+          >
+            {t.retry}
+          </button>
+          <button className="secondary" onClick={onBack}>
+            {backLabel}
+          </button>
+        </div>
+        {quiz.rule.type === 'IS_OFFSIDE' && result !== null && (
+          <p>
+            {judgeQuiz(quiz, pieces, { offside: true })
+              ? t.offsideReason
+              : t.onsideReason}
+          </p>
+        )}
+        <div
+          role="status"
+          aria-live="polite"
+          className={result === true ? 'quiz-success' : 'quiz-feedback'}
+          key={String(result)}
+        >
+          {result === true
+            ? t.good
+            : result === false
+              ? t.near + ' ' + quiz.hint
+              : ''}
+        </div>
+      </div>
+    </div>
+  );
+}

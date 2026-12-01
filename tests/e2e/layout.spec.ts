@@ -42,20 +42,21 @@ for (const size of [
     await page.screenshot({
       path: `test-results/layout-board-${size.width}.png`,
     });
-    await page
-      .getByRole('button', { name: 'クイズを選ぶ・作る', exact: true })
-      .click();
-    for (const title of [
-      'パスをもらえる場所はどこ？',
-      'オフサイドの位置にいる？',
-      'どこを守る？',
-      '空いているスペースはどこ？',
+    // もんだいモード：種類を選び、問題を解く画面も1画面に収まる。
+    await page.goto('./#quiz');
+    for (const [category, title] of [
+      ['パス', 'パスをもらえる場所はどこ？'],
+      ['オフサイド', 'オフサイドの位置にいる？'],
+      ['まもる', 'どこを守る？'],
+      ['スペース', '空いているスペースはどこ？'],
     ]) {
+      await inside(page, page.locator('.quiz-category').last());
       await page
-        .locator('.quiz-list > li')
-        .filter({ hasText: title })
-        .getByRole('button', { name: 'はじめる', exact: true })
+        .locator('.quiz-category')
+        .filter({ has: page.locator('strong', { hasText: category }) })
+        .first()
         .click();
+      await page.locator('.quiz-pick').filter({ hasText: title }).click();
       await inside(page, page.locator('.quiz-stage'));
       expect(
         (await page.locator('.quiz-stage').boundingBox())!.height,
@@ -82,15 +83,17 @@ for (const size of [
       );
       await inside(
         page,
-        page.getByRole('button', { name: 'ボードに戻る', exact: true }),
+        page.getByRole('button', { name: 'もんだいの いちらん', exact: true }),
       );
+      await inside(page, page.getByRole('link', { name: '最初の画面に戻る' }));
       await expect
         .poll(() =>
-          page
-            .locator('.quiz-playing')
-            .evaluate((e) => e.scrollHeight - e.clientHeight),
+          page.evaluate(() => ({
+            width: document.documentElement.scrollWidth,
+            height: document.documentElement.scrollHeight,
+          })),
         )
-        .toBeLessThanOrEqual(1);
+        .toEqual(size);
       await expect
         .poll(() =>
           page
@@ -102,7 +105,12 @@ for (const size of [
         await page.screenshot({
           path: `test-results/layout-quiz-${size.width}.png`,
         });
-      await page.getByRole('button', { name: '問題一覧', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'もんだいの いちらん', exact: true })
+        .click();
+      await page
+        .getByRole('button', { name: 'しゅるいを えらぶ', exact: true })
+        .click();
     }
   });
 }

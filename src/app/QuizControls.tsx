@@ -1,18 +1,12 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { BoardStore } from '../board/store';
-import type { Quiz, QuizRule, QuizResponse } from '../domain/quiz/quiz';
-import {
-  judgeQuiz,
-  movableIds,
-  quizScene,
-  validQuiz,
-} from '../domain/quiz/quiz';
+import type { Quiz, QuizRule } from '../domain/quiz/quiz';
+import { quizScene, validQuiz } from '../domain/quiz/quiz';
 import { onPitch } from '../domain/board/overlays';
 import { pieceLabel, boardJa } from '../i18n/board-ja';
 import { quizJa as t } from '../i18n/quiz-ja';
-import { QuizStage } from './QuizStage';
+import { QuizSession } from './QuizSession';
 import { IconButton } from '../ui/Icon';
-import { sampleQuizzes } from '../data/quiz-samples';
 function selection(
   rule: QuizRule,
   key: 'ownerId' | 'targetId' | 'playerId',
@@ -26,16 +20,9 @@ export function QuizControls({ store }: { store: BoardStore }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<Quiz | null>(null);
   const [playing, setPlaying] = useState<Quiz | null>(null);
-  const [pieces, setPieces] = useState(state.pieces);
-  const [result, setResult] = useState<boolean | null>(null);
   const start = (q: Quiz) => {
     setDraft(null);
     setPlaying(q);
-    setPieces(q.scene.pieces);
-    setResult(null);
-  };
-  const answer = (r: QuizResponse = {}) => {
-    if (playing) setResult(judgeQuiz(playing, pieces, r));
   };
   const beginDraft = () => {
     setPlaying(null);
@@ -99,108 +86,13 @@ export function QuizControls({ store }: { store: BoardStore }) {
           />
         </div>
         {playing ? (
-          <div className="quiz-session">
-            <div className="quiz-prompt">
-              <h3>{playing.question}</h3>
-              {(playing.rule.type === 'IS_OFFSIDE' ||
-                movableIds(playing).length > 0) && (
-                <p>
-                  {playing.rule.type === 'IS_OFFSIDE' ? t.subject : t.moveMark}
-                  {playing.scene.pieces
-                    .filter(
-                      (p) =>
-                        movableIds(playing).includes(p.id) ||
-                        (playing.rule.type === 'IS_OFFSIDE' &&
-                          p.id === playing.rule.playerId),
-                    )
-                    .map((p) => pieceLabel(p, 'NUMBER'))
-                    .join('、')}
-                </p>
-              )}
-              <p>
-                {playing.rule.type === 'IS_OFFSIDE'
-                  ? t.offsideNote
-                  : playing.rule.type === 'FIND_SPACE'
-                    ? t.tap
-                    : t.instruction}
-              </p>
-            </div>
-            <QuizStage
-              key={playing.id}
-              base={state}
-              quiz={playing}
-              pieces={pieces}
-              setPieces={(p) => {
-                setPieces(p);
-                setResult(null);
-              }}
-              reveal={result !== null}
-              disabled={result === true}
-              answer={answer}
-            />
-            <div className="quiz-answer">
-              {playing.rule.type === 'FIND_SPACE' && (
-                <p className="quiz-keyboard">{t.spaceKeys}</p>
-              )}
-              <div className="quiz-actions">
-                {playing.rule.type === 'IS_OFFSIDE' ? (
-                  <>
-                    <button
-                      disabled={result === true}
-                      aria-label={t.offside}
-                      onClick={() => answer({ offside: true })}
-                    >
-                      {t.yes}
-                    </button>
-                    <button
-                      disabled={result === true}
-                      aria-label={t.onside}
-                      onClick={() => answer({ offside: false })}
-                    >
-                      {t.no}
-                    </button>
-                  </>
-                ) : (
-                  playing.rule.type !== 'FIND_SPACE' && (
-                    <button disabled={result === true} onClick={() => answer()}>
-                      {t.check}
-                    </button>
-                  )
-                )}
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    setPieces(playing.scene.pieces);
-                    setResult(null);
-                  }}
-                >
-                  {t.retry}
-                </button>
-                <button className="secondary" onClick={() => setPlaying(null)}>
-                  {t.list}
-                </button>
-              </div>
-              {playing.rule.type === 'IS_OFFSIDE' && result !== null && (
-                <p>
-                  {judgeQuiz(playing, pieces, { offside: true })
-                    ? t.offsideReason
-                    : t.onsideReason}
-                </p>
-              )}
-              <div
-                role="status"
-                aria-live="polite"
-                className={result === true ? 'quiz-success' : 'quiz-feedback'}
-                key={String(result)}
-              >
-                {result === true
-                  ? t.good
-                  : result === false
-                    ? t.near + ' ' + playing.hint
-                    : ''}
-              </div>
-            </div>
-          </div>
+          <QuizSession
+            key={playing.id}
+            base={state}
+            quiz={playing}
+            backLabel={t.list}
+            onBack={() => setPlaying(null)}
+          />
         ) : draft ? (
           <form
             onSubmit={(e) => {
@@ -386,36 +278,33 @@ export function QuizControls({ store }: { store: BoardStore }) {
           </form>
         ) : (
           <>
+            <p>{t.makerNote}</p>
             <button onClick={beginDraft} disabled={state.quizzes.length >= 300}>
               {t.create}
             </button>
             <p>{t.capture}</p>
             {state.quizzes.length === 0 && <p>{t.empty}</p>}
             <ul className="quiz-list">
-              {[...state.quizzes, ...sampleQuizzes].map((q) => (
+              {state.quizzes.map((q) => (
                 <li key={q.id}>
                   <span>{q.question}</span>
                   <div className="quiz-actions">
-                    <button onClick={() => start(q)}>{t.start}</button>
-                    {state.quizzes.some((own) => own.id === q.id) && (
-                      <>
-                        <IconButton
-                          icon="edit"
-                          label={t.edit}
-                          onClick={() => setDraft(structuredClone(q))}
-                        />
-                        <IconButton
-                          icon="delete"
-                          label={t.remove}
-                          onClick={() => {
-                            if (window.confirm(t.removeConfirm))
-                              store.setQuizzes(
-                                state.quizzes.filter((own) => own.id !== q.id),
-                              );
-                          }}
-                        />
-                      </>
-                    )}
+                    <button onClick={() => start(q)}>{t.trialStart}</button>
+                    <IconButton
+                      icon="edit"
+                      label={t.edit}
+                      onClick={() => setDraft(structuredClone(q))}
+                    />
+                    <IconButton
+                      icon="delete"
+                      label={t.remove}
+                      onClick={() => {
+                        if (window.confirm(t.removeConfirm))
+                          store.setQuizzes(
+                            state.quizzes.filter((own) => own.id !== q.id),
+                          );
+                      }}
+                    />
                   </div>
                 </li>
               ))}

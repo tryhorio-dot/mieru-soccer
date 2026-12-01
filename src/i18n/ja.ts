@@ -2,15 +2,19 @@ export const ja = {
   openPen: 'ペンの書き心地を試す',
   backHome: '最初の画面に戻る',
   appName: 'みえるサッカー',
+  modesTitle: 'あそびかたを えらぶ',
+  freeBoard: 'フリーボード',
+  freeBoardDetail:
+    'コマを うごかして、作戦を かいて、せつめいしよう。作品は 自動で ほぞんされます。',
+  quizMode: 'もんだい',
+  quizModeDetail:
+    'パス・オフサイド・まもり・スペースの もんだいに チャレンジしよう。',
   description:
     'みて、うごかして、サッカーがわかる。子どもと一緒に使うサッカー戦術ボード。',
   eyebrow: '子どもといっしょに、サッカーを。',
   titleFirst: 'みて、うごかして、',
   titleSecond: 'サッカーがわかる。',
   intro: '「ここに うごいたら どうなる？」を、いっしょに考える場所。',
-  milestone: '作ったボードを保存・共有できます',
-  milestoneDetail:
-    'コマや線はこの端末に自動保存されます。ボードの保存アイコンから作品を開き、画像やファイルで共有できます。指で書くときは「タッチ」をオンにします。',
   installHelp: 'ホーム画面への追加方法',
   closeHelp: '閉じる',
   chromeHelp:

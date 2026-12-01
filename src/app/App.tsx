@@ -2,12 +2,13 @@ import { Workspace } from './workspace';
 import { installFileHandling } from './file-handling';
 import { workspaceJa as wt } from '../i18n/workspace-ja';
 import { Icon, IconButton } from '../ui/Icon';
-import { boardJa } from '../i18n/board-ja';
 import { useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { ja } from '../i18n/ja';
 import { PenTrial } from './PenTrial';
 import { BoardPage } from './BoardPage';
+import { QuizPage } from './QuizPage';
+import { quizJa } from '../i18n/quiz-ja';
 import { BoardStore } from '../board/store';
 
 export function App() {
@@ -15,9 +16,11 @@ export function App() {
     window.location.hash === '#board' ||
     window.location.hash.startsWith('#share=')
       ? 'board'
-      : window.location.hash === '#pen-trial'
-        ? 'pen'
-        : 'home';
+      : window.location.hash === '#quiz'
+        ? 'quiz'
+        : window.location.hash === '#pen-trial'
+          ? 'pen'
+          : 'home';
   const [route, setRoute] = useState(readRoute);
   const [boardStore] = useState(() => new BoardStore());
   const [workspace] = useState(() => new Workspace(boardStore));
@@ -30,10 +33,11 @@ export function App() {
   useEffect(() => {
     if (!ws.ready || restoredRoute.current) return;
     restoredRoute.current = true;
+    // 起動時はホームで「フリーボード」「もんだい」を選んでもらう。
+    // 最後の作品は読み込み済みなので、フリーボードを選ぶとすぐに開く。
     if (location.hash.startsWith('#share='))
       void workspace.receiveShare(location.hash);
-    else if (ws.restored && !location.hash) location.hash = 'board';
-  }, [ws.ready, ws.restored, workspace]);
+  }, [ws.ready, workspace]);
   useEffect(() => {
     const change = () => {
       setRoute(readRoute());
@@ -56,7 +60,14 @@ export function App() {
   };
   return (
     <div
-      className={'app-shell' + (route === 'board' ? ' board-shell' : '')}
+      className={
+        'app-shell' +
+        (route === 'board'
+          ? ' board-shell'
+          : route === 'quiz'
+            ? ' quiz-shell'
+            : '')
+      }
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) e.preventDefault();
       }}
@@ -81,10 +92,14 @@ export function App() {
             height="44"
           />
           <span>
-            {route === 'board' && ws.ready ? ws.document.name : ja.appName}
+            {route === 'board' && ws.ready
+              ? ws.document.name
+              : route === 'quiz'
+                ? quizJa.mode.title
+                : ja.appName}
           </span>
         </a>
-        {route === 'board' ? (
+        {route === 'board' || route === 'quiz' ? (
           <div className="header-actions">
             {needRefresh && (
               <>
@@ -127,6 +142,12 @@ export function App() {
               )}
             </>
           </>
+        ) : route === 'quiz' ? (
+          ws.ready ? (
+            <QuizPage store={boardStore} />
+          ) : (
+            <p role="status">{wt.loading}</p>
+          )
         ) : route === 'pen' ? (
           <>
             <a className="button-link pen-back" href="#">
@@ -145,14 +166,17 @@ export function App() {
                   <span>{ja.titleSecond}</span>
                 </h1>
                 <p className="intro">{ja.intro}</p>
-                <div className="progress">
-                  <strong>{ja.milestone}</strong>
-                  <p>{ja.milestoneDetail}</p>
-                </div>
-                <div className="pen-entry">
-                  <a className="button-link primary" href="#board">
-                    {boardJa.open}
+                <nav className="mode-picker" aria-label={ja.modesTitle}>
+                  <a className="mode-card mode-board" href="#board">
+                    <strong>{ja.freeBoard}</strong>
+                    <span>{ja.freeBoardDetail}</span>
                   </a>
+                  <a className="mode-card mode-quiz" href="#quiz">
+                    <strong>{ja.quizMode}</strong>
+                    <span>{ja.quizModeDetail}</span>
+                  </a>
+                </nav>
+                <div className="pen-entry">
                   <button
                     type="button"
                     aria-label={helpOpen ? ja.closeHelp : ja.installHelp}
@@ -219,8 +243,10 @@ export function App() {
             </section>
           </>
         )}
-        {route !== 'board' && ws.message && <p role="alert">{ws.message}</p>}
-        {needRefresh && route !== 'board' && (
+        {route !== 'board' && route !== 'quiz' && ws.message && (
+          <p role="alert">{ws.message}</p>
+        )}
+        {needRefresh && route !== 'board' && route !== 'quiz' && (
           <section
             className="update"
             role="alert"

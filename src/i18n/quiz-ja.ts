@@ -1,6 +1,10 @@
 export const quizJa = {
-  title: 'やってみよう',
-  manage: 'クイズを選ぶ・作る',
+  title: '問題を作る',
+  manage: '問題を作る・なおす',
+  makerNote:
+    'いまのボードから、子どもが解く問題を作れます。作った問題は、ホームの「もんだい」で解けます。',
+  trialStart: 'ためす',
+  next: 'つぎの もんだい',
   create: 'いまのボードから作る',
   edit: '問題を編集',
   save: '問題を保存',
@@ -9,7 +13,7 @@ export const quizJa = {
   removeConfirm: 'この問題を削除しますか？',
   close: 'ボードに戻る',
   list: '問題一覧',
-  empty: 'まだ問題がありません。いまのボードから作れます。',
+  empty: 'この作品には、まだ問題がありません。いまのボードから作れます。',
   capture:
     '保存時の場面を問題にします。あとでボードを変えても、問題の場面は変わりません。共有は「作品ファイルを作る」から行えます。',
   offsideReason:
@@ -56,5 +60,36 @@ export const quizJa = {
     BLOCK_LANE: 'あいての パスの せんに 入ってみよう。',
     FIND_SPACE:
       'じぶんのチームが ちかくて、あいてが とおい ばしょを さがそう。',
+  },
+  // もんだいモード（ホームから入る、解くための画面）
+  mode: {
+    title: 'もんだい',
+    choose: 'どの もんだいに チャレンジする？',
+    count: (n: number) => n + 'もん',
+    back: 'しゅるいを えらぶ',
+    list: 'もんだいの いちらん',
+    own: 'この作品で作った問題',
+    number: (n: number) => 'もんだい ' + n,
+    empty: 'この しゅるいの もんだいは まだ ないよ。',
+    makeHint:
+      '大人の方へ：フリーボードの「問題を作る・なおす」から、いまのボードの場面を問題にできます。',
+  },
+  categories: {
+    PASS_RECEIVE: {
+      name: 'パス',
+      detail: 'パスを もらえる ばしょに うごこう',
+    },
+    IS_OFFSIDE: {
+      name: 'オフサイド',
+      detail: 'オフサイドの いちに いるかな？',
+    },
+    BLOCK_LANE: {
+      name: 'まもる',
+      detail: 'あいての パスコースを ふさごう',
+    },
+    FIND_SPACE: {
+      name: 'スペース',
+      detail: 'あいている ばしょを みつけよう',
+    },
   },
 };
