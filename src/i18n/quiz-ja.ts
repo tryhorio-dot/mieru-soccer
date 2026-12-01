@@ -69,6 +69,17 @@ export const quizJa = {
     PRESSED: 'うけたら すぐ あいてが くる',
     OFFSIDE: 'うける ひとが オフサイドの いちに いる',
   },
+  // まもる の よいところ・気をつけるところ
+  defendStrengths: {
+    CUT: 'だいじな パスを けせる',
+    QUICK: 'すぐ いける',
+    COVER: 'うしろも あんしん',
+  },
+  defendWeaknesses: {
+    MISS: 'あいての パスを あまり けせない',
+    FAR: 'とおくて、つくまでに パスを だされる',
+    OPENS: 'うごいた うしろに すきまが できる',
+  },
   // よいところと気をつけるところから、一言の解説を作る。
   explain: (rating: 'GREAT' | 'GOOD' | 'TRY', good: string[], bad: string[]) =>
     rating === 'GREAT'
@@ -80,12 +91,21 @@ export const quizJa = {
             : 'もっと いい ところも あるよ。')
         : (bad.length ? bad.join('、') + '。' : '') +
           'ほかの こたえも みてみよう。',
-  factors: { safety: 'あんぜん', progress: 'まえへ', room: 'よゆう' },
+  factors: {
+    safety: 'あんぜん',
+    progress: 'まえへ',
+    room: 'よゆう',
+    cut: 'パスを けす',
+    quick: 'はやさ',
+    cover: 'うしろ',
+  },
   alternativesTitle: 'ほかの こたえも みてみよう',
   alternative: {
     SAFE: 'いちばん あんぜん',
     FORWARD: 'いちばん まえへ',
     BALANCE: 'バランス',
+    PRESS: 'ボールに よせる',
+    CUT: 'だいじな パスを けす',
   },
   yours: 'きみの こたえ',
   sameAs: (label: string) => 'きみの こたえは ' + label + ' と おなじ！',
@@ -93,6 +113,9 @@ export const quizJa = {
   adult: '大人向け：点数と ものさし',
   adultNote:
     'いちばん良い選択肢を100点とした点数です。◎は85点以上、○は60点以上。ものさしは 0〜100（あんぜん＝パスが通る見こみ、まえへ＝前に進む価値、よゆう＝受けたあと相手が来るまでの時間）。',
+  adultNoteDefend:
+    'いちばん良い位置を100点とした点数です。◎は85点以上、○は60点以上。点数は「相手の攻めのこわさ（パスやドリブルが通る見こみ×前に進む価値）が、動くことでどれだけ下がるか」に「はやさ」をかけたもの。ものさしは 0〜100（パスを けす＝大事なパスほど重く数えた、けせた分／はやさ＝遠いほど着くまでにパスを出される／うしろ＝動いたことで ほかのパスが通りやすくならないか）。',
+  moved: (m: number) => m.toFixed(1) + 'm うごく',
   points: (n: number) => n + '点',
   through: 'スルーパス',
   feet: 'あしもと',
@@ -112,6 +135,7 @@ export const quizJa = {
     PASS_RECEIVE: 'パスをもらえる場所はどこ？',
     IS_OFFSIDE: 'オフサイドの位置にいる？',
     BLOCK_LANE: 'どこを守る？',
+    DEFEND: 'どこで まもると いい？',
     FIND_SPACE: '空いているスペースはどこ？',
   },
   hints: {
@@ -120,6 +144,8 @@ export const quizJa = {
       'パスを だす ひとから みて、あいてに じゃまされない ばしょを さがそう。',
     IS_OFFSIDE: 'ボールと、あいての うしろから 2ばんめの ひとを 見てみよう。',
     BLOCK_LANE: 'あいての パスの せんに 入ってみよう。',
+    DEFEND:
+      'ボールを もつ あいてと、とおされると こわい パスを みよう。うごいた うしろも わすれずに。',
     FIND_SPACE:
       'じぶんのチームが ちかくて、あいてが とおい ばしょを さがそう。',
   },
@@ -154,6 +180,10 @@ export const quizJa = {
     BLOCK_LANE: {
       name: 'まもる',
       detail: 'あいての パスコースを ふさごう',
+    },
+    DEFEND: {
+      name: 'まもる',
+      detail: 'いちばん いい まもる ばしょは どこかな？',
     },
     FIND_SPACE: {
       name: 'スペース',

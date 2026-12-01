@@ -39,7 +39,8 @@ for (const formatId of quizFormatIds) {
       if (formatId === 'F5S')
         expect(generateQuiz('IS_OFFSIDE', setup, 1, quizText)).toBeNull();
     });
-    for (const type of quizTypes) {
+    // BLOCK_LANE（線をふさぐ）は、もんだいモードのカードからは外したが、作る関数は残している。
+    for (const type of [...quizTypes, 'BLOCK_LANE'] as const) {
       if (!canGenerate(type, setup.pitch)) continue;
       it(type + '：ほぼ必ず作れ、正しく、解けて、はじめは正解でない', () => {
         let made = 0,
@@ -80,7 +81,7 @@ for (const formatId of quizFormatIds) {
             ).toBeGreaterThanOrEqual(2);
             continue;
           }
-          // パスを うける・守る：はじめの位置では正解でなく、届く範囲に答えがある。
+          // パスを うける・まもる：はじめの位置では正解でなく、届く範囲に答えがある。
           expect(isCorrect(quiz, quiz.scene.pieces)).toBe(false);
           const point = findSolution(quiz)!;
           expect(point).not.toBeNull();
@@ -107,13 +108,13 @@ for (const formatId of quizFormatIds) {
           const others = moved.filter(
             (p) => p.kind === 'PLAYER' && p.id !== id,
           );
-          // うける位置は、ほかの選手と 2m 以上はなれる（守る問題はコマの間隔）。
+          // うける・まもる位置は、ほかの選手と 2m 以上はなれる（ふさぐ問題はコマの間隔）。
           expect(
             Math.min(
               ...others.map((p) => Math.hypot(p.x - point.x, p.y - point.y)),
             ),
           ).toBeGreaterThanOrEqual(
-            (type === 'PASS_RECEIVE' ? 2 : minGapM(setup.pitch)) - 1e-9,
+            (type === 'BLOCK_LANE' ? minGapM(setup.pitch) : 2) - 1e-9,
           );
         }
         expect(made).toBeGreaterThanOrEqual(98);

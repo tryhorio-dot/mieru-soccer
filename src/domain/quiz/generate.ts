@@ -12,8 +12,11 @@ import { passLanes } from '../board/pass-lanes';
 import { offsideAvailable, offsideLines, onPitch } from '../board/overlays';
 import type { Quiz, QuizRule } from './quiz';
 import { judgeQuiz, movableIds, validQuiz } from './quiz';
-import { alternatives, reachM } from './evaluate';
-import { quizCandidates, rateAnswer } from './score';
+import type { PassEval } from './evaluate';
+import { alternatives, gridStepM, reachM } from './evaluate';
+import { isDefendEval, quizCandidates, rateAnswer } from './score';
+import type { DefendEval } from './defend';
+import { defendAlternatives } from './defend';
 
 // もんだいモードの問題を、人数制ごとにその場で作る。
 // 同じ seed からは必ず同じ問題ができる（テストと「もう一度」のため）。
@@ -44,7 +47,12 @@ export interface QuizText {
   hint: (rule: QuizRule) => string;
 }
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+// Math.hypot は使わない（ブラウザによって最後の桁が違い、同じ seed から違う問題ができるため）。
+const dist = (a: Point, b: Point) => {
+  const dx = a.x - b.x,
+    dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+};
 const pick = <T>(rng: Rng, items: readonly T[]): T =>
   items[Math.floor(rng() * items.length)];
 const between = (rng: Rng, min: number, max: number) =>
@@ -179,7 +187,11 @@ export function findSolution(quiz: Quiz): Point | null {
   const pitch = scene.pitch;
   const gap = minGapM(pitch);
   if (rule.type === 'IS_OFFSIDE') return null;
-  if (rule.type === 'PASS_GIVE' || rule.type === 'PASS_RECEIVE')
+  if (
+    rule.type === 'PASS_GIVE' ||
+    rule.type === 'PASS_RECEIVE' ||
+    rule.type === 'DEFEND'
+  )
     return scoredSolution(quiz);
   if (rule.type === 'FIND_SPACE') {
     const players = scene.pieces.filter((p) => isPlayer(p) && p.teamId);
@@ -214,7 +226,7 @@ export function findSolution(quiz: Quiz): Point | null {
   for (let dx = -reach; dx <= reach; dx += 1)
     for (let dy = -reach; dy <= reach; dy += 1) {
       const point = { x: start.x + dx, y: start.y + dy };
-      const d = Math.hypot(dx, dy);
+      const d = Math.sqrt(dx * dx + dy * dy);
       if (
         d < 2 ||
         d > reach ||
@@ -358,17 +370,106 @@ function passGive(
   if (topScore(candidates) < 0.5) return null;
   // 学べるように、◎○の選択肢が2つ以上、△の選択肢も1つ以上ある場面にする。
   const top = topScore(candidates);
-  if (alternatives(candidates).filter((a) => a.points >= 60).length < 2)
+  const passes = candidates.filter((c) => !isDefendEval(c)) as PassEval[];
+  if (alternatives(passes).filter((a) => a.points >= 60).length < 2)
     return null;
   if (!candidates.some((c) => c.offside || c.score < top * 0.6)) return null;
   return scoredSolution(quiz, candidates) ? quiz : null;
+}
+
+// まもる（採点つき）：ボールを持つ相手の近くの守る選手を、いちばん いい 位置へ動かす。
+// 30度ごとの向き（cos・sin はブラウザによって最後の桁が違うため、平方根で書いておく）。
+const h = Math.sqrt(3) / 2;
+const clock: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [h, 0.5],
+  [0.5, h],
+  [0, 1],
+  [-0.5, h],
+  [-h, 0.5],
+  [-1, 0],
+  [-h, -0.5],
+  [-0.5, -h],
+  [0, -1],
+  [0.5, -h],
+  [h, -0.5],
+];
+
+function defend(
+  setup: QuizSetup,
+  rng: Rng,
+  id: string,
+  text: QuizText,
+): Quiz | null {
+  const base = randomScene(setup, rng);
+  if (!spaced(base, setup.pitch)) return null;
+  const owners = field(base, 'HOME').filter(
+    (p) => p.x < setup.pitch.lengthM * 0.8,
+  );
+  if (!owners.length) return null;
+  const owner = pick(rng, owners);
+  const pieces = withBall(base, owner, setup.pitch);
+  // 守る選手は、ボールに近い相手（あか）3人から、動くと こわさを はっきり下げられる人を選ぶ。
+  const near = field(pieces, 'AWAY')
+    .sort((a, b) => dist(a, owner) - dist(b, owner))
+    .slice(0, 3);
+  const r = reachM(setup.pitch);
+  for (let left = near.length; left > 0; left--) {
+    const mover = near.splice(Math.floor(rng() * left), 1)[0];
+    const quiz = build(
+      setup,
+      id,
+      pieces,
+      { type: 'DEFEND', ownerId: owner.id, playerId: mover.id },
+      text,
+    );
+    // 速さのため：先に いくつかの場所だけで、こわさを はっきり下げられるかを見る。
+    let rough = 0;
+    for (const k of [2 / 3, 1, 1 / 3])
+      for (let a = 0; a < 12 && rough < 0.15; a++) {
+        const [ux, uy] = clock[a];
+        const p = { x: mover.x + ux * r * k, y: mover.y + uy * r * k };
+        if (onPitch(p, setup.pitch))
+          rough = Math.max(rough, rateAnswer(quiz, p, [])?.score ?? 0);
+      }
+    if (rough < 0.15) continue;
+    // 速さのため：あらい格子（ふつうの2倍の間かく）で「ほかの こたえ」が2つ以上ありそうかを先に見る。
+    const step = gridStepM(r) * 2;
+    const others = pieces.filter((p) => isPlayer(p) && p.id !== mover.id);
+    const coarse: DefendEval[] = [];
+    for (let dx = -r; dx <= r + 1e-9; dx += step)
+      for (let dy = -r; dy <= r + 1e-9; dy += step) {
+        const p = { x: mover.x + dx, y: mover.y + dy };
+        if (
+          dx * dx + dy * dy > r * r + 1e-6 ||
+          !onPitch(p, setup.pitch) ||
+          others.some((o) => dist(o, p) < 2)
+        )
+          continue;
+        const e = rateAnswer(quiz, p, []);
+        if (e && isDefendEval(e)) coarse.push(e);
+      }
+    if (
+      defendAlternatives(coarse, owner).filter((a) => a.points >= 60).length < 2
+    )
+      continue;
+    const candidates = quizCandidates(quiz);
+    // 学べるように、◎○ の「ほかの こたえ」が2つ以上ある場面にする。
+    const alts = defendAlternatives(
+      candidates.filter(isDefendEval),
+      owner,
+    ).filter((a) => a.points >= 60);
+    if (alts.length < 2) continue;
+    if (scoredSolution(quiz, candidates)) return quiz;
+  }
+  return null;
 }
 
 const topScore = (items: readonly { score: number; offside: boolean }[]) =>
   Math.max(0, ...items.filter((e) => !e.offside).map((e) => e.score));
 
 // 点数の問題の答え（◎）の位置。まわり 0.5m にずれても ◎ のままの位置だけを選ぶ。
-// パスを うける：はじめの位置に近い順／パスを だす：点の高い順。
+// パスを うける・まもる：はじめの位置に近い順／パスを だす：点の高い順。
 function scoredSolution(
   quiz: Quiz,
   candidates = quizCandidates(quiz),
@@ -377,7 +478,7 @@ function scoredSolution(
   const top = topScore(candidates);
   if (top <= 0) return null;
   const start =
-    rule.type === 'PASS_RECEIVE'
+    rule.type === 'PASS_RECEIVE' || rule.type === 'DEFEND'
       ? quiz.scene.pieces.find((p) => p.id === rule.playerId)
       : undefined;
   const great = candidates
@@ -528,6 +629,7 @@ export function generateQuiz(
     PASS_GIVE: passGive,
     PASS_RECEIVE: passReceive,
     BLOCK_LANE: blockLane,
+    DEFEND: defend,
     IS_OFFSIDE: isOffside,
     FIND_SPACE: findSpace,
   }[type];

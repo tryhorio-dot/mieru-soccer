@@ -56,12 +56,23 @@ export interface PassEval {
 }
 
 export type Rating = 'GREAT' | 'GOOD' | 'TRY';
-export interface Graded extends PassEval {
+// 点数のついた選択肢（パスでも、まもる位置でも）。
+export interface Scored {
+  to: Point;
+  score: number;
+  offside: boolean;
+}
+export type Graded<T extends Scored = PassEval> = T & {
   points: number; // いちばん良い選択肢を 100 とした点数（大人向けに表示）
   rating: Rating;
-}
+};
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+// Math.hypot より速く、ブラウザによる差も出ない（採点では何万回も呼ぶため）。
+const dist = (a: Point, b: Point) => {
+  const dx = a.x - b.x,
+    dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+};
 const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 const players = (scene: Scene) =>
   scene.pieces.filter(
@@ -83,27 +94,104 @@ export function fieldValue(
     (attacksRight ? p.x : pitch.lengthM - p.x) / pitch.lengthM,
   );
   const side = Math.abs(p.y - pitch.widthM / 2) / (pitch.widthM / 2);
-  return clamp(0.03 + 0.97 * forward ** 2 * (1 - 0.55 * side ** 1.5));
+  // ** （べき乗）はブラウザによって最後の桁が違うため、かけ算と平方根で書く。
+  return clamp(
+    0.03 + 0.97 * forward * forward * (1 - 0.55 * side * Math.sqrt(side)),
+  );
 }
 
 const attacksRight = (team: TeamId, homeAttacksRight: boolean) =>
   (team === 'HOME') === homeAttacksRight;
 
-// 持ち主から to へのパスを評価する。受け手は、いちばん早く着ける味方。
+// パス（またはドリブル）の通り道と時間。相手の位置に関係なく決まる部分。
+// まもるの採点では、動かす守備の選手のぶんだけを何度も計算し直すために分けている。
+export interface PassPlan {
+  to: Point;
+  receiverId: string;
+  through: boolean;
+  samples: { x: number; y: number; t: number }[]; // 通り道の点と、ボールが着く時間
+  arrive: number; // ボールと受け手がそろう時間
+  accuracy: number;
+  progress: number;
+  offside: boolean;
+}
+
+// 相手 d が、通り道のどこかでボールより先に着ける時間の余裕（小さいほど危ない）。
+// 通り道はまっすぐで、ボールの時間は道のりに比例するため、
+// 「相手が着く時間 − ボールが着く時間」は道のりについて下に凸になる。
+// そのため、全部の点を見なくても二分探索で いちばん小さい所が分かる（速さのため）。
+export function pathMargin(plan: PassPlan, d: Point, ph: Physics): number {
+  const s = plan.samples;
+  if (!s.length) return Infinity;
+  const f = (i: number) => defenderTime(d, s[i], ph) - s[i].t;
+  let lo = 0,
+    hi = s.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (f(mid + 1) >= f(mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  return f(lo);
+}
+// 相手 d が、受ける場所にボールより先に着ける時間の余裕。
+export function endMargin(plan: PassPlan, d: Point, ph: Physics): number {
+  return defenderTime(d, plan.to, ph) - plan.arrive;
+}
+// 余裕から、とおる かくりつ と うけたあとの よゆう を出す。
+export function safetyOf(plan: PassPlan, path: number, end: number) {
+  const margin = Math.min(path, end);
+  return {
+    safety: (1 / (1 + Math.exp(-margin / 0.2))) * plan.accuracy,
+    room: clamp(end / 1.5),
+  };
+}
+
+function samplesOf(from: Point, to: Point, speed: number) {
+  const length = dist(from, to);
+  const out: PassPlan['samples'] = [];
+  // 1m ごとに見る（足が届く 1.5m より細かく）。
+  const steps = Math.max(1, Math.ceil(length));
+  for (let i = 1; i < steps; i++) {
+    const s = (i / steps) * length;
+    out.push({
+      x: from.x + ((to.x - from.x) * s) / length,
+      y: from.y + ((to.y - from.y) * s) / length,
+      t: s / speed,
+    });
+  }
+  return out;
+}
+
+const progressOf = (scene: Scene, team: TeamId, from: Point, to: Point) => {
+  const right = attacksRight(team, scene.homeAttacksRight);
+  const gain =
+    fieldValue(to, scene.pitch, right) - fieldValue(from, scene.pitch, right);
+  return clamp((gain + 0.15) / 0.5);
+};
+
+// パスを出す瞬間に、オフサイドの位置にいる味方。
+export function offsideIdsOf(scene: Scene, team: TeamId): readonly string[] {
+  return (
+    offsideLines(scene.pieces, scene.pitch, scene.homeAttacksRight, false).find(
+      (l) => l.attackingTeam === team,
+    )?.offsideIds ?? []
+  );
+}
+
+// 持ち主から target へのパスの計画。受け手は、いちばん早く着ける味方。
 // 味方の足もと（2.5m 以内）を選んだときは、その味方の位置へのパスにする。
-export function evaluatePass(
+export function planPass(
   scene: Scene,
   ownerId: string,
   target: Point,
-  weights: Weights,
   ph: Physics = kidPhysics,
-): PassEval | null {
+  offsideIds?: readonly string[],
+): PassPlan | null {
   const all = players(scene);
   const owner = all.find((p) => p.id === ownerId);
   if (!owner?.teamId) return null;
   const team = owner.teamId;
   const mates = all.filter((p) => p.teamId === team && p.id !== owner.id);
-  const opponents = all.filter((p) => p.teamId !== team);
   if (!mates.length) return null;
   const nearMate = mates
     .map((m) => ({ m, d: dist(m, target) }))
@@ -117,51 +205,75 @@ export function evaluatePass(
         .sort((a, b) => a.t - b.t)[0].m;
   const recvTime = feet ? 0 : dist(receiver, to) / ph.runMs;
   const length = dist(owner, to);
-  const ballTime = length / ph.ballMs;
-  // 通り道：1m ごとに、相手がボールより先に着けるか（足が届く 1.5m より細かく見る）。
-  let pathMargin = Infinity;
-  const steps = Math.max(1, Math.ceil(length));
-  for (let i = 1; i < steps; i++) {
-    const s = (i / steps) * length;
-    const p = {
-      x: owner.x + ((to.x - owner.x) * s) / length,
-      y: owner.y + ((to.y - owner.y) * s) / length,
-    };
-    for (const d of opponents)
-      pathMargin = Math.min(pathMargin, defenderTime(d, p, ph) - s / ph.ballMs);
-  }
-  // 受ける場所：ボールと受け手がそろう時間に、相手が先に着けるか。
-  const arrive = Math.max(ballTime, recvTime);
-  const endMargin = Math.min(
+  return {
+    to,
+    receiverId: receiver.id,
+    through: !feet,
+    samples: samplesOf(owner, to, ph.ballMs),
+    arrive: Math.max(length / ph.ballMs, recvTime),
+    // 長いパスはずれやすい（15m までは正確、そこから下がる）。
+    accuracy: clamp(1 - Math.max(0, length - 15) / 30, 0.3, 1),
+    progress: progressOf(scene, team, owner, to),
+    // オフサイド：パスの瞬間に、受け手がオフサイドの位置にいる。
+    offside: (offsideIds ?? offsideIdsOf(scene, team)).includes(receiver.id),
+  };
+}
+
+// 持ち主が、ボールを持って to まで運ぶ（ドリブル）計画。まもるの採点で、相手の攻めの1つとして使う。
+export function planDribble(
+  scene: Scene,
+  ownerId: string,
+  to: Point,
+  ph: Physics = kidPhysics,
+): PassPlan | null {
+  const owner = players(scene).find((p) => p.id === ownerId);
+  if (!owner?.teamId) return null;
+  // ボールを運ぶときは、走るより遅い（走る速さの 7割）。
+  const speed = ph.runMs * 0.7;
+  return {
+    to,
+    receiverId: owner.id,
+    through: true,
+    samples: samplesOf(owner, to, speed),
+    arrive: dist(owner, to) / speed,
+    accuracy: 1,
+    progress: progressOf(scene, owner.teamId, owner, to),
+    offside: false,
+  };
+}
+
+// 持ち主から to へのパスを評価する。
+export function evaluatePass(
+  scene: Scene,
+  ownerId: string,
+  target: Point,
+  weights: Weights,
+  ph: Physics = kidPhysics,
+): PassEval | null {
+  const plan = planPass(scene, ownerId, target, ph);
+  if (!plan) return null;
+  const team = players(scene).find((p) => p.id === ownerId)?.teamId;
+  const opponents = players(scene).filter((p) => p.teamId !== team);
+  const path = Math.min(
     Infinity,
-    ...opponents.map((d) => defenderTime(d, to, ph) - arrive),
+    ...opponents.map((d) => pathMargin(plan, d, ph)),
   );
-  // 長いパスはずれやすい（15m までは正確、そこから下がる）。
-  const accuracy = clamp(1 - Math.max(0, length - 15) / 30, 0.3, 1);
-  const margin = Math.min(pathMargin, endMargin);
-  const safety = (1 / (1 + Math.exp(-margin / 0.2))) * accuracy;
-  const right = attacksRight(team, scene.homeAttacksRight);
-  const gain =
-    fieldValue(to, scene.pitch, right) - fieldValue(owner, scene.pitch, right);
-  const progress = clamp((gain + 0.15) / 0.5);
-  const room = clamp(endMargin / 1.5);
-  // オフサイド：パスの瞬間に、受け手がオフサイドの位置にいる。
-  const line = offsideLines(
-    scene.pieces,
-    scene.pitch,
-    scene.homeAttacksRight,
-    false,
-  ).find((l) => l.attackingTeam === team);
-  const offside = !!line?.offsideIds.includes(receiver.id);
+  // 受ける場所：ボールと受け手がそろう時間に、相手が先に着けるか。
+  const end = Math.min(
+    Infinity,
+    ...opponents.map((d) => endMargin(plan, d, ph)),
+  );
+  const { safety, room } = safetyOf(plan, path, end);
+  const { progress, offside } = plan;
   const score = offside
     ? 0
     : weights.safety * safety +
       weights.progress * progress +
       weights.room * room;
   return {
-    to,
-    receiverId: receiver.id,
-    through: !feet,
+    to: plan.to,
+    receiverId: plan.receiverId,
+    through: plan.through,
     safety,
     progress,
     room,
@@ -171,7 +283,7 @@ export function evaluatePass(
 }
 
 // いちばん良い選択肢を 100 として、◎（85以上）○（60以上）△ に分ける。
-export function grade(item: PassEval, best: number): Graded {
+export function grade<T extends Scored>(item: T, best: number): Graded<T> {
   const points = best > 0 ? Math.round((item.score / best) * 100) : 0;
   return {
     ...item,
@@ -180,12 +292,8 @@ export function grade(item: PassEval, best: number): Graded {
   };
 }
 
-// パスを だす：味方の足もとと、味方の前のスペース（スルーパス）の候補。
-export function giveCandidates(
-  scene: Scene,
-  ownerId: string,
-  ph: Physics = kidPhysics,
-): PassEval[] {
+// パスの先の候補：味方の足もとと、味方の前のスペース（スルーパス）。
+export function giveTargets(scene: Scene, ownerId: string): Point[] {
   const all = players(scene);
   const owner = all.find((p) => p.id === ownerId);
   if (!owner?.teamId) return [];
@@ -200,9 +308,17 @@ export function giveCandidates(
       for (const side of [-4, 0, 4])
         targets.push({ x: m.x + sign * ahead, y: m.y + side });
   }
+  return targets.filter((t) => onPitch(t, scene.pitch));
+}
+
+// パスを だす：味方の足もとと、味方の前のスペース（スルーパス）の候補。
+export function giveCandidates(
+  scene: Scene,
+  ownerId: string,
+  ph: Physics = kidPhysics,
+): PassEval[] {
   const seen: PassEval[] = [];
-  for (const t of targets) {
-    if (!onPitch(t, scene.pitch)) continue;
+  for (const t of giveTargets(scene, ownerId)) {
     const e = evaluatePass(scene, ownerId, t, giveWeights, ph);
     if (e) seen.push(e);
   }
@@ -231,7 +347,9 @@ export function receiveCandidates(
   const step = gridStepM(reachM);
   for (let dx = -reachM; dx <= reachM + 1e-9; dx += step)
     for (let dy = -reachM; dy <= reachM + 1e-9; dy += step) {
-      if (Math.hypot(dx, dy) > reachM) continue;
+      // Math.hypot はブラウザ（エンジン）ごとに最後の桁が違い、ふちの点が入ったり入らなかったりする。
+      // 同じ seed から必ず同じ問題を作るため、四則演算だけで判定する。
+      if (dx * dx + dy * dy > reachM * reachM + 1e-6) continue;
       const p = { x: start.x + dx, y: start.y + dy };
       if (!onPitch(p, scene.pitch) || others.some((o) => dist(o, p) < 2))
         continue;
@@ -259,10 +377,11 @@ export function evaluateReceive(
 
 // 「ほかの こたえ」：性格のちがう選択肢を最大3つ選ぶ。
 // A いちばん あんぜん／B いちばん まえへ／C バランス（いちばん点が高い）。
-export type AltKind = 'SAFE' | 'FORWARD' | 'BALANCE';
-export interface Alternative extends Graded {
+// まもる では PRESS（ボールに よせる）・CUT（だいじな パスを けす）も使う。
+export type AltKind = 'SAFE' | 'FORWARD' | 'BALANCE' | 'PRESS' | 'CUT';
+export type Alternative<T extends Scored = PassEval> = Graded<T> & {
   kind: AltKind;
-}
+};
 export function alternatives(items: readonly PassEval[]): Alternative[] {
   const valid = items.filter((e) => !e.offside);
   if (!valid.length) return [];

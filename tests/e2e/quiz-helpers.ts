@@ -45,6 +45,7 @@ export const categoryNames: Record<QuizRule['type'], string> = {
   PASS_RECEIVE: 'パスを うける',
   IS_OFFSIDE: 'オフサイド',
   BLOCK_LANE: 'まもる',
+  DEFEND: 'まもる',
   FIND_SPACE: 'スペース',
 };
 export async function chooseFormat(page: Page, id: FormatId) {

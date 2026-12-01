@@ -20,6 +20,8 @@ export type QuizRule =
   | { type: 'PASS_GIVE'; ownerId: string }
   | { type: 'PASS_RECEIVE'; ownerId: string; playerId: string }
   | { type: 'BLOCK_LANE'; ownerId: string; targetId: string; playerId: string }
+  // まもる（採点つき）：ボールを持つ相手に対して、守る選手を いちばん いい 位置へ動かす。
+  | { type: 'DEFEND'; ownerId: string; playerId: string }
   | { type: 'IS_OFFSIDE'; playerId: string }
   | { type: 'FIND_SPACE'; teamId: TeamId; minDistanceM: number };
 export interface Quiz {
@@ -47,7 +49,9 @@ export function quizScene(s: BoardSnapshot): Quiz['scene'] {
   });
 }
 export function movableIds(quiz: Quiz): readonly string[] {
-  return quiz.rule.type === 'PASS_RECEIVE' || quiz.rule.type === 'BLOCK_LANE'
+  return quiz.rule.type === 'PASS_RECEIVE' ||
+    quiz.rule.type === 'BLOCK_LANE' ||
+    quiz.rule.type === 'DEFEND'
     ? [quiz.rule.playerId]
     : [];
 }
@@ -85,6 +89,7 @@ export function validQuiz(quiz: Quiz): boolean {
   const owner = find(rule.ownerId);
   if (!owner || owner.id === player.id) return false;
   if (rule.type === 'PASS_RECEIVE') return owner.teamId === player.teamId;
+  if (rule.type === 'DEFEND') return owner.teamId !== player.teamId;
   const target = find(rule.targetId);
   return (
     !!target &&
@@ -100,8 +105,8 @@ export function judgeQuiz(
 ): boolean {
   if (!validQuiz(quiz)) return false;
   const { rule, scene } = quiz;
-  // パスを だす は点数で採点する（score.ts の isCorrect を使う）。
-  if (rule.type === 'PASS_GIVE') return false;
+  // パスを だす・まもる（DEFEND）は点数で採点する（score.ts の isCorrect を使う）。
+  if (rule.type === 'PASS_GIVE' || rule.type === 'DEFEND') return false;
   // 解答側から固定コマを書き換えても、判定には採用しない。
   const allowed = movableIds(quiz);
   const actual = scene.pieces.map((p) => {
@@ -212,7 +217,7 @@ export const quizTypes = [
   'PASS_GIVE',
   'PASS_RECEIVE',
   'IS_OFFSIDE',
-  'BLOCK_LANE',
+  'DEFEND',
   'FIND_SPACE',
 ] as const satisfies readonly QuizRule['type'][];
 // 解く子どもの立場：どちらのチームとして考えるか、どちらが攻めているか。
@@ -240,6 +245,7 @@ export function quizTeams(quiz: Quiz): QuizTeams | null {
     return { you: null, role: 'JUDGE', attacking: subject };
   if (rule.type === 'PASS_RECEIVE')
     return { you: subject, role: 'ATTACK', attacking: subject };
+  // まもる（BLOCK_LANE・DEFEND）：攻めているのはボールを持つチーム。
   const owner = team(rule.ownerId);
   return owner ? { you: subject, role: 'DEFEND', attacking: owner } : null;
 }

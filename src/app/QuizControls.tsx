@@ -138,9 +138,9 @@ export function QuizControls({ store }: { store: BoardStore }) {
                   });
                 }}
               >
-                {/* パスを だす は、まだフリーボードでは作れない（もんだいモードの自動の問題だけ）。 */}
+                {/* パスを だす・まもる（採点つき）は、まだフリーボードでは作れない（もんだいモードの自動の問題だけ）。 */}
                 {Object.entries(t.types)
-                  .filter(([id]) => id !== 'PASS_GIVE')
+                  .filter(([id]) => id !== 'PASS_GIVE' && id !== 'DEFEND')
                   .map(([id, label]) => (
                     <option key={id} value={id}>
                       {label}

@@ -36,7 +36,7 @@ test('ホームで「フリーボード」と「もんだい」を選べ、も�
     ['パスを だす', 'PASS_GIVE'],
     ['パスを うける', 'PASS_RECEIVE'],
     ['オフサイド', 'IS_OFFSIDE'],
-    ['まもる', 'BLOCK_LANE'],
+    ['まもる', 'DEFEND'],
     ['スペース', 'FIND_SPACE'],
   ]) {
     await category(page, name);

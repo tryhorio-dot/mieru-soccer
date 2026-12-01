@@ -6,7 +6,6 @@ import { findSolution } from '../../src/domain/quiz/generate';
 import { quizCandidates } from '../../src/domain/quiz/score';
 import { judgeQuiz, movableIds } from '../../src/domain/quiz/quiz';
 import type { Quiz } from '../../src/domain/quiz/quiz';
-import { pieceLabel } from '../../src/i18n/board-ja';
 import { dragOnQuiz, piece, screenPoint, startQuiz } from './quiz-helpers';
 async function click(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).click();
@@ -164,26 +163,64 @@ test('オフサイドは位置を回答し、回答後に理由とラインを�
   await click(page, right);
   await expect(status(page)).toHaveText('やったね！');
 });
-test('守る問題は指定選手で相手のパスをふさぐ', async ({ page }) => {
-  const quiz = await startQuiz(page, 'BLOCK_LANE', 'F8');
-  if (quiz.rule.type !== 'BLOCK_LANE') throw new Error('種類が違います');
+test('まもる は、守る選手を動かした場所を ◎○△ で採点し、ほかの こたえ と マップを見せる', async ({
+  page,
+}) => {
+  const quiz = await startQuiz(page, 'DEFEND', 'F8');
+  if (quiz.rule.type !== 'DEFEND') throw new Error('種類が違います');
   // まもる問題では、子どもは あかチーム。攻めているのは あお。
   await expect(page.locator('.quiz-team')).toHaveText(
     'きみは あかチーム（まもる）',
   );
   await expect(page.locator('.quiz-attack')).toContainText('あおが せめる');
-  // どのパスをふさぐかを、問いかけに出す。
-  await expect(page.locator('.quiz-target')).toHaveText(
-    'ふさぐ パス：' +
-      pieceLabel(piece(quiz, quiz.rule.ownerId), 'NUMBER') +
-      ' → ' +
-      pieceLabel(piece(quiz, quiz.rule.targetId), 'NUMBER'),
-  );
+  // ふさぐ パスは1本に決めない（いちばん いい 守る位置を探す）。
+  await expect(page.locator('.quiz-target')).toHaveCount(0);
+  await expect(page.locator('.quiz-highlight')).toHaveCount(1);
+  // 動かさないと、こわさは下がらない。
   await click(page, 'これでどう？');
   await expect(status(page)).toContainText('おしい！');
+  await expect(page.locator('.quiz-explain')).toContainText('△');
+  const alts = page.locator('.quiz-alt-buttons button');
+  expect(await alts.count()).toBeGreaterThanOrEqual(3);
+  // いちばん良い場所（バランス ◎）は、ほかの こたえ に必ず入る。
+  await expect(page.locator('.quiz-alt-buttons')).toContainText('バランス ◎');
+  await expect(alts.nth(1)).toContainText(
+    /ボールに よせる|だいじな パスを けす/,
+  );
+  await alts.nth(1).click();
+  await expect(page.locator('.quiz-alt-explain')).toContainText('A：');
+  const before = await snapshot(page);
+  await page.getByLabel('いい ばしょ マップ').check();
+  await expect.poll(() => snapshot(page)).not.toBe(before);
+  // ◎ の場所へ動かす。
   await dragOnQuiz(page, quiz, mover(quiz), findSolution(quiz)!);
+  await expect(page.locator('.quiz-result')).toHaveCount(0);
   await click(page, 'これでどう？');
   await expect(status(page)).toHaveText('やったね！');
+  await expect(page.locator('.quiz-explain')).toContainText('◎');
+  await page.locator('.quiz-adult summary').click();
+  await expect(page.locator('.quiz-adult table')).toContainText('m うごく');
+  await expect(page.locator('.quiz-factors')).toContainText('パスを けす');
+});
+test('フリーボードで作った「どこを守る？」は、これまでどおり パスをふさぐ問題として解ける', async ({
+  page,
+}) => {
+  await openMaker(page);
+  await click(page, 'いまのボードから作る');
+  const kind = page.getByLabel('クイズの種類', { exact: true });
+  // 採点つきの まもる は、まだフリーボードでは作れない。
+  await expect(kind.locator('option[value="DEFEND"]')).toHaveCount(0);
+  await kind.selectOption('BLOCK_LANE');
+  await click(page, '問題を保存');
+  const row = page
+    .locator('.quiz-list > li')
+    .filter({ hasText: 'どこを守る？' });
+  await row.getByRole('button', { name: 'ためす', exact: true }).click();
+  await expect(page.locator('.quiz-team')).toContainText('（まもる）');
+  await expect(page.locator('.quiz-target')).toContainText('ふさぐ パス：');
+  await click(page, 'これでどう？');
+  await expect(status(page)).not.toBeEmpty();
+  await expect(page.locator('.quiz-result')).toHaveCount(0);
 });
 test.describe('タッチ画面', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });

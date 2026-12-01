@@ -48,7 +48,7 @@ for (const size of [
       ['パスを だす', 'どこに パスを だす？'],
       ['パスを うける', 'パスをもらえる場所はどこ？'],
       ['オフサイド', 'オフサイドの位置にいる？'],
-      ['まもる', 'どこを守る？'],
+      ['まもる', 'どこで まもると いい？'],
       ['スペース', '空いている スペースは どこ？'],
     ]) {
       await inside(page, page.locator('.quiz-category').last());
@@ -102,7 +102,8 @@ for (const size of [
           })),
         )
         .toEqual(size);
-      if (!category.startsWith('パスを'))
+      // 採点つきの問題は結果が長いので、答えの欄の中でスクロールしてよい。
+      if (!category.startsWith('パスを') && category !== 'まもる')
         await expect
           .poll(() =>
             page
