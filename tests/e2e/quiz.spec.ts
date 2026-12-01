@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { BoardDocument } from '../../src/domain/workspace/document';
 import { findSolution } from '../../src/domain/quiz/generate';
@@ -14,6 +14,17 @@ async function click(page: Page, name: string) {
 async function openMaker(page: Page) {
   await page.goto('./#board');
   await click(page, '問題を作る・なおす');
+}
+// 光の輪の中心が、その選手の位置にあること（点滅で大きさが変わっても中心は同じ）。
+async function expectAt(locator: Locator, p: { x: number; y: number }) {
+  await expect
+    .poll(async () => {
+      const box = await locator.boundingBox();
+      return box
+        ? Math.hypot(box.x + box.width / 2 - p.x, box.y + box.height / 2 - p.y)
+        : Infinity;
+    })
+    .toBeLessThan(2);
 }
 const status = (page: Page) => page.locator('.quiz-session [role="status"]');
 const mover = (quiz: Quiz) => piece(quiz, movableIds(quiz)[0]);
@@ -34,6 +45,11 @@ for (const format of ['F8', 'F11'] as const)
         1,
       );
       const solution = findSolution(quiz)!;
+      // 動かせる選手だけに、点滅する光の輪が付く。
+      const glow = page.locator('.quiz-highlight');
+      await expect(glow).toHaveCount(1);
+      await expect(glow).toHaveCSS('animation-name', 'quiz-glow');
+      await expectAt(glow, await screenPoint(page, quiz, mover(quiz)));
       const before = await snapshot(page);
       // パスを出す選手（固定のコマ）は動かない。
       await dragOnQuiz(page, quiz, owner(quiz), solution);
@@ -41,8 +57,13 @@ for (const format of ['F8', 'F11'] as const)
       await click(page, 'これでどう？');
       await expect(status(page)).toContainText('おしい！');
       await dragOnQuiz(page, quiz, mover(quiz), solution);
+      // 光の輪は、動かした選手についていく。
+      await expectAt(glow, await screenPoint(page, quiz, solution));
       await click(page, 'これでどう？');
       await expect(status(page)).toHaveText('やったね！');
+      // 正解したら点滅を止める。
+      await expect(glow).toHaveClass(/quiz-highlight-done/);
+      await expect(glow).toHaveCSS('animation-name', 'none');
       await click(page, 'もういちど');
       await click(page, 'これでどう？');
       await expect(status(page)).toContainText('おしい！');
@@ -57,6 +78,12 @@ test('オフサイドは位置を回答し、回答後に理由とラインを�
   const right = offside ? 'オフサイドの位置にいる' : 'オフサイドの位置にいない';
   const wrong = offside ? 'オフサイドの位置にいない' : 'オフサイドの位置にいる';
   await expect(page.locator('.quiz-stage .board-piece-target')).toHaveCount(0);
+  // 答える選手にも光の輪が付く。
+  if (quiz.rule.type !== 'IS_OFFSIDE') throw new Error('種類が違います');
+  await expectAt(
+    page.locator('.quiz-highlight'),
+    await screenPoint(page, quiz, piece(quiz, quiz.rule.playerId)),
+  );
   const before = await snapshot(page);
   await click(page, wrong);
   await expect(status(page)).toContainText('おしい！');

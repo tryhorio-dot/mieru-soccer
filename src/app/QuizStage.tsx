@@ -51,6 +51,10 @@ export function QuizStage({
     quiz.scene.pitch.widthM,
   );
   const allowed = movableIds(quiz);
+  const marked =
+    quiz.rule.type === 'IS_OFFSIDE' ? [quiz.rule.playerId] : allowed;
+  // 光の輪の半径：コマの大きさ（描画と同じ値）より少し外側。
+  const ring = { S: 12, M: 16, L: 21 }[quiz.scene.appearance.size] + 9;
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
       const r = entries[0].contentRect;
@@ -77,25 +81,12 @@ export function QuizStage({
       0,
     );
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const ids =
-      quiz.rule.type === 'IS_OFFSIDE' ? [quiz.rule.playerId] : movableIds(quiz);
     const v = createViewport(
       size.width,
       size.height,
       quiz.scene.pitch.lengthM,
       quiz.scene.pitch.widthM,
     );
-    for (const p of pieces.filter((p) => ids.includes(p.id))) {
-      const s = toScreen(p, v);
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, 22, 0, Math.PI * 2);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 5;
-      ctx.stroke();
-      ctx.strokeStyle = '#182b22';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
     if (quiz.rule.type === 'FIND_SPACE') {
       const s = toScreen(point, v);
       ctx.strokeStyle = '#ffffff';
@@ -221,6 +212,28 @@ export function QuizStage({
           }
         }}
       />
+      {/* 動かせる選手（オフサイドは答える選手）を、ゆっくり点滅する光の輪で示す。 */}
+      <div className="quiz-highlights" aria-hidden="true">
+        {pieces
+          .filter((p) => marked.includes(p.id))
+          .map((p) => {
+            const s = toScreen(p, view);
+            return (
+              <span
+                key={p.id}
+                className={
+                  'quiz-highlight' + (disabled ? ' quiz-highlight-done' : '')
+                }
+                style={{
+                  left: s.x,
+                  top: s.y,
+                  width: ring * 2,
+                  height: ring * 2,
+                }}
+              />
+            );
+          })}
+      </div>
       <div className="board-piece-targets">
         {pieces
           .filter((p) => allowed.includes(p.id))

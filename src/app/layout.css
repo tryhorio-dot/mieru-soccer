@@ -876,3 +876,52 @@ button.quiz-category:disabled:hover {
   margin: 24px 0 8px;
   font-size: 18px;
 }
+
+/* もんだい：動かせる選手を、ゆっくり点滅する光の輪で示す。 */
+.quiz-highlights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.quiz-highlight {
+  position: absolute;
+  box-sizing: border-box;
+  translate: -50% -50%;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #182b22,
+    0 0 14px 6px #ffd23fdd;
+  animation: quiz-glow 1.2s ease-in-out infinite;
+}
+@keyframes quiz-glow {
+  0%,
+  100% {
+    scale: 1;
+    opacity: 1;
+    box-shadow:
+      0 0 0 2px #182b22,
+      0 0 16px 8px #ffd23fee;
+  }
+  50% {
+    scale: 1.18;
+    opacity: 0.45;
+    box-shadow:
+      0 0 0 2px #182b2266,
+      0 0 4px 2px #ffd23f66;
+  }
+}
+/* 正解したあとは点滅を止め、輪だけ残す。 */
+.quiz-highlight.quiz-highlight-done {
+  animation: none;
+  box-shadow:
+    0 0 0 2px #182b22,
+    0 0 6px 2px #ffd23f99;
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-highlight {
+    animation: none;
+    border-width: 4px;
+  }
+}
