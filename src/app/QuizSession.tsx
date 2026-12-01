@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { BoardSnapshot } from '../domain/board/model';
 import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
 import { judgeQuiz, movableIds, quizTeams } from '../domain/quiz/quiz';
@@ -7,6 +7,12 @@ import { contrastText } from '../domain/board/appearance';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { quizJa as t } from '../i18n/quiz-ja';
 import { QuizStage } from './QuizStage';
+import type { QuizMarks } from './QuizStage';
+import type { QuizScore } from '../domain/quiz/score';
+import { answerPoint, isScored, scoreAnswer } from '../domain/quiz/score';
+import { gridStepM, reachM } from '../domain/quiz/evaluate';
+import { QuizResult, altLetters } from './QuizResult';
+import type { Selected } from './QuizResult';
 
 // 問題を解く画面。フリーボードの「保存して試す」と、もんだいモードの両方で使う。
 // 解いている間の位置はこの画面の中だけで持ち、ボードや作品には書き込まない。
@@ -25,8 +31,52 @@ export function QuizSession({
 }) {
   const [pieces, setPieces] = useState(quiz.scene.pieces);
   const [result, setResult] = useState<boolean | null>(null);
-  const answer = (r: QuizResponse = {}) =>
-    setResult(judgeQuiz(quiz, pieces, r));
+  // 点数で採点する問題（パスを だす・うける）の結果。
+  const scored = isScored(quiz);
+  const [score, setScore] = useState<QuizScore | null>(null);
+  const [selected, setSelected] = useState<Selected>(-1);
+  const [heat, setHeat] = useState(false);
+  const answer = (r: QuizResponse = {}) => {
+    if (!scored) {
+      setResult(judgeQuiz(quiz, pieces, r));
+      return;
+    }
+    const p = answerPoint(quiz, pieces, r);
+    const s = p ? scoreAnswer(quiz, p) : null;
+    setScore(s);
+    setSelected(-1);
+    setResult(s ? s.answer.rating !== 'TRY' : false);
+  };
+  const clear = () => {
+    setResult(null);
+    setScore(null);
+  };
+  const rating = score?.answer.rating;
+  // グラウンドに描く：きみの こたえ（実線）と、ほかの こたえ（点線・A〜C）、いい ばしょ マップ。
+  const marks: QuizMarks | null = useMemo(
+    () =>
+      score
+        ? {
+            from: score.from,
+            lines: [
+              {
+                to: score.answer.to,
+                rating: score.answer.rating,
+                strong: selected === -1,
+              },
+              ...score.alternatives.map((a, i) => ({
+                to: a.to,
+                rating: a.rating,
+                label: altLetters[i],
+                strong: selected === i,
+              })),
+            ],
+            heat: heat && score.heat ? score.heat : null,
+            cell: gridStepM(reachM(quiz.scene.pitch)),
+          }
+        : null,
+    [score, selected, heat, quiz.scene.pitch],
+  );
   const marked = quiz.scene.pieces.filter(
     (p) =>
       movableIds(quiz).includes(p.id) ||
@@ -63,7 +113,11 @@ export function QuizSession({
         <h3>{quiz.question}</h3>
         {marked.length > 0 && (
           <p>
-            {quiz.rule.type === 'IS_OFFSIDE' ? t.subject : t.moveMark}
+            {quiz.rule.type === 'IS_OFFSIDE'
+              ? t.subject
+              : quiz.rule.type === 'PASS_GIVE'
+                ? t.passer
+                : t.moveMark}
             {marked.map((p) => pieceLabel(p, 'NUMBER')).join('、')}
           </p>
         )}
@@ -80,7 +134,9 @@ export function QuizSession({
             ? t.offsideNote
             : quiz.rule.type === 'FIND_SPACE'
               ? t.tap(quiz.rule.teamId === 'HOME' ? boardJa.home : boardJa.away)
-              : t.instruction}
+              : quiz.rule.type === 'PASS_GIVE'
+                ? t.give
+                : t.instruction}
         </p>
       </div>
       <QuizStage
@@ -90,11 +146,13 @@ export function QuizSession({
         pieces={pieces}
         setPieces={(p) => {
           setPieces(p);
-          setResult(null);
+          clear();
         }}
         reveal={result !== null}
-        disabled={result === true}
+        disabled={result === true && !scored}
         answer={answer}
+        marks={marks}
+        solved={rating === 'GREAT' || (!scored && result === true)}
       />
       <div className="quiz-answer">
         {quiz.rule.type === 'FIND_SPACE' && (
@@ -119,13 +177,17 @@ export function QuizSession({
               </button>
             </>
           ) : (
-            quiz.rule.type !== 'FIND_SPACE' && (
-              <button disabled={result === true} onClick={() => answer()}>
+            quiz.rule.type !== 'FIND_SPACE' &&
+            quiz.rule.type !== 'PASS_GIVE' && (
+              <button
+                disabled={result === true && !scored}
+                onClick={() => answer()}
+              >
                 {t.check}
               </button>
             )
           )}
-          {result === true && onNext && (
+          {(result === true || (scored && score)) && onNext && (
             <button className="quiz-next" onClick={onNext}>
               {t.next}
             </button>
@@ -134,7 +196,7 @@ export function QuizSession({
             className="secondary"
             onClick={() => {
               setPieces(quiz.scene.pieces);
-              setResult(null);
+              clear();
             }}
           >
             {t.retry}
@@ -154,14 +216,27 @@ export function QuizSession({
           role="status"
           aria-live="polite"
           className={result === true ? 'quiz-success' : 'quiz-feedback'}
-          key={String(result)}
+          key={String(result) + (rating ?? '')}
         >
-          {result === true
-            ? t.good
-            : result === false
-              ? t.near + ' ' + quiz.hint
-              : ''}
+          {rating
+            ? rating === 'TRY'
+              ? t.rating.TRY.head + ' ' + quiz.hint
+              : t.rating[rating].head
+            : result === true
+              ? t.good
+              : result === false
+                ? t.near + ' ' + quiz.hint
+                : ''}
         </div>
+        {score && (
+          <QuizResult
+            score={score}
+            selected={selected}
+            onSelect={setSelected}
+            heat={heat}
+            onHeat={setHeat}
+          />
+        )}
       </div>
     </div>
   );

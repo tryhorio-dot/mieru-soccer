@@ -217,6 +217,8 @@ const step = shape({
 });
 const quizRule: Check = (v) => {
   if (!record(v)) return false;
+  if (v.type === 'PASS_GIVE')
+    return shape({ type: one('PASS_GIVE'), ownerId: str(100) })(v);
   if (v.type === 'PASS_RECEIVE')
     return shape({
       type: one('PASS_RECEIVE'),

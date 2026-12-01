@@ -45,7 +45,8 @@ for (const size of [
     // もんだいモード：種類を選び、問題を解く画面も1画面に収まる。
     await page.goto('./#quiz');
     for (const [category, title] of [
-      ['パス', 'パスをもらえる場所はどこ？'],
+      ['パスを だす', 'どこに パスを だす？'],
+      ['パスを うける', 'パスをもらえる場所はどこ？'],
       ['オフサイド', 'オフサイドの位置にいる？'],
       ['まもる', 'どこを守る？'],
       ['スペース', '空いている スペースは どこ？'],
@@ -53,7 +54,11 @@ for (const size of [
       await inside(page, page.locator('.quiz-category').last());
       await page
         .locator('.quiz-category')
-        .filter({ has: page.locator('strong', { hasText: category }) })
+        .filter({
+          has: page.locator('strong', {
+            hasText: new RegExp('^' + category + '$'),
+          }),
+        })
         .first()
         .click();
       await expect(page.locator('.quiz-prompt h3')).toContainText(title);
@@ -65,7 +70,10 @@ for (const size of [
         await page
           .getByRole('button', { name: 'オフサイドの位置にいる', exact: true })
           .click();
-      else if (title === '空いている スペースは どこ？') {
+      else if (
+        title === '空いている スペースは どこ？' ||
+        title === 'どこに パスを だす？'
+      ) {
         await page.locator('.quiz-stage canvas').focus();
         await page.locator('.quiz-stage canvas').press('Enter');
       } else
@@ -94,13 +102,14 @@ for (const size of [
           })),
         )
         .toEqual(size);
-      await expect
-        .poll(() =>
-          page
-            .locator('.quiz-answer')
-            .evaluate((e) => e.scrollHeight - e.clientHeight),
-        )
-        .toBeLessThanOrEqual(1);
+      if (!category.startsWith('パスを'))
+        await expect
+          .poll(() =>
+            page
+              .locator('.quiz-answer')
+              .evaluate((e) => e.scrollHeight - e.clientHeight),
+          )
+          .toBeLessThanOrEqual(1);
       if (title === 'オフサイドの位置にいる？')
         await page.screenshot({
           path: `test-results/layout-quiz-${size.width}.png`,

@@ -41,7 +41,8 @@ export function setupFor(id: FormatId): QuizSetup {
   };
 }
 export const categoryNames: Record<QuizRule['type'], string> = {
-  PASS_RECEIVE: 'パス',
+  PASS_GIVE: 'パスを だす',
+  PASS_RECEIVE: 'パスを うける',
   IS_OFFSIDE: 'オフサイド',
   BLOCK_LANE: 'まもる',
   FIND_SPACE: 'スペース',
@@ -58,7 +59,11 @@ export async function startQuiz(
   await chooseFormat(page, format);
   await page
     .locator('.quiz-category')
-    .filter({ has: page.locator('strong', { hasText: categoryNames[type] }) })
+    .filter({
+      has: page.locator('strong', {
+        hasText: new RegExp('^' + categoryNames[type] + '$'),
+      }),
+    })
     .click();
   return currentQuiz(page);
 }

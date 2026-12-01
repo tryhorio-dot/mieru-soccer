@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BoardSnapshot, BoardPiece, Point } from '../domain/board/model';
 import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
+import type { Rating } from '../domain/quiz/evaluate';
 import {
   attackSign,
   movableIds,
@@ -17,6 +18,92 @@ import { onPitch } from '../domain/board/overlays';
 import { renderBoard } from '../export/png';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { quizJa as t } from '../i18n/quiz-ja';
+// 採点の結果としてグラウンドに描くもの（パスの矢印・A〜C の目印・いい ばしょ マップ）。
+export interface QuizMarks {
+  from: Point;
+  lines: { to: Point; rating: Rating; label?: string; strong: boolean }[];
+  heat: { to: Point; rating: Rating }[] | null;
+  cell: number; // マップのマスの大きさ（m）
+}
+const ratingColor: Record<Rating, string> = {
+  GREAT: '#1e9e55',
+  GOOD: '#e0a800',
+  TRY: '#c53b3b',
+};
+const heatColor: Record<Rating, string> = {
+  GREAT: '#8dffb0',
+  GOOD: '#ffe066',
+  TRY: '#ff6b6b',
+};
+function drawMarks(
+  ctx: CanvasRenderingContext2D,
+  marks: QuizMarks,
+  view: ReturnType<typeof createViewport>,
+) {
+  ctx.save();
+  if (marks.heat) {
+    const size = marks.cell * view.scale;
+    for (const h of marks.heat) {
+      const s = toScreen(h.to, view);
+      // 芝生の緑の上でも見えるよう、明るい色にする。
+      ctx.globalAlpha = h.rating === 'TRY' ? 0.18 : 0.6;
+      ctx.fillStyle = heatColor[h.rating];
+      ctx.fillRect(s.x - size / 2, s.y - size / 2, size, size);
+    }
+    ctx.globalAlpha = 1;
+  }
+  const from = toScreen(marks.from, view);
+  // 強く出すもの（選んだ選択肢）を最後に描く。
+  for (const line of [...marks.lines].sort(
+    (a, b) => Number(a.strong) - Number(b.strong),
+  )) {
+    const to = toScreen(line.to, view);
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    ctx.globalAlpha = line.strong ? 1 : 0.55;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = line.strong ? 7 : 5;
+    ctx.setLineDash(line.label ? [10, 7] : []);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.strokeStyle = ratingColor[line.rating];
+    ctx.lineWidth = line.strong ? 4 : 3;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // 矢じり
+    ctx.fillStyle = ratingColor[line.rating];
+    ctx.beginPath();
+    ctx.moveTo(to.x, to.y);
+    ctx.lineTo(
+      to.x - 14 * Math.cos(angle - 0.45),
+      to.y - 14 * Math.sin(angle - 0.45),
+    );
+    ctx.lineTo(
+      to.x - 14 * Math.cos(angle + 0.45),
+      to.y - 14 * Math.sin(angle + 0.45),
+    );
+    ctx.closePath();
+    ctx.fill();
+    if (line.label) {
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(to.x, to.y - 22, 12, 0, Math.PI * 2);
+      ctx.fillStyle = '#fffdf3';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = ratingColor[line.rating];
+      ctx.stroke();
+      ctx.fillStyle = '#12372b';
+      ctx.font = '800 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(line.label, to.x, to.y - 21);
+    }
+  }
+  ctx.restore();
+}
+
 export function QuizStage({
   base,
   quiz,
@@ -25,6 +112,8 @@ export function QuizStage({
   reveal,
   disabled,
   answer,
+  marks = null,
+  solved = false,
 }: {
   base: BoardSnapshot;
   quiz: Quiz;
@@ -33,7 +122,12 @@ export function QuizStage({
   reveal: boolean;
   disabled: boolean;
   answer: (r: QuizResponse) => void;
+  marks?: QuizMarks | null;
+  solved?: boolean; // ◎ で正解したら、光の輪の点滅を止める
 }) {
+  // タップで答える問題（空きスペース・パスを だす）。
+  const tapping =
+    quiz.rule.type === 'FIND_SPACE' || quiz.rule.type === 'PASS_GIVE';
   const canvas = useRef<HTMLCanvasElement>(null),
     host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 600, height: 400 });
@@ -76,8 +170,13 @@ export function QuizStage({
         };
       })()
     : null;
+  // 光らせる選手：オフサイドは答える選手、パスを だす はボールを持つ選手。
   const marked =
-    quiz.rule.type === 'IS_OFFSIDE' ? [quiz.rule.playerId] : allowed;
+    quiz.rule.type === 'IS_OFFSIDE'
+      ? [quiz.rule.playerId]
+      : quiz.rule.type === 'PASS_GIVE'
+        ? [quiz.rule.ownerId]
+        : allowed;
   // 光の輪の半径：コマの大きさ（描画と同じ値）より少し外側。
   const ring = { S: 12, M: 16, L: 21 }[quiz.scene.appearance.size] + 9;
   useEffect(() => {
@@ -112,13 +211,14 @@ export function QuizStage({
       quiz.scene.pitch.lengthM,
       quiz.scene.pitch.widthM,
     );
+    if (marks) drawMarks(ctx, marks, v);
     if (quiz.rule.type === 'FIND_SPACE') {
       const s = toScreen(point, v);
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 3;
       ctx.strokeRect(s.x - 8, s.y - 8, 16, 16);
     }
-  }, [base, quiz, pieces, reveal, size, point]);
+  }, [base, quiz, pieces, reveal, size, point, marks]);
   const local = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const r = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX - r.left, y: event.clientY - r.top };
@@ -169,7 +269,7 @@ export function QuizStage({
         ref={canvas}
         aria-label={t.stage}
         role="img"
-        tabIndex={quiz.rule.type === 'FIND_SPACE' ? 0 : -1}
+        tabIndex={tapping ? 0 : -1}
         onPointerDown={(event) => {
           if (disabled || (event.pointerType === 'mouse' && event.button !== 0))
             return;
@@ -186,14 +286,10 @@ export function QuizStage({
           const start = local(event),
             world = toWorld(start, view);
           const p = hitPiece(pieces, start, view);
-          if (
-            quiz.rule.type !== 'FIND_SPACE' &&
-            (!p || !allowed.includes(p.id))
-          )
-            return;
+          if (!tapping && (!p || !allowed.includes(p.id))) return;
           drag.current = {
             pointer: event.pointerId,
-            id: quiz.rule.type === 'FIND_SPACE' ? null : p!.id,
+            id: tapping ? null : p!.id,
             offset: p ? { x: p.x - world.x, y: p.y - world.y } : { x: 0, y: 0 },
             start,
             before: pieces,
@@ -226,7 +322,7 @@ export function QuizStage({
           if (drag.current) cancel();
         }}
         onKeyDown={(event) => {
-          if (disabled || quiz.rule.type !== 'FIND_SPACE') return;
+          if (disabled || !tapping) return;
           const next = keyPoint(point, event.key);
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
@@ -259,7 +355,8 @@ export function QuizStage({
               <span
                 key={p.id}
                 className={
-                  'quiz-highlight' + (disabled ? ' quiz-highlight-done' : '')
+                  'quiz-highlight' +
+                  (disabled || solved ? ' quiz-highlight-done' : '')
                 }
                 style={{
                   left: s.x,

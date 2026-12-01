@@ -17,6 +17,7 @@ import {
 import { voronoiCells } from '../board/voronoi';
 import { initialCamera } from '../board/navigation';
 export type QuizRule =
+  | { type: 'PASS_GIVE'; ownerId: string }
   | { type: 'PASS_RECEIVE'; ownerId: string; playerId: string }
   | { type: 'BLOCK_LANE'; ownerId: string; targetId: string; playerId: string }
   | { type: 'IS_OFFSIDE'; playerId: string }
@@ -63,6 +64,13 @@ export function validQuiz(quiz: Quiz): boolean {
     scene.pieces.filter((p) => p.kind === 'BALL').length !== 1
   )
     return false;
+  if (rule.type === 'PASS_GIVE') {
+    const owner = find(rule.ownerId);
+    return (
+      !!owner &&
+      players.some((p) => p.teamId === owner.teamId && p.id !== owner.id)
+    );
+  }
   if (rule.type === 'FIND_SPACE')
     return (
       players.some((p) => p.teamId === rule.teamId) &&
@@ -92,6 +100,8 @@ export function judgeQuiz(
 ): boolean {
   if (!validQuiz(quiz)) return false;
   const { rule, scene } = quiz;
+  // パスを だす は点数で採点する（score.ts の isCorrect を使う）。
+  if (rule.type === 'PASS_GIVE') return false;
   // 解答側から固定コマを書き換えても、判定には採用しない。
   const allowed = movableIds(quiz);
   const actual = scene.pieces.map((p) => {
@@ -161,7 +171,8 @@ export function quizBoard(
   reveal: boolean,
 ): BoardSnapshot {
   const { scene, rule } = quiz;
-  const movement = rule.type === 'PASS_RECEIVE' || rule.type === 'BLOCK_LANE';
+  // パスの線は まもる 問題だけ（パスを だす・うける は点数で採点し、答えを見せないため）。
+  const movement = rule.type === 'BLOCK_LANE';
   return {
     ...base,
     pitch: scene.pitch,
@@ -198,6 +209,7 @@ export function quizBoard(
 }
 // もんだいモードで種類ごとに選べるよう、出す順番を決めておく。
 export const quizTypes = [
+  'PASS_GIVE',
   'PASS_RECEIVE',
   'IS_OFFSIDE',
   'BLOCK_LANE',
@@ -218,6 +230,10 @@ export function quizTeams(quiz: Quiz): QuizTeams | null {
   const team = (id: string) => scene.pieces.find((p) => p.id === id)?.teamId;
   if (rule.type === 'FIND_SPACE')
     return { you: rule.teamId, role: 'SPACE', attacking: rule.teamId };
+  if (rule.type === 'PASS_GIVE') {
+    const owner = team(rule.ownerId);
+    return owner ? { you: owner, role: 'ATTACK', attacking: owner } : null;
+  }
   const subject = team(rule.playerId);
   if (!subject) return null;
   if (rule.type === 'IS_OFFSIDE')

@@ -50,6 +50,52 @@ export const quizJa = {
     '味方がパスを出す瞬間の位置を考えよう。位置にいるだけでは反則にならないよ。プレーに関わるかどうかも大切だよ。',
   subject: '答える選手：',
   moveMark: '動かせる選手：',
+  passer: 'パスを だす選手：',
+  give: 'ボールを もっている ひかる せんしゅから、パスを だす ばしょを タップしてね。みかたの あしもとでも、まえの スペースでも いいよ。',
+  // 採点つきの問題の結果（◎○△）
+  rating: {
+    GREAT: { mark: '◎', head: 'やったね！' },
+    GOOD: { mark: '○', head: 'いいね！' },
+    TRY: { mark: '△', head: 'おしい！' },
+  },
+  strengths: {
+    SAFE: 'とられにくい',
+    FORWARD: 'まえに すすめる',
+    ROOM: 'うけたあと よゆうが ある',
+  },
+  weaknesses: {
+    RISKY: 'あいてに とられやすい',
+    BACKWARD: 'まえに すすまない',
+    PRESSED: 'うけたら すぐ あいてが くる',
+    OFFSIDE: 'うける ひとが オフサイドの いちに いる',
+  },
+  // よいところと気をつけるところから、一言の解説を作る。
+  explain: (rating: 'GREAT' | 'GOOD' | 'TRY', good: string[], bad: string[]) =>
+    rating === 'GREAT'
+      ? (good.length ? good.join('、') + '。' : '') + 'いい えらびかただね！'
+      : rating === 'GOOD'
+        ? (good.length ? good.join('、') + '。' : '') +
+          (bad.length
+            ? 'でも、' + bad.join('、') + '。'
+            : 'もっと いい ところも あるよ。')
+        : (bad.length ? bad.join('、') + '。' : '') +
+          'ほかの こたえも みてみよう。',
+  factors: { safety: 'あんぜん', progress: 'まえへ', room: 'よゆう' },
+  alternativesTitle: 'ほかの こたえも みてみよう',
+  alternative: {
+    SAFE: 'いちばん あんぜん',
+    FORWARD: 'いちばん まえへ',
+    BALANCE: 'バランス',
+  },
+  yours: 'きみの こたえ',
+  sameAs: (label: string) => 'きみの こたえは ' + label + ' と おなじ！',
+  heat: 'いい ばしょ マップ',
+  adult: '大人向け：点数と ものさし',
+  adultNote:
+    'いちばん良い選択肢を100点とした点数です。◎は85点以上、○は60点以上。ものさしは 0〜100（あんぜん＝パスが通る見こみ、まえへ＝前に進む価値、よゆう＝受けたあと相手が来るまでの時間）。',
+  points: (n: number) => n + '点',
+  through: 'スルーパス',
+  feet: 'あしもと',
   // 解く子どもの立場（問いかけの上の目印）
   youAre: {
     ATTACK: (team: string) => 'きみは ' + team + 'チーム（せめる）',
@@ -62,13 +108,16 @@ export const quizJa = {
   tapPoint: '選んだ場所',
   spaceKeys: '矢印キーで場所を選び、Enterで答えられます。',
   types: {
+    PASS_GIVE: 'どこに パスを だす？',
     PASS_RECEIVE: 'パスをもらえる場所はどこ？',
     IS_OFFSIDE: 'オフサイドの位置にいる？',
     BLOCK_LANE: 'どこを守る？',
     FIND_SPACE: '空いているスペースはどこ？',
   },
   hints: {
-    PASS_RECEIVE: 'みどりの せんが つながる ばしょを さがしてみよう。',
+    PASS_GIVE: 'まえに すすめて、あいてに とられにくい パスを さがそう。',
+    PASS_RECEIVE:
+      'パスを だす ひとから みて、あいてに じゃまされない ばしょを さがそう。',
     IS_OFFSIDE: 'ボールと、あいての うしろから 2ばんめの ひとを 見てみよう。',
     BLOCK_LANE: 'あいての パスの せんに 入ってみよう。',
     FIND_SPACE:
@@ -90,8 +139,12 @@ export const quizJa = {
       '大人の方へ：もんだいは、えらんだ人数制の場面から毎回ちがう配置で作ります。フリーボードの「問題を作る・なおす」で作った問題は、この作品の問題として下に出ます。',
   },
   categories: {
+    PASS_GIVE: {
+      name: 'パスを だす',
+      detail: 'どこに パスを だすと いいかな？',
+    },
     PASS_RECEIVE: {
-      name: 'パス',
+      name: 'パスを うける',
       detail: 'パスを もらえる ばしょに うごこう',
     },
     IS_OFFSIDE: {

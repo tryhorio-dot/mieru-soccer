@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { BoardDocument } from '../../src/domain/workspace/document';
 import { findSolution } from '../../src/domain/quiz/generate';
+import { quizCandidates } from '../../src/domain/quiz/score';
 import { judgeQuiz, movableIds } from '../../src/domain/quiz/quiz';
 import type { Quiz } from '../../src/domain/quiz/quiz';
 import { pieceLabel } from '../../src/i18n/board-ja';
@@ -81,6 +82,55 @@ for (const format of ['F8', 'F11'] as const)
       await page.screenshot({ path: `test-results/quiz-pass-${format}.png` });
     },
   );
+test('パスを だす は、タップした先を ◎○△ で採点し、ほかの こたえ と点数を見せる', async ({
+  page,
+}) => {
+  const quiz = await startQuiz(page, 'PASS_GIVE', 'F8');
+  await expect(page.locator('.quiz-team')).toHaveText(
+    'きみは あおチーム（せめる）',
+  );
+  // パスを出す選手が光る。動かせるコマはない。
+  await expect(page.locator('.quiz-highlight')).toHaveCount(1);
+  await expect(page.locator('.quiz-stage .board-piece-target')).toHaveCount(0);
+  const candidates = quizCandidates(quiz).filter((c) => !c.offside);
+  const worst = candidates.sort((a, b) => a.score - b.score)[0];
+  let p = await screenPoint(page, quiz, worst.to);
+  await page.mouse.click(p.x, p.y);
+  await expect(status(page)).toContainText('おしい！');
+  await expect(page.locator('.quiz-explain')).toContainText('△');
+  // ほかの こたえ（A〜C）を選ぶと、その解説が出る。
+  const alts = page.locator('.quiz-alt-buttons button');
+  expect(await alts.count()).toBeGreaterThanOrEqual(3);
+  await alts.nth(1).click();
+  await expect(alts.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.quiz-alt-explain')).toContainText('A：');
+  // ◎ の答え
+  p = await screenPoint(page, quiz, findSolution(quiz)!);
+  await page.mouse.click(p.x, p.y);
+  await expect(status(page)).toHaveText('やったね！');
+  await expect(page.locator('.quiz-explain')).toContainText('◎');
+  // 大人向けの表示を開くと、点数（いちばん良い選択肢が100点）が出る。
+  await page.locator('.quiz-adult summary').click();
+  await expect(page.locator('.quiz-adult table')).toContainText('100点');
+  await expect(
+    page.getByRole('button', { name: 'つぎの もんだい' }),
+  ).toBeVisible();
+});
+test('パスを うける は、答えたあとに いい ばしょ マップ を出せる', async ({
+  page,
+}) => {
+  const quiz = await startQuiz(page, 'PASS_RECEIVE', 'F8');
+  await click(page, 'これでどう？');
+  await expect(status(page)).toContainText('おしい！');
+  const before = await snapshot(page);
+  await page.getByLabel('いい ばしょ マップ').check();
+  await expect.poll(() => snapshot(page)).not.toBe(before);
+  // 答えを動かすと結果は消え、もう一度答えられる。
+  await dragOnQuiz(page, quiz, mover(quiz), findSolution(quiz)!);
+  await expect(page.locator('.quiz-result')).toHaveCount(0);
+  await click(page, 'これでどう？');
+  await expect(status(page)).toHaveText('やったね！');
+});
 test('オフサイドは位置を回答し、回答後に理由とラインを見せる', async ({
   page,
 }) => {

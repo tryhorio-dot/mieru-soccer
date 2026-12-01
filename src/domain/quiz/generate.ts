@@ -12,6 +12,8 @@ import { passLanes } from '../board/pass-lanes';
 import { offsideAvailable, offsideLines, onPitch } from '../board/overlays';
 import type { Quiz, QuizRule } from './quiz';
 import { judgeQuiz, movableIds, validQuiz } from './quiz';
+import { alternatives, reachM } from './evaluate';
+import { quizCandidates, rateAnswer } from './score';
 
 // もんだいモードの問題を、人数制ごとにその場で作る。
 // 同じ seed からは必ず同じ問題ができる（テストと「もう一度」のため）。
@@ -54,10 +56,7 @@ const clamp = (v: number, min: number, max: number) =>
 export function minGapM(pitch: PitchFormat): number {
   return Math.max(3, pitch.widthM * 0.115);
 }
-// 動かす選手が届く範囲（ここまでに答えがある問題だけを出す）。
-export function reachM(pitch: PitchFormat): number {
-  return Math.max(8, pitch.lengthM * 0.15);
-}
+export { reachM };
 // 空きスペースの問題で、相手から離れていてほしい距離。
 export function spaceDistanceM(pitch: PitchFormat): number {
   return Math.max(3, Math.round(pitch.lengthM * 0.06));
@@ -180,6 +179,8 @@ export function findSolution(quiz: Quiz): Point | null {
   const pitch = scene.pitch;
   const gap = minGapM(pitch);
   if (rule.type === 'IS_OFFSIDE') return null;
+  if (rule.type === 'PASS_GIVE' || rule.type === 'PASS_RECEIVE')
+    return scoredSolution(quiz);
   if (rule.type === 'FIND_SPACE') {
     const players = scene.pieces.filter((p) => isPlayer(p) && p.teamId);
     let best: Point | null = null,
@@ -315,7 +316,6 @@ function passReceive(
     if (!blocker) return null;
     pieces = moved(pieces, blocker.id, spot);
   }
-  if (laneStatus(pieces, setup, owner.id, target.id) === 'OPEN') return null;
   if (!spaced(pieces, setup.pitch)) return null;
   const quiz = build(
     setup,
@@ -324,7 +324,88 @@ function passReceive(
     { type: 'PASS_RECEIVE', ownerId: owner.id, playerId: target.id },
     text,
   );
-  return findSolution(quiz) ? quiz : null;
+  // はじめの位置は △（60点未満）で、届く範囲に ◎ の場所がある問題だけ出す。
+  const candidates = quizCandidates(quiz);
+  if (topScore(candidates) < 0.5) return null;
+  const start = rateAnswer(quiz, target, candidates);
+  if (!start || start.points >= 60) return null;
+  return scoredSolution(quiz, candidates) ? quiz : null;
+}
+
+// パスを だす：ボールを持つ選手から、性格のちがう良いパスが2つ以上ある場面。
+function passGive(
+  setup: QuizSetup,
+  rng: Rng,
+  id: string,
+  text: QuizText,
+): Quiz | null {
+  const base = randomScene(setup, rng);
+  if (!spaced(base, setup.pitch)) return null;
+  const owners = field(base, 'HOME').filter(
+    (p) => p.x < setup.pitch.lengthM * 0.75,
+  );
+  if (!owners.length) return null;
+  const owner = pick(rng, owners);
+  const pieces = withBall(base, owner, setup.pitch);
+  const quiz = build(
+    setup,
+    id,
+    pieces,
+    { type: 'PASS_GIVE', ownerId: owner.id },
+    text,
+  );
+  const candidates = quizCandidates(quiz);
+  if (topScore(candidates) < 0.5) return null;
+  // 学べるように、◎○の選択肢が2つ以上、△の選択肢も1つ以上ある場面にする。
+  const top = topScore(candidates);
+  if (alternatives(candidates).filter((a) => a.points >= 60).length < 2)
+    return null;
+  if (!candidates.some((c) => c.offside || c.score < top * 0.6)) return null;
+  return scoredSolution(quiz, candidates) ? quiz : null;
+}
+
+const topScore = (items: readonly { score: number; offside: boolean }[]) =>
+  Math.max(0, ...items.filter((e) => !e.offside).map((e) => e.score));
+
+// 点数の問題の答え（◎）の位置。まわり 0.5m にずれても ◎ のままの位置だけを選ぶ。
+// パスを うける：はじめの位置に近い順／パスを だす：点の高い順。
+function scoredSolution(
+  quiz: Quiz,
+  candidates = quizCandidates(quiz),
+): Point | null {
+  const { rule } = quiz;
+  const top = topScore(candidates);
+  if (top <= 0) return null;
+  const start =
+    rule.type === 'PASS_RECEIVE'
+      ? quiz.scene.pieces.find((p) => p.id === rule.playerId)
+      : undefined;
+  const great = candidates
+    .filter((c) => !c.offside && c.score >= top * 0.85)
+    .filter((c) => !start || dist(c.to, start) >= 2)
+    .sort((a, b) =>
+      start ? dist(a.to, start) - dist(b.to, start) : b.score - a.score,
+    );
+  const ok = (p: Point) =>
+    onPitch(p, quiz.scene.pitch) &&
+    rateAnswer(quiz, p, candidates)?.rating === 'GREAT';
+  for (const c of great) {
+    if (
+      [
+        [0, 0],
+        [0.5, 0],
+        [-0.5, 0],
+        [0, 0.5],
+        [0, -0.5],
+        [0.5, 0.5],
+        [0.5, -0.5],
+        [-0.5, 0.5],
+        [-0.5, -0.5],
+      ].every(([dx, dy]) => ok({ x: c.to.x + dx, y: c.to.y + dy }))
+    )
+      return c.to;
+  }
+  return null;
 }
 
 function blockLane(
@@ -444,6 +525,7 @@ export function generateQuiz(
 ): Quiz | null {
   if (!canGenerate(type, setup.pitch) || !setup.formations.length) return null;
   const make = {
+    PASS_GIVE: passGive,
     PASS_RECEIVE: passReceive,
     BLOCK_LANE: blockLane,
     IS_OFFSIDE: isOffside,

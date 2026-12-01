@@ -9,7 +9,9 @@ async function click(page: Page, name: string) {
 async function category(page: Page, name: string) {
   await page
     .locator('.quiz-category')
-    .filter({ has: page.locator('strong', { hasText: name }) })
+    .filter({
+      has: page.locator('strong', { hasText: new RegExp('^' + name + '$') }),
+    })
     .click();
 }
 const status = (page: Page) => page.locator('.quiz-session [role="status"]');
@@ -28,10 +30,11 @@ test('ホームで「フリーボード」と「もんだい」を選べ、も�
   await quiz.click();
   await expect(page).toHaveURL(/#quiz$/);
   await expect(page.locator('.brand')).toContainText('もんだい');
-  await expect(page.locator('.quiz-category')).toHaveCount(4);
+  await expect(page.locator('.quiz-category')).toHaveCount(5);
   // 種類を押すと、すぐにその種類の問題が出る。
   for (const [name, type] of [
-    ['パス', 'PASS_RECEIVE'],
+    ['パスを だす', 'PASS_GIVE'],
+    ['パスを うける', 'PASS_RECEIVE'],
     ['オフサイド', 'IS_OFFSIDE'],
     ['まもる', 'BLOCK_LANE'],
     ['スペース', 'FIND_SPACE'],
@@ -86,7 +89,7 @@ test('もんだいモードで解いても、フリーボードのコマと作�
   await expect(undo).toBeEnabled();
   await page.getByRole('link', { name: '最初の画面に戻る' }).click();
   await page.getByRole('link', { name: /^もんだい/ }).click();
-  await category(page, 'パス');
+  await category(page, 'パスを うける');
   const quiz = await currentQuiz(page);
   await dragOnQuiz(
     page,
@@ -128,7 +131,7 @@ test('人数制を選ぶと、その人数制の場面で問題ができ、5人�
       await expect(offside).toBeDisabled();
       await expect(offside).toContainText('5人制は オフサイドが ないよ');
     } else await expect(offside).toBeEnabled();
-    await category(page, 'パス');
+    await category(page, 'パスを うける');
     const quiz = await currentQuiz(page);
     expect(quiz.scene.pitch.id).toBe(format);
     expect(
@@ -203,5 +206,5 @@ test('フリーボードで作った問題が、もんだいモードの「こ�
     page.getByRole('button', { name: 'つぎの もんだい' }),
   ).toHaveCount(0);
   await click(page, 'しゅるいを えらぶ');
-  await expect(page.locator('.quiz-category')).toHaveCount(4);
+  await expect(page.locator('.quiz-category')).toHaveCount(5);
 });

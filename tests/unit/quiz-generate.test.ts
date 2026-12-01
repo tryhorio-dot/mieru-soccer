@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { quizFormatIds, quizSetup } from '../../src/data/quiz-setup';
 import { quizText } from '../../src/i18n/quiz-ja';
+import { isCorrect, scoreAnswer } from '../../src/domain/quiz/score';
 import {
   ballClear,
   canGenerate,
@@ -68,15 +69,26 @@ for (const formatId of quizFormatIds) {
             expect(judgeQuiz(quiz, quiz.scene.pieces, { point })).toBe(true);
             continue;
           }
-          // パス・守る：はじめの位置では正解でなく、届く範囲に答えがある。
-          expect(judgeQuiz(quiz, quiz.scene.pieces)).toBe(false);
+          if (type === 'PASS_GIVE') {
+            // パスを だす：◎ の答えがあり、◎○ の「ほかの こたえ」が2つ以上ある。
+            const point = findSolution(quiz)!;
+            expect(point).not.toBeNull();
+            expect(isCorrect(quiz, quiz.scene.pieces, { point })).toBe(true);
+            const result = scoreAnswer(quiz, point)!;
+            expect(
+              result.alternatives.filter((a) => a.points >= 60).length,
+            ).toBeGreaterThanOrEqual(2);
+            continue;
+          }
+          // パスを うける・守る：はじめの位置では正解でなく、届く範囲に答えがある。
+          expect(isCorrect(quiz, quiz.scene.pieces)).toBe(false);
           const point = findSolution(quiz)!;
           expect(point).not.toBeNull();
           const id = movableIds(quiz)[0];
           const moved = quiz.scene.pieces.map((p) =>
             p.id === id ? { ...p, ...point } : p,
           );
-          expect(judgeQuiz(quiz, moved)).toBe(true);
+          expect(isCorrect(quiz, moved)).toBe(true);
           // 少しずれても正解のまま（指で置く位置の誤差に強い答え）。
           for (const [dx, dy] of [
             [0.5, 0.5],
@@ -85,7 +97,7 @@ for (const formatId of quizFormatIds) {
             [-0.5, 0],
           ])
             expect(
-              judgeQuiz(
+              isCorrect(
                 quiz,
                 quiz.scene.pieces.map((p) =>
                   p.id === id ? { ...p, x: point.x + dx, y: point.y + dy } : p,
@@ -95,11 +107,14 @@ for (const formatId of quizFormatIds) {
           const others = moved.filter(
             (p) => p.kind === 'PLAYER' && p.id !== id,
           );
+          // うける位置は、ほかの選手と 2m 以上はなれる（守る問題はコマの間隔）。
           expect(
             Math.min(
               ...others.map((p) => Math.hypot(p.x - point.x, p.y - point.y)),
             ),
-          ).toBeGreaterThanOrEqual(minGapM(setup.pitch) - 1e-9);
+          ).toBeGreaterThanOrEqual(
+            (type === 'PASS_RECEIVE' ? 2 : minGapM(setup.pitch)) - 1e-9,
+          );
         }
         expect(made).toBeGreaterThanOrEqual(98);
         if (type === 'IS_OFFSIDE') {

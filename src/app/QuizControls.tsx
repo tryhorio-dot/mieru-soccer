@@ -11,7 +11,7 @@ function selection(
   rule: QuizRule,
   key: 'ownerId' | 'targetId' | 'playerId',
 ): string {
-  if (key === 'playerId' && rule.type !== 'FIND_SPACE') return rule.playerId;
+  if (key === 'playerId' && 'playerId' in rule) return rule.playerId;
   if (key === 'ownerId' && 'ownerId' in rule) return rule.ownerId;
   return key === 'targetId' && rule.type === 'BLOCK_LANE' ? rule.targetId : '';
 }
@@ -138,11 +138,14 @@ export function QuizControls({ store }: { store: BoardStore }) {
                   });
                 }}
               >
-                {Object.entries(t.types).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
+                {/* パスを だす は、まだフリーボードでは作れない（もんだいモードの自動の問題だけ）。 */}
+                {Object.entries(t.types)
+                  .filter(([id]) => id !== 'PASS_GIVE')
+                  .map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
               </select>
             </label>
             <label>
