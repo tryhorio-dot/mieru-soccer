@@ -6,15 +6,15 @@ async function inside(page: Page, locator: Locator) {
     .poll(async () => {
       const r = await locator.boundingBox(),
         size = page.viewportSize()!;
-      return (
-        !!r &&
-        r.x >= -1 &&
-        r.y >= -1 &&
-        r.x + r.width <= size.width + 1 &&
-        r.y + r.height <= size.height + 1
-      );
+      if (!r) return null;
+      return {
+        left: Math.max(0, -1 - r.x),
+        top: Math.max(0, -1 - r.y),
+        right: Math.max(0, r.x + r.width - size.width - 1),
+        bottom: Math.max(0, r.y + r.height - size.height - 1),
+      };
     })
-    .toBe(true);
+    .toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
 }
 for (const size of [
   { width: 1280, height: 800 },
@@ -26,6 +26,10 @@ for (const size of [
   }) => {
     await page.setViewportSize(size);
     await page.goto('./#board');
+    // OSごとの文字幅の違いにも余裕を持たせる。
+    await page.addStyleTag({
+      content: '.quiz-answer button { letter-spacing: .08em; }',
+    });
     await inside(page, page.locator('.board-stage'));
     await expect
       .poll(() =>

@@ -86,7 +86,18 @@ test('再生中もラインが動き、一時停止・速度・ループ・前�
     await player.focus();
     for (let i = 0; i < 4; i++) await player.press('ArrowRight');
   }
+  // 直前の移動も描き終わってから、前の位置の表示による差を比べる。
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  const withoutGhost = await pixels(page, '.board-stage > canvas:last-of-type');
   await button(page, '前の位置を表示');
+  await expect
+    .poll(() => pixels(page, '.board-stage > canvas:last-of-type'))
+    .not.toBe(withoutGhost);
   const withGhost = await pixels(page, '.board-stage > canvas:last-of-type');
   await button(page, '前の位置を表示');
   await expect
@@ -148,6 +159,10 @@ test('スマホ幅・オフラインでも説明モードでステップ送り�
   await context.setOffline(true);
   await page.setViewportSize({ width: 360, height: 800 });
   await button(page, '説明モードを開く');
+  // 狭い操作列でも先頭へ戻れることを、文字幅の異なる環境と同様に確かめる。
+  await page.addStyleTag({
+    content: '.presentation .step-controls { max-width: 180px; }',
+  });
   await expect(page.locator('.board-toolbar')).toBeHidden();
   await expect(page.locator('.writing-palette')).toBeHidden();
   const board = await page.locator('.board-stage').boundingBox();
