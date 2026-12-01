@@ -399,6 +399,8 @@ test('22人の全表示でもドラッグ中に描画を更新する', async ({ 
         }),
       );
     send('pointerdown', p.x);
+    // 計測前にドラッグを始め、長押しとして待っている操作と区別する。
+    send('pointermove', p.x + 4);
     let last = performance.now();
     for (let i = 0; i < 60; i++) {
       await new Promise<void>((resolve) =>
@@ -407,7 +409,7 @@ test('22人の全表示でもドラッグ中に描画を更新する', async ({ 
       const now = performance.now();
       times.push(now - last);
       last = now;
-      send('pointermove', p.x + (i + 1) / 3);
+      send('pointermove', p.x + 4 + ((i + 1) * 16) / 60);
     }
     send('pointerup', p.x + 20);
     return times.slice(1);

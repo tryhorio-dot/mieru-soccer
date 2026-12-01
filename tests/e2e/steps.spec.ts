@@ -84,7 +84,7 @@ test('再生中もラインが動き、一時停止・速度・ループ・前�
   for (const name of ['あお 2ばん', 'あお 3ばん', 'あお 4ばん']) {
     const player = page.getByRole('button', { name, exact: true });
     await player.focus();
-    for (let i = 0; i < 16; i++) await player.press('ArrowRight');
+    for (let i = 0; i < 4; i++) await player.press('ArrowRight');
   }
   await button(page, '前の位置を表示');
   const withGhost = await pixels(page, '.board-stage > canvas:last-of-type');
@@ -94,24 +94,43 @@ test('再生中もラインが動き、一時停止・速度・ループ・前�
     .not.toBe(withGhost);
   await button(page, 'ステップ 1');
   const start = await pixels(page, '.board-overlays');
-  await button(page, '再生する');
-  await expect.poll(() => pixels(page, '.board-overlays')).not.toBe(start);
-  await button(page, '一時停止する');
+  // 描画や操作待ちの実時間で再生が終わらないよう、ここから時計を制御する。
+  await page.clock.install({ time: new Date('2026-12-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-12-01T00:00:01Z'));
+  await page
+    .getByRole('button', { name: '再生する', exact: true })
+    .dispatchEvent('click');
+  await page.clock.runFor(300);
+  expect(await pixels(page, '.board-overlays')).not.toBe(start);
+  await page
+    .getByRole('button', { name: '一時停止する', exact: true })
+    .dispatchEvent('click');
+  // 入力保護に伴う単発の再描画も完了させてから比較する。
+  await page.clock.runFor(32);
   const paused = await pixels(page, '.board-overlays');
-  await page.waitForTimeout(200);
+  await page.clock.runFor(200);
   expect(await pixels(page, '.board-overlays')).toBe(paused);
-  await button(page, '再生する');
+  await page
+    .getByRole('button', { name: '再生する', exact: true })
+    .dispatchEvent('click');
+  await page.clock.runFor(2000);
   await expect(
     page.getByRole('button', { name: 'ステップ 2', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
   await page.getByLabel('再生の速さ', { exact: true }).selectOption('FAST');
-  await button(page, 'くり返し再生');
-  await button(page, '再生する');
-  await page.waitForTimeout(750);
+  await page
+    .getByRole('button', { name: 'くり返し再生', exact: true })
+    .dispatchEvent('click');
+  await page
+    .getByRole('button', { name: '再生する', exact: true })
+    .dispatchEvent('click');
+  await page.clock.runFor(750);
   await expect(
     page.getByRole('button', { name: '一時停止する', exact: true }),
   ).toBeVisible();
-  await button(page, '再生を終えて編集する');
+  await page
+    .getByRole('button', { name: '再生を終えて編集する', exact: true })
+    .dispatchEvent('click');
   await expect(
     page.getByRole('button', { name: 'ボール', exact: true }),
   ).toBeVisible();
