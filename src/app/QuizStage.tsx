@@ -151,7 +151,7 @@ export function QuizStage({
     <div ref={host} className="quiz-stage">
       <canvas
         ref={canvas}
-        aria-label={t.title}
+        aria-label={t.stage}
         role="img"
         tabIndex={quiz.rule.type === 'FIND_SPACE' ? 0 : -1}
         onPointerDown={(event) => {
