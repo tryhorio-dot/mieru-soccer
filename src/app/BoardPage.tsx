@@ -28,6 +28,7 @@ import type { Viewport } from '../domain/board/viewport';
 import { boardJa as t, pieceLabel } from '../i18n/board-ja';
 import { BoardFormations } from './BoardFormations';
 import { BoardOptions } from './BoardOptions';
+import { ja } from '../i18n/ja';
 export function BoardPage({
   store,
   workspace,
@@ -465,16 +466,12 @@ export function BoardPage({
           <OverlayControls store={store} />
         </div>
       )}
-      {!presenting && state.steps.length === 1 && (
-        <p className="step-hint">{st.hint}</p>
-      )}
       <div
         className="formation-container"
         inert={runtime.playing || runtime.paused}
       >
         <BoardFormations store={store} />
       </div>
-      <OverlayStatus store={store} />
 
       <PieceOptions store={store} dialogRef={pieceDialogRef} />
       <dialog
@@ -521,43 +518,38 @@ export function BoardPage({
           />
         </form>
       </dialog>
-      <div className="board-caption">
-        <span>
-          {t.formats[state.formatId]} · {format.lengthM} × {format.widthM}
-          {t.metres} · {t.views[state.viewMode]}
-        </span>
-        <span>
-          {t.goalSize} {format.goalWidthM} × {format.goalHeightM}
-          {t.metres}
-        </span>
-      </div>
-      <p
-        className="board-notice"
-        role={ws.status === 'error' ? 'alert' : 'status'}
-      >
-        <Icon name="info" />
-        {ws.message ||
-          {
-            loading: wt.loading,
-            dirty: wt.dirty,
-            saving: wt.saving,
-            saved: wt.saved,
-            error: wt.saveError,
-          }[ws.status]}
-      </p>
-      <p className="board-rule">{t.ruleNotes[state.formatId]}</p>
-      <details className="board-guide">
-        <summary>
-          <Icon name="help" />
-          {t.boardHelp}
-        </summary>
-        <p>{t.iconHelp}</p>
-        <p>{t.noSave}</p>
-        <p>{w.annotationKeys}</p>
-        <p className="board-keyboard" id="board-keyboard">
-          {t.keyboardHint}
+      {/* ボードの下の1行にまとめる情報（画面をスクロールさせない）。 */}
+      <div className="board-info">
+        {!presenting && state.steps.length === 1 && (
+          <p className="step-hint">{st.hint}</p>
+        )}
+        <OverlayStatus store={store} />
+        <div className="board-caption">
+          <span>
+            {t.formats[state.formatId]} · {format.lengthM} × {format.widthM}
+            {t.metres} · {t.views[state.viewMode]}
+          </span>
+          <span>
+            {t.goalSize} {format.goalWidthM} × {format.goalHeightM}
+            {t.metres}
+          </span>
+        </div>
+        <p
+          className="board-notice"
+          role={ws.status === 'error' ? 'alert' : 'status'}
+        >
+          <Icon name="info" />
+          {ws.message ||
+            {
+              loading: wt.loading,
+              dirty: wt.dirty,
+              saving: wt.saving,
+              saved: wt.saved,
+              error: wt.saveError,
+            }[ws.status]}
         </p>
-      </details>
+        <p className="board-rule">{t.ruleNotes[state.formatId]}</p>
+      </div>
       <dialog
         className="board-settings"
         id="board-settings"
@@ -575,6 +567,23 @@ export function BoardPage({
           />
         </div>
         <BoardOptions store={store} />
+        <details className="board-guide">
+          <summary>
+            <Icon name="help" />
+            {t.boardHelp}
+          </summary>
+          <p>{t.iconHelp}</p>
+          <p>{t.noSave}</p>
+          <p>{w.annotationKeys}</p>
+          <p className="board-keyboard" id="board-keyboard">
+            {t.keyboardHint}
+          </p>
+          <p>
+            <a className="pen-trial-link" href="#pen-trial">
+              {ja.openPen}
+            </a>
+          </p>
+        </details>
         <IconButton
           icon="close"
           label={t.closeSettings}

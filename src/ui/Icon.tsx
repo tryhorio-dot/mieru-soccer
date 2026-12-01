@@ -15,6 +15,11 @@ const playbackPaths = {
   ghost:
     'M12 2a7 7 0 0 0-7 7v13l4-3 3 3 3-3 4 3V9a7 7 0 0 0-7-7Zm-3 7h2v3H9zm4 0h2v3h-2z',
   present: 'M2 3h20v14h-9v3h4v2H7v-2h4v-3H2zm2 2v10h16V5z',
+  // ステップの並べ替え・削除。取り消し／やり直し・ゴミ箱と見分けられる形にする。
+  stepEarlier: 'M13 5h8v14h-8zm2 2v10h4V7zM2 12l6-5v3h3v4H8v3z',
+  stepLater: 'M3 5h8v14H3zm2 2v10h4V7zM22 12l-6-5v3h-3v4h3v3z',
+  stepDelete:
+    'M5 3h14v18H5zm2 2v14h10V5zm1.6 4.4L10 8l2 2 2-2 1.4 1.4-2 2 2 2L14 14.8l-2-2-2 2-1.4-1.4 2-2z',
 };
 const symbols = {
   ...materialSymbols,

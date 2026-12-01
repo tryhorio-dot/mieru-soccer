@@ -41,59 +41,62 @@ export function TacticsOptions({ store }: { store: BoardStore }) {
           </select>
         </label>
         {owner ? <p>{pieceLabel(owner, o.labelMode)}</p> : <p>{t.noOwner}</p>}
-        <form
-          key={[o.laneWidthM, o.laneGrowth, o.maxPassM].join('-')}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const values = new FormData(e.currentTarget);
-            store.setOverlays({
-              laneWidthM: Number(values.get('width')),
-              laneGrowth: Number(values.get('growth')),
-              maxPassM: Number(values.get('max')),
-            });
-          }}
-        >
-          <label>
-            {t.width}
-            <input
-              aria-label={t.width}
-              type="number"
-              name="width"
-              min="0.1"
-              max="10"
-              step="any"
-              required
-              defaultValue={o.laneWidthM}
-            />
-          </label>
-          <label>
-            {t.growth}
-            <input
-              aria-label={t.growth}
-              type="number"
-              name="growth"
-              min="0"
-              max="1"
-              step="any"
-              required
-              defaultValue={o.laneGrowth}
-            />
-          </label>
-          <label>
-            {t.max}
-            <input
-              aria-label={t.max}
-              type="number"
-              name="max"
-              min="1"
-              max="1000"
-              step="any"
-              required
-              defaultValue={o.maxPassM}
-            />
-          </label>
-          <IconButton icon="check" type="submit" label={t.apply} />
-        </form>
+        <details className="overlay-more">
+          <summary>{t.more}</summary>
+          <form
+            key={[o.laneWidthM, o.laneGrowth, o.maxPassM].join('-')}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const values = new FormData(e.currentTarget);
+              store.setOverlays({
+                laneWidthM: Number(values.get('width')),
+                laneGrowth: Number(values.get('growth')),
+                maxPassM: Number(values.get('max')),
+              });
+            }}
+          >
+            <label>
+              {t.width}
+              <input
+                aria-label={t.width}
+                type="number"
+                name="width"
+                min="0.1"
+                max="10"
+                step="any"
+                required
+                defaultValue={o.laneWidthM}
+              />
+            </label>
+            <label>
+              {t.growth}
+              <input
+                aria-label={t.growth}
+                type="number"
+                name="growth"
+                min="0"
+                max="1"
+                step="any"
+                required
+                defaultValue={o.laneGrowth}
+              />
+            </label>
+            <label>
+              {t.max}
+              <input
+                aria-label={t.max}
+                type="number"
+                name="max"
+                min="1"
+                max="1000"
+                step="any"
+                required
+                defaultValue={o.maxPassM}
+              />
+            </label>
+            <IconButton icon="check" type="submit" label={t.apply} />
+          </form>
+        </details>
         <p>{t.passHint}</p>
         <p className="pass-legend">
           <span>━━ {t.statuses.OPEN}</span>

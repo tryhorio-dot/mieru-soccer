@@ -143,6 +143,12 @@ test('マウスで書けて、比較設定とサイズ変更でも線が残り�
     .click();
   await expect(page.getByTestId('strokes')).toHaveText('0');
   await page.getByRole('link', { name: '最初の画面に戻る' }).click();
+  // ペンの試作は、ボードの設定シート「操作のヒント」から開く。
+  await page.getByRole('link', { name: 'ボードを開く' }).click();
+  await page
+    .getByRole('button', { name: '人数・配置・グラウンドの設定' })
+    .click();
+  await page.getByText('操作のヒント', { exact: true }).click();
   await page.getByRole('link', { name: 'ペンの書き心地を試す' }).click();
   await expect(pad).toBeVisible();
 });
