@@ -50,6 +50,14 @@ export const quizJa = {
     '味方がパスを出す瞬間の位置を考えよう。位置にいるだけでは反則にならないよ。プレーに関わるかどうかも大切だよ。',
   subject: '答える選手：',
   moveMark: '動かせる選手：',
+  // 解く子どもの立場（問いかけの上の目印）
+  youAre: {
+    ATTACK: (team: string) => 'きみは ' + team + 'チーム（せめる）',
+    DEFEND: (team: string) => 'きみは ' + team + 'チーム（まもる）',
+    SPACE: (team: string) => 'きみは ' + team + 'チーム',
+    JUDGE: (team: string) => team + 'チームが せめているよ',
+  },
+  attacks: (team: string) => team + 'が せめる',
   blockPass: (from: string, to: string) => 'ふさぐ パス：' + from + ' → ' + to,
   tapPoint: '選んだ場所',
   spaceKeys: '矢印キーで場所を選び、Enterで答えられます。',

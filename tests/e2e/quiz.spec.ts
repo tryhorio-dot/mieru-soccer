@@ -26,6 +26,11 @@ async function expectAt(locator: Locator, p: { x: number; y: number }) {
     })
     .toBeLessThan(2);
 }
+// 攻める向きの矢印の角度（ラジアン）。
+const arrowAngle = (page: Page) =>
+  page
+    .locator('.quiz-attack-arrow')
+    .evaluate((e) => parseFloat((e as HTMLElement).style.rotate));
 const status = (page: Page) => page.locator('.quiz-session [role="status"]');
 const mover = (quiz: Quiz) => piece(quiz, movableIds(quiz)[0]);
 const owner = (quiz: Quiz) =>
@@ -45,6 +50,12 @@ for (const format of ['F8', 'F11'] as const)
         1,
       );
       const solution = findSolution(quiz)!;
+      // 子どものチームと、攻める向きを示す。
+      await expect(page.locator('.quiz-team')).toHaveText(
+        'きみは あおチーム（せめる）',
+      );
+      await expect(page.locator('.quiz-attack')).toContainText('あおが せめる');
+      expect(await arrowAngle(page)).toBeCloseTo(0, 3);
       // 動かせる選手だけに、点滅する光の輪が付く。
       const glow = page.locator('.quiz-highlight');
       await expect(glow).toHaveCount(1);
@@ -78,6 +89,9 @@ test('オフサイドは位置を回答し、回答後に理由とラインを�
   const right = offside ? 'オフサイドの位置にいる' : 'オフサイドの位置にいない';
   const wrong = offside ? 'オフサイドの位置にいない' : 'オフサイドの位置にいる';
   await expect(page.locator('.quiz-stage .board-piece-target')).toHaveCount(0);
+  await expect(page.locator('.quiz-team')).toHaveText(
+    'あおチームが せめているよ',
+  );
   // 答える選手にも光の輪が付く。
   if (quiz.rule.type !== 'IS_OFFSIDE') throw new Error('種類が違います');
   await expectAt(
@@ -103,6 +117,11 @@ test('オフサイドは位置を回答し、回答後に理由とラインを�
 test('守る問題は指定選手で相手のパスをふさぐ', async ({ page }) => {
   const quiz = await startQuiz(page, 'BLOCK_LANE', 'F8');
   if (quiz.rule.type !== 'BLOCK_LANE') throw new Error('種類が違います');
+  // まもる問題では、子どもは あかチーム。攻めているのは あお。
+  await expect(page.locator('.quiz-team')).toHaveText(
+    'きみは あかチーム（まもる）',
+  );
+  await expect(page.locator('.quiz-attack')).toContainText('あおが せめる');
   // どのパスをふさぐかを、問いかけに出す。
   await expect(page.locator('.quiz-target')).toHaveText(
     'ふさぐ パス：' +
@@ -125,6 +144,13 @@ test.describe('タッチ画面', () => {
     if (quiz.rule.type !== 'FIND_SPACE') throw new Error('種類が違います');
     // 相手の選手の上は、相手のほうが近いので正解にならない。
     const teamId = quiz.rule.teamId;
+    await expect(page.locator('.quiz-team')).toHaveText(
+      teamId === 'HOME' ? 'きみは あおチーム' : 'きみは あかチーム',
+    );
+    // スマホ縦はグラウンドが回転するので、矢印も縦を向く。
+    expect(
+      Math.abs(Math.abs(await arrowAngle(page)) - Math.PI / 2),
+    ).toBeLessThan(1e-3);
     const rival = quiz.scene.pieces.find(
       (p) => p.kind === 'PLAYER' && p.teamId !== teamId,
     )!;

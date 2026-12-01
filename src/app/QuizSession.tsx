@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { BoardSnapshot } from '../domain/board/model';
 import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
-import { judgeQuiz, movableIds } from '../domain/quiz/quiz';
+import { judgeQuiz, movableIds, quizTeams } from '../domain/quiz/quiz';
+import type { TeamId } from '../domain/board/model';
+import { contrastText } from '../domain/board/appearance';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { quizJa as t } from '../i18n/quiz-ja';
 import { QuizStage } from './QuizStage';
@@ -31,6 +33,14 @@ export function QuizSession({
       (quiz.rule.type === 'IS_OFFSIDE' && p.id === quiz.rule.playerId),
   );
   // まもる問題は、どのパスをふさぐのかを言葉で示す（線はほかの味方にも出るため）。
+  // 子どもがどちらのチームとして考えるかを、チーム色の目印で示す。
+  const teams = quizTeams(quiz);
+  const teamName = (id: TeamId) =>
+    id === 'HOME' ? boardJa.home : boardJa.away;
+  const teamColor = (id: TeamId) =>
+    id === 'HOME'
+      ? quiz.scene.appearance.homeColor
+      : quiz.scene.appearance.awayColor;
   const rule = quiz.rule;
   const find = (id: string) => quiz.scene.pieces.find((p) => p.id === id);
   const blockFrom = rule.type === 'BLOCK_LANE' ? find(rule.ownerId) : undefined;
@@ -39,6 +49,17 @@ export function QuizSession({
   return (
     <div className="quiz-session">
       <div className="quiz-prompt">
+        {teams && (
+          <p
+            className="quiz-team"
+            style={{
+              background: teamColor(teams.you ?? teams.attacking),
+              color: contrastText(teamColor(teams.you ?? teams.attacking)),
+            }}
+          >
+            {t.youAre[teams.role](teamName(teams.you ?? teams.attacking))}
+          </p>
+        )}
         <h3>{quiz.question}</h3>
         {marked.length > 0 && (
           <p>

@@ -203,3 +203,31 @@ export const quizTypes = [
   'BLOCK_LANE',
   'FIND_SPACE',
 ] as const satisfies readonly QuizRule['type'][];
+// 解く子どもの立場：どちらのチームとして考えるか、どちらが攻めているか。
+// - パス：動かす選手のチームで、攻める
+// - まもる：動かす選手のチームで、守る（攻めているのはパスを出すチーム）
+// - オフサイド：見て判断する（攻めているのは答える選手のチーム）
+// - スペース：探すチーム
+export interface QuizTeams {
+  you: TeamId | null;
+  role: 'ATTACK' | 'DEFEND' | 'JUDGE' | 'SPACE';
+  attacking: TeamId;
+}
+export function quizTeams(quiz: Quiz): QuizTeams | null {
+  const { rule, scene } = quiz;
+  const team = (id: string) => scene.pieces.find((p) => p.id === id)?.teamId;
+  if (rule.type === 'FIND_SPACE')
+    return { you: rule.teamId, role: 'SPACE', attacking: rule.teamId };
+  const subject = team(rule.playerId);
+  if (!subject) return null;
+  if (rule.type === 'IS_OFFSIDE')
+    return { you: null, role: 'JUDGE', attacking: subject };
+  if (rule.type === 'PASS_RECEIVE')
+    return { you: subject, role: 'ATTACK', attacking: subject };
+  const owner = team(rule.ownerId);
+  return owner ? { you: subject, role: 'DEFEND', attacking: owner } : null;
+}
+// そのチームが攻める向き（グラウンドの長さの向き）。右なら 1、左なら -1。
+export function attackSign(team: TeamId, homeAttacksRight: boolean): 1 | -1 {
+  return (team === 'HOME') === homeAttacksRight ? 1 : -1;
+}

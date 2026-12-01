@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BoardSnapshot, BoardPiece, Point } from '../domain/board/model';
 import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
-import { movableIds, quizBoard } from '../domain/quiz/quiz';
+import {
+  attackSign,
+  movableIds,
+  quizBoard,
+  quizTeams,
+} from '../domain/quiz/quiz';
 import {
   createViewport,
   hitPiece,
@@ -10,7 +15,7 @@ import {
 } from '../domain/board/viewport';
 import { onPitch } from '../domain/board/overlays';
 import { renderBoard } from '../export/png';
-import { pieceLabel } from '../i18n/board-ja';
+import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { quizJa as t } from '../i18n/quiz-ja';
 export function QuizStage({
   base,
@@ -51,6 +56,26 @@ export function QuizStage({
     quiz.scene.pitch.widthM,
   );
   const allowed = movableIds(quiz);
+  const teams = quizTeams(quiz);
+  const attack = teams
+    ? (() => {
+        const sign = attackSign(teams.attacking, quiz.scene.homeAttacksRight);
+        const center = {
+          x: quiz.scene.pitch.lengthM / 2,
+          y: quiz.scene.pitch.widthM / 2,
+        };
+        const a = toScreen(center, view),
+          b = toScreen({ ...center, x: center.x + sign * 10 }, view);
+        return {
+          angle: Math.atan2(b.y - a.y, b.x - a.x),
+          name: teams.attacking === 'HOME' ? boardJa.home : boardJa.away,
+          color:
+            teams.attacking === 'HOME'
+              ? quiz.scene.appearance.homeColor
+              : quiz.scene.appearance.awayColor,
+        };
+      })()
+    : null;
   const marked =
     quiz.rule.type === 'IS_OFFSIDE' ? [quiz.rule.playerId] : allowed;
   // 光の輪の半径：コマの大きさ（描画と同じ値）より少し外側。
@@ -212,6 +237,18 @@ export function QuizStage({
           }
         }}
       />
+      {/* どちらが、どの向きに攻めているか。グラウンドが回転しても矢印は攻める向きを指す。 */}
+      {attack && (
+        <p className="quiz-attack" aria-hidden="true">
+          <span>{t.attacks(attack.name)}</span>
+          <span
+            className="quiz-attack-arrow"
+            style={{ rotate: attack.angle + 'rad', color: attack.color }}
+          >
+            ➜
+          </span>
+        </p>
+      )}
       {/* 動かせる選手（オフサイドは答える選手）を、ゆっくり点滅する光の輪で示す。 */}
       <div className="quiz-highlights" aria-hidden="true">
         {pieces

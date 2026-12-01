@@ -925,3 +925,43 @@ button.quiz-category:disabled:hover {
     border-width: 4px;
   }
 }
+
+/* もんだい：子どものチーム（チーム色の目印）と、攻める向きの矢印。 */
+.quiz-prompt .quiz-team {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.quiz-attack {
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 10px 2px 12px;
+  border-radius: 999px;
+  background: #fffdf3e6;
+  color: #12372b;
+  font-size: 14px;
+  font-weight: 800;
+  pointer-events: none;
+}
+.quiz-attack-arrow {
+  display: inline-block;
+  font-size: 22px;
+  line-height: 1;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .quiz-prompt .quiz-team {
+    margin-bottom: 2px;
+    padding: 2px 10px;
+    font-size: 14px;
+  }
+}
