@@ -17,6 +17,7 @@ import {
 import { onPitch } from '../domain/board/overlays';
 import { renderBoard } from '../export/png';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
+import { playSound } from '../sound/sound';
 import { quizJa as t } from '../i18n/quiz-ja';
 // 採点の結果としてグラウンドに描くもの（パスの矢印・A〜C の目印・いい ばしょ マップ）。
 export interface QuizMarks {
@@ -307,8 +308,10 @@ export function QuizStage({
           if (!d || d.pointer !== event.pointerId) return;
           const end = local(event),
             p = toWorld(end, view);
-          if (d.id) move(d.id, { x: p.x + d.offset.x, y: p.y + d.offset.y });
-          else if (Math.hypot(end.x - d.start.x, end.y - d.start.y) < 12) {
+          if (d.id) {
+            move(d.id, { x: p.x + d.offset.x, y: p.y + d.offset.y });
+            playSound('move');
+          } else if (Math.hypot(end.x - d.start.x, end.y - d.start.y) < 12) {
             setPoint(p);
             answer({ point: p });
           }

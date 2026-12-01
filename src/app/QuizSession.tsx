@@ -13,6 +13,7 @@ import { answerPoint, isScored, scoreAnswer } from '../domain/quiz/score';
 import { gridStepM, reachM } from '../domain/quiz/evaluate';
 import { QuizResult, altLetters } from './QuizResult';
 import type { Selected } from './QuizResult';
+import { playSound } from '../sound/sound';
 
 // 問題を解く画面。フリーボードの「保存して試す」と、もんだいモードの両方で使う。
 // 解いている間の位置はこの画面の中だけで持ち、ボードや作品には書き込まない。
@@ -38,7 +39,9 @@ export function QuizSession({
   const [heat, setHeat] = useState(false);
   const answer = (r: QuizResponse = {}) => {
     if (!scored) {
-      setResult(judgeQuiz(quiz, pieces, r));
+      const ok = judgeQuiz(quiz, pieces, r);
+      setResult(ok);
+      playSound(ok ? 'great' : 'try');
       return;
     }
     const p = answerPoint(quiz, pieces, r);
@@ -46,6 +49,14 @@ export function QuizSession({
     setScore(s);
     setSelected(-1);
     setResult(s ? s.answer.rating !== 'TRY' : false);
+    // ◎○△ で効果音を変える。
+    playSound(
+      s?.answer.rating === 'GREAT'
+        ? 'great'
+        : s?.answer.rating === 'GOOD'
+          ? 'good'
+          : 'try',
+    );
   };
   const clear = () => {
     setResult(null);
@@ -158,10 +169,12 @@ export function QuizSession({
         {quiz.rule.type === 'FIND_SPACE' && (
           <p className="quiz-keyboard">{t.spaceKeys}</p>
         )}
+        {/* 答えるボタンは、操作音ではなく結果の効果音（◎○△）を鳴らす。 */}
         <div className="quiz-actions">
           {quiz.rule.type === 'IS_OFFSIDE' ? (
             <>
               <button
+                data-sound="none"
                 disabled={result === true}
                 aria-label={t.offside}
                 onClick={() => answer({ offside: true })}
@@ -169,6 +182,7 @@ export function QuizSession({
                 {t.yes}
               </button>
               <button
+                data-sound="none"
                 disabled={result === true}
                 aria-label={t.onside}
                 onClick={() => answer({ offside: false })}
@@ -180,6 +194,7 @@ export function QuizSession({
             quiz.rule.type !== 'FIND_SPACE' &&
             quiz.rule.type !== 'PASS_GIVE' && (
               <button
+                data-sound="none"
                 disabled={result === true && !scored}
                 onClick={() => answer()}
               >

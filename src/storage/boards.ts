@@ -104,3 +104,22 @@ export async function removeBoard(id: string): Promise<void> {
     tx.onabort = tx.onerror = () => reject(tx.error);
   });
 }
+// 小さな設定（音のオン・オフなど）を、作品と同じ保存領域の meta に置く。
+export async function readSetting(key: string): Promise<unknown> {
+  const database = await db();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('meta', 'readonly');
+    const request = tx.objectStore('meta').get('setting:' + key);
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = tx.onerror = () => reject(tx.error);
+  });
+}
+export async function writeSetting(key: string, value: unknown): Promise<void> {
+  const database = await db();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put(value, 'setting:' + key);
+    tx.oncomplete = () => resolve();
+    tx.onabort = tx.onerror = () => reject(tx.error);
+  });
+}

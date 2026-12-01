@@ -10,6 +10,13 @@ import { BoardPage } from './BoardPage';
 import { QuizPage } from './QuizPage';
 import { quizJa } from '../i18n/quiz-ja';
 import { BoardStore } from '../board/store';
+import {
+  installTapSound,
+  loadSoundSetting,
+  setSoundEnabled,
+  soundEnabled,
+  subscribeSound,
+} from '../sound/sound';
 
 export function App() {
   const readRoute = () =>
@@ -27,6 +34,12 @@ export function App() {
   const ws = useSyncExternalStore(workspace.subscribe, workspace.getSnapshot);
   const restoredRoute = useRef(false);
   useEffect(() => workspace.attach(), [workspace]);
+  // 操作音：ボタンなどを押したときに鳴らす。前に選んだオン・オフを読む。
+  useEffect(() => {
+    void loadSoundSetting();
+    return installTapSound();
+  }, []);
+  const sound = useSyncExternalStore(subscribeSound, soundEnabled);
   useEffect(() => {
     installFileHandling(workspace);
   }, [workspace]);
@@ -99,37 +112,46 @@ export function App() {
                 : ja.appName}
           </span>
         </a>
-        {route === 'board' || route === 'quiz' ? (
-          <div className="header-actions">
-            {needRefresh && (
-              <>
-                <IconButton
-                  icon="restart_alt"
-                  label={ja.updateNow}
-                  badge={ja.updateBadge}
-                  aria-describedby="board-update-note"
-                  onClick={applyUpdate}
-                />
-                <span
-                  id="board-update-note"
-                  className="visually-hidden"
-                  role="status"
-                >
-                  {ja.updateTitle}
-                </span>
-              </>
-            )}
-            <a
-              className="button-link board-back material-icon-link"
-              href="#"
-              aria-label={ja.backHome}
-              title={ja.backHome}
-            >
-              <Icon name="home" />
-              <span className="visually-hidden">{ja.backHome}</span>
-            </a>
-          </div>
-        ) : null}
+        <div className="header-actions">
+          {/* 音のオン・オフは、どの画面でも切りかえられる。 */}
+          <IconButton
+            icon={sound ? 'soundOn' : 'soundOff'}
+            label={sound ? ja.soundOff : ja.soundOn}
+            className="sound-toggle"
+            onClick={() => setSoundEnabled(!sound)}
+          />
+          {route === 'board' || route === 'quiz' ? (
+            <>
+              {needRefresh && (
+                <>
+                  <IconButton
+                    icon="restart_alt"
+                    label={ja.updateNow}
+                    badge={ja.updateBadge}
+                    aria-describedby="board-update-note"
+                    onClick={applyUpdate}
+                  />
+                  <span
+                    id="board-update-note"
+                    className="visually-hidden"
+                    role="status"
+                  >
+                    {ja.updateTitle}
+                  </span>
+                </>
+              )}
+              <a
+                className="button-link board-back material-icon-link"
+                href="#"
+                aria-label={ja.backHome}
+                title={ja.backHome}
+              >
+                <Icon name="home" />
+                <span className="visually-hidden">{ja.backHome}</span>
+              </a>
+            </>
+          ) : null}
+        </div>
       </header>
       <main>
         {route === 'board' ? (

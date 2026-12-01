@@ -1028,3 +1028,10 @@ footer {
     animation: none;
   }
 }
+/* 音のオン・オフ：となりのホームのボタンと同じ見た目にする。 */
+.header-actions button.material-icon-button.sound-toggle {
+  background: var(--md-secondary-container);
+}
+.header-actions button.material-icon-button.sound-toggle:hover {
+  background: #cddfce;
+}

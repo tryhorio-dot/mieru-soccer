@@ -1,6 +1,8 @@
 export const ja = {
   openPen: 'ペンの書き心地を試す',
   backHome: '最初の画面に戻る',
+  soundOff: 'おとを けす',
+  soundOn: 'おとを だす',
   appName: 'みえるサッカー',
   modesTitle: 'あそびかたを えらぶ',
   freeBoard: 'フリーボード',

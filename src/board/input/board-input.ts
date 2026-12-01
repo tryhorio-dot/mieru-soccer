@@ -27,6 +27,7 @@ import {
 import type { Viewport } from '../../domain/board/viewport';
 import type { Camera, Point } from '../../domain/board/model';
 import { movePiece } from '../../domain/board/model';
+import { playSound } from '../../sound/sound';
 import { drawPitch, drawPieces } from '../render/board-renderer';
 import { BoardStore } from '../store';
 type Contact = { point: Point; type: string };
@@ -505,6 +506,7 @@ export class BoardInput {
       const { pieceId, preview } = this.active;
       this.active = undefined;
       this.store.move(pieceId, preview);
+      playSound('move');
     }
     this.contacts.delete(event.pointerId);
     if (!this.contacts.size) this.blocked = false;
