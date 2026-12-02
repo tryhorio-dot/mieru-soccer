@@ -1325,18 +1325,34 @@ button.quiz-category:disabled:hover {
 .tikitaka-goal {
   margin: 2px 0;
 }
-.tikitaka-how,
 .tikitaka-owner {
   margin: 2px 0;
 }
-.tikitaka-approach {
-  margin: 4px 0;
+/* 知らせの行：2行ぶんの高さを とっておき、文が かわっても グラウンドの大きさを かえない。 */
+.tikitaka-status {
+  min-height: 2.6em;
+  margin: 2px 0;
+  line-height: 1.3;
+  font-weight: 700;
+}
+/* グラウンドの右上に重ねる 知らせ（「あいてが せまってくる！」）。 */
+.quiz-stage > .quiz-badge {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #c53b3b;
+  color: #fff;
+  font-size: 0.95rem;
   font-weight: 800;
-  color: #c53b3b;
+  pointer-events: none;
   animation: quiz-celebrate 600ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tikitaka-approach {
+  .quiz-stage > .quiz-badge {
     animation: none;
   }
 }

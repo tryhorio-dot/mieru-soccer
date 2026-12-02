@@ -6,7 +6,7 @@ export const tikitakaJa = {
   level: (n: number) => 'レベル ' + n,
   goal: 'パスを つないで、きいろい ばしょで うけよう！',
   how: 'みかたを ひとり うごかせるよ。パスの しゅるいを えらんで、パスの ばしょを タップ！',
-  approaching: 'あいてが せまってくる！ はやく きめよう',
+  approaching: 'あいてが せまってくる！',
   passes: (n: number) => 'パス ' + n + 'ほん つながった',
   passer: 'ボールを もっている：',
   moved: (name: string) => name + ' を うごかしたよ',

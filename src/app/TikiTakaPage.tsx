@@ -240,10 +240,11 @@ function TikiTakaPlay({
       <div className="quiz-session tikitaka-session quiz-session-motion">
         <div className="quiz-prompt">
           <p className="tikitaka-goal">{t.goal}</p>
-          {/* くわしい やりかたは、さいしょの パスまで だけ 出す（画面を グラウンドに使う）。 */}
-          {game.turns.length === 0 && !ended && (
-            <p className="tikitaka-how">{t.how}</p>
-          )}
+          {/* 1行の 知らせ：さいしょは やりかた、そのあとは「いい パス！」や「せまってくる！」。
+              行の高さを きめておき、文が かわっても グラウンドの大きさが かわらないようにする。 */}
+          <p className="tikitaka-status tikitaka-message" aria-live="polite">
+            {ended ? '' : message || (game.turns.length === 0 ? t.how : '')}
+          </p>
           {owner && (
             <p className="tikitaka-owner">
               {t.passer}
@@ -267,8 +268,8 @@ function TikiTakaPlay({
             ))}
           </div>
         </div>
+        {/* 手が かわっても 同じグラウンドを使いつづける（作り直すと 画面が切りかわって見える）。 */}
         <QuizStage
-          key={quiz.id}
           base={base}
           quiz={quiz}
           pieces={shown}
@@ -282,15 +283,15 @@ function TikiTakaPlay({
           zone={zone}
           trails={ended || pending ? undefined : trails}
           carrier
+          // パスが とおって つづくときは 止めずに、動きの最後の絵から つぎの手へ つなぐ。
+          hold={pending?.next.status === 'PLAY' ? 0 : 1.4}
+          keepLast
+          badge={approaching && !ended && !pending ? t.approaching : null}
         />
         <div className="quiz-answer">
           <p className="tikitaka-count" aria-live="polite">
             {t.passes(game.passes)}
           </p>
-          {message && !ended && <p className="tikitaka-message">{message}</p>}
-          {approaching && !ended && !pending && (
-            <p className="tikitaka-approach">{t.approaching}</p>
-          )}
           {ended && (
             <div
               className={

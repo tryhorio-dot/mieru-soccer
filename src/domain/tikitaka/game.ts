@@ -12,7 +12,7 @@ import {
 } from '../quiz/evaluate';
 import { defendModel, evaluateDefend } from '../quiz/defend';
 import type { Motion } from '../quiz/motion';
-import { passMotion } from '../quiz/motion';
+import { at, passMotion } from '../quiz/motion';
 import type { QuizSetup, Rng } from '../quiz/generate';
 import {
   minGapM,
@@ -219,10 +219,13 @@ export function pass(
       motion,
       next: { ...now, status: outcome, turns: [...g.turns, turn] },
     };
-  // とおった：受けた選手がボールを持ち、相手が守る位置へ動く。
-  let after = pieces.map((p) =>
-    p.id === plan.receiverId ? { ...p, x: plan.to.x, y: plan.to.y } : p,
-  );
+  // とおった：受けた選手がボールを持つ。動きの中で走った選手（ボールを追った相手など）は、
+  // 動きが終わった位置に そのまま いる（画面が もとの位置に もどって見えないように）。
+  let after = pieces.map((p) => {
+    if (p.id === plan.receiverId) return { ...p, x: plan.to.x, y: plan.to.y };
+    const track = motion.tracks.find((tr) => tr.id === p.id);
+    return track ? { ...p, ...at(track.keys, motion.duration) } : p;
+  });
   const receiver = after.find((p) => p.id === plan.receiverId)!;
   after = withBall(after, receiver, g.pitch);
   // 相手は、パスが止まったところで いったん止まる（つぎの手で だんだん迫る）。

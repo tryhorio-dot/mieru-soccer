@@ -57,6 +57,8 @@ describe('ティキタカ・モード', () => {
         player('b', 'HOME', 30, 25),
         player('d', 'AWAY', 30, 45),
         player('e', 'AWAY', 50, 10),
+        // ボールを追った相手は もう守る位置の近くにいるので、迫る人がいるよう 遠い相手も置く。
+        player('f', 'AWAY', 55, 40),
       ],
       'a',
     );
@@ -66,10 +68,17 @@ describe('ティキタカ・モード', () => {
     expect(r.next.passes).toBe(1);
     expect(r.next.status).toBe('PLAY');
     expect(r.motion?.outcome).toBe('PASS');
-    // パスが止まった直後は、相手は動いていない。
+    // パスが止まった直後の相手は、動きの最後の位置に いる（ボールを追った人は そこで止まり、
+    // ほかの人は 動いていない）。画面が もとの位置に もどって見えないように。
     const away = (ps: readonly BoardPiece[]) =>
       ps.filter((p) => p.teamId === 'AWAY' && p.role !== 'GK');
-    expect(away(r.next.pieces)).toEqual(away(g.pieces));
+    for (const p of away(r.next.pieces)) {
+      const track = r.motion!.tracks.find((tr) => tr.id === p.id);
+      const before = g.pieces.find((q) => q.id === p.id)!;
+      const end = track ? track.keys[track.keys.length - 1] : before;
+      expect(p.x).toBeCloseTo(end.x);
+      expect(p.y).toBeCloseTo(end.y);
+    }
     // 迫る先がある。1秒で 1.5m ずつ近づき、いつかは着く（グラウンドの中）。
     const ids = Object.keys(r.next.approach);
     expect(ids.length).toBeGreaterThan(0);

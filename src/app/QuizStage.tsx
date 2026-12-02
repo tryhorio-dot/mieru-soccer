@@ -241,6 +241,9 @@ export function QuizStage({
   zone,
   trails,
   carrier = false,
+  hold = 1.4,
+  keepLast = false,
+  badge = null,
 }: {
   base: BoardSnapshot;
   quiz: Quiz;
@@ -261,6 +264,13 @@ export function QuizStage({
   trails?: readonly { from: Point; to: Point }[];
   // 光らせる選手を「ボールを持つ選手」として、黄色の太い輪で目立たせる（ティキタカ）。
   carrier?: boolean;
+  // 動きが終わってから、結果を見せて止める時間（秒）。0 なら すぐ done にする。
+  hold?: number;
+  // done のあとも、動きの最後の絵を出したままにする（ティキタカ：つぎの手の絵に そのまま つなぐ）。
+  keepLast?: boolean;
+  // グラウンドの右上に重ねる 短い知らせ（ティキタカ：「あいてが せまってくる！」）。
+  // 重ねるので、出たり消えたりしても グラウンドの大きさは かわらない。
+  badge?: string | null;
   marks?: QuizMarks | null;
   solved?: boolean; // ◎ で正解したら、光の輪の点滅を止める
 }) {
@@ -289,7 +299,10 @@ export function QuizStage({
         ? 'result'
         : 'play'
     : null;
-  const playing = step === 'play' || (step === 'result' && !reduce);
+  const playing =
+    step === 'play' ||
+    (step === 'result' && !reduce) ||
+    (step === 'done' && keepLast && !reduce);
   useEffect(() => onMotionStep?.(step), [step, onMotionStep]);
   // グラウンドの向き：答える前は欄の形（縦長なら縦向き）で決め、答えたあと（結果や動きを
   // 見せている間）は向きを変えない。結果の文で欄が低くなっても、グラウンドが回らないように。
@@ -485,8 +498,7 @@ export function QuizStage({
     );
     const ids = new Set(m.tracks.map((tr) => tr.id));
     // 見やすいよう、実際より ゆっくり（0.6倍）動かす。終わったら少し止めて結果を見せる。
-    const slow = 0.6,
-      hold = 1.4;
+    const slow = 0.6;
     let frame = 0;
     // はじめのフレームの時刻から数える（requestAnimationFrame の時刻を使う）。
     let started = -1;
@@ -685,6 +697,11 @@ export function QuizStage({
           >
             ➜
           </span>
+        </p>
+      )}
+      {badge && (
+        <p className="quiz-badge" role="status">
+          {badge}
         </p>
       )}
       {/* 動かせる選手（オフサイドは答える選手）を、ゆっくり点滅する光の輪で示す。 */}
