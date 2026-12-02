@@ -69,10 +69,13 @@ export function boundPosition(point: Point, view: Viewport): Point {
     ),
   };
 }
+// lift：選手の絵の中心が、立っている位置より画面で何 px 上か（ドット絵の選手。ボールは 0）。
+// 選手の絵は 足もとから lift×2 の高さまで。
 export function hitPiece(
   pieces: readonly BoardPiece[],
   point: Point,
   view: Viewport,
+  lift = 0,
 ): BoardPiece | undefined {
   // 48pxの操作範囲を確保し、重なる場合は中心がいちばん近いコマを選ぶ。
   let nearest: BoardPiece | undefined,
@@ -86,7 +89,10 @@ export function hitPiece(
       piece.y > view.bounds.bottom
     )
       continue;
-    const distance = Math.hypot(point.x - screen.x, point.y - screen.y);
+    // ドット絵の選手は、足もとから頭まで（縦の線）の どこを押しても つかめる。
+    const up = piece.kind === 'PLAYER' ? lift * 2 : 0;
+    const y = Math.min(screen.y, Math.max(screen.y - up, point.y));
+    const distance = Math.hypot(point.x - screen.x, point.y - y);
     if (distance <= nearestDistance) {
       nearest = piece;
       nearestDistance = distance;

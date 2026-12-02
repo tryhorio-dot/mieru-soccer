@@ -223,7 +223,8 @@ export function quizBoard(
     ...base,
     pitch: scene.pitch,
     formatId: scene.pitch.id,
-    appearance: scene.appearance,
+    // もんだい・ティキタカは、子どもが見る画面なので ドット絵の選手で描く。
+    appearance: { ...scene.appearance, players: 'PIXEL' },
     pieces,
     homeAttacksRight: scene.homeAttacksRight,
     viewMode: 'FULL',

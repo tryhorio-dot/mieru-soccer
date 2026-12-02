@@ -226,6 +226,10 @@ test('オフラインで設定を保存・再開し、保存失敗でも画面�
     .getByRole('combobox', { name: 'コマの大きさ', exact: true })
     .selectOption('L');
   await page.getByLabel('自チームの色', { exact: true }).fill('#008080');
+  // 選手の見た目：ドット絵の選手にも切りかえられる。
+  await page
+    .getByRole('combobox', { name: '選手の見た目', exact: true })
+    .selectOption('PIXEL');
   await page
     .getByRole('button', { name: 'ボードに戻る', exact: true })
     .first()
@@ -241,6 +245,9 @@ test('オフラインで設定を保存・再開し、保存失敗でも画面�
   await expect(page.getByLabel('自チームの色', { exact: true })).toHaveValue(
     '#008080',
   );
+  await expect(
+    page.getByRole('combobox', { name: '選手の見た目', exact: true }),
+  ).toHaveValue('PIXEL');
   await page
     .getByRole('button', { name: 'ボードに戻る', exact: true })
     .first()

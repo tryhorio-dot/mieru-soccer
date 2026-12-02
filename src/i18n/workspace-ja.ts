@@ -45,6 +45,8 @@ export const workspaceJa = {
     '保存データが消える場合に備えて、ときどきバックアップを作ってください。読み込みは既存の作品を残して追加します。',
   size: 'コマの大きさ',
   sizes: { S: '小', M: '中', L: '大' },
+  players: '選手の見た目',
+  playerStyles: { TOKEN: 'コマ（丸と四角）', PIXEL: 'ドット絵の選手' },
   homeColor: '自チームの色',
   awayColor: '相手チームの色',
   homeGkColor: '自チームのGKの色',

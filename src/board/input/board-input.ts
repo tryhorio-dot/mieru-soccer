@@ -28,6 +28,7 @@ import type { Viewport } from '../../domain/board/viewport';
 import type { Camera, Point } from '../../domain/board/model';
 import { movePiece } from '../../domain/board/model';
 import { playSound } from '../../sound/sound';
+import { spriteLift } from '../render/pixel-players';
 import { drawPitch, drawPieces } from '../render/board-renderer';
 import { BoardStore } from '../store';
 type Contact = { point: Point; type: string };
@@ -126,6 +127,7 @@ export class BoardInput {
         ),
         this.local(event),
         this.view,
+        this.lift(),
       );
       if (piece?.kind === 'PLAYER') {
         this.abortAll();
@@ -239,6 +241,13 @@ export class BoardInput {
     this.frame = 0;
     this.paintAll();
   };
+  // ドット絵の選手は、足もとより上に絵があるので、つかむ所を上にずらす。
+  private lift() {
+    const a = this.store.getSnapshot().appearance;
+    return a.players === 'PIXEL' && this.view
+      ? spriteLift(a.size, this.view.scale)
+      : 0;
+  }
   private paintAll() {
     if (!this.view) return;
     drawPitch(this.pitchContext, this.store.getSnapshot().pitch, this.view);
@@ -410,6 +419,7 @@ export class BoardInput {
       visiblePieces(snapshot.pieces, snapshot.overlays),
       point,
       this.view,
+      this.lift(),
     );
     const world = toWorld(point, this.view);
     if (this.ink.down(event, world, !!piece)) {

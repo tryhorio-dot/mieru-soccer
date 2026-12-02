@@ -24,6 +24,25 @@ export function AppearanceOptions({ store }: { store: BoardStore }) {
           ))}
         </select>
       </label>
+      {/* フリーボードは コマが標準。ドット絵の選手（もんだい・ティキタカと同じ）にも切りかえられる。 */}
+      <label>
+        {t.players}
+        <select
+          aria-label={t.players}
+          value={state.appearance.players ?? 'TOKEN'}
+          onChange={(e) => {
+            const players = e.target.value;
+            if (players === 'TOKEN' || players === 'PIXEL')
+              store.setAppearance({ players });
+          }}
+        >
+          {(['TOKEN', 'PIXEL'] as const).map((p) => (
+            <option key={p} value={p}>
+              {t.playerStyles[p]}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="appearance-colors">
         {(
           ['homeColor', 'awayColor', 'homeGkColor', 'awayGkColor'] as const

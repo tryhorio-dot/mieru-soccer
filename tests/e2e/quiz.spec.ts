@@ -22,13 +22,16 @@ async function openMaker(page: Page) {
   await click(page, '問題を作る・なおす');
 }
 // 光の輪の中心が、その選手の位置にあること（点滅で大きさが変わっても中心は同じ）。
+// ドット絵の選手は足もとから上に描くので、光の輪は 足もとの真上（絵の中心）にある。
 async function expectAt(locator: Locator, p: { x: number; y: number }) {
   await expect
     .poll(async () => {
       const box = await locator.boundingBox();
-      return box
-        ? Math.hypot(box.x + box.width / 2 - p.x, box.y + box.height / 2 - p.y)
-        : Infinity;
+      if (!box) return Infinity;
+      const dx = Math.abs(box.x + box.width / 2 - p.x),
+        up = p.y - (box.y + box.height / 2);
+      // 横は同じ、縦は足もとより 10〜40px 上。
+      return dx < 2 && up >= 10 && up <= 40 ? 0 : Math.max(dx, Math.abs(up));
     })
     .toBeLessThan(2);
 }

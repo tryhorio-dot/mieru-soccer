@@ -17,6 +17,7 @@ import {
 import { onPitch } from '../domain/board/overlays';
 import { renderBoard } from '../export/png';
 import { drawPieces } from '../board/render/board-renderer';
+import { spriteLift } from '../board/render/pixel-players';
 import type { Motion } from '../domain/quiz/motion';
 import { at, ballAt } from '../domain/quiz/motion';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
@@ -334,7 +335,11 @@ export function QuizStage({
         ? [quiz.rule.ownerId]
         : allowed;
   // 光の輪の半径：コマの大きさ（描画と同じ値）より少し外側。
-  const ring = { S: 12, M: 16, L: 21 }[quiz.scene.appearance.size] + 9;
+  // もんだい・ティキタカは ドット絵の選手。絵の中心は足もとより上にあるので、
+  // つかむ所・光の輪・キーボード用のボタンを その分 上にずらす。
+  const look = { ...quiz.scene.appearance, players: 'PIXEL' as const };
+  const lift = spriteLift(look.size, view.scale);
+  const ring = lift + 10;
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
       const r = entries[0].contentRect;
@@ -430,9 +435,11 @@ export function QuizStage({
     const slow = 0.6,
       hold = 1.4;
     let frame = 0;
-    const started = performance.now();
-    const draw = () => {
-      const t = ((performance.now() - started) / 1000) * slow;
+    // はじめのフレームの時刻から数える（requestAnimationFrame の時刻を使う）。
+    let started = -1;
+    const draw = (now: number) => {
+      if (started < 0) started = now;
+      const t = ((now - started) / 1000) * slow;
       const time = Math.min(t, m.duration);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       const moving = pieces
@@ -441,16 +448,7 @@ export function QuizStage({
           const keys = m.tracks.find((tr) => tr.id === p.id)!.keys;
           return { ...p, ...at(keys, time) };
         });
-      drawPieces(
-        ctx,
-        moving,
-        v,
-        '',
-        undefined,
-        true,
-        'NUMBER',
-        quiz.scene.appearance,
-      );
+      drawPieces(ctx, moving, v, '', undefined, true, 'NUMBER', look);
       // ボール：浮き玉は、地面の影と、高さのぶん上にずらした ボールで見せる。
       const b = ballAt(m, time);
       const s = toScreen(b, v);
@@ -550,7 +548,7 @@ export function QuizStage({
           }
           const start = local(event),
             world = toWorld(start, view);
-          const p = hitPiece(pieces, start, view);
+          const p = hitPiece(pieces, start, view, lift);
           // 動かせる選手をつかんだらドラッグ、それ以外はタップで答える（タップの問題のとき）。
           const grab = p && allowed.includes(p.id) ? p : null;
           if (!tapping && !grab) return;
@@ -649,7 +647,7 @@ export function QuizStage({
                 }
                 style={{
                   left: s.x,
-                  top: s.y,
+                  top: s.y - lift,
                   width: ring * 2,
                   height: ring * 2,
                 }}
@@ -666,7 +664,7 @@ export function QuizStage({
               <button
                 key={p.id}
                 className="board-piece-target"
-                style={{ left: s.x, top: s.y }}
+                style={{ left: s.x, top: s.y - lift }}
                 aria-label={pieceLabel(p, 'NUMBER')}
                 disabled={disabled}
                 onKeyDown={(event) => {

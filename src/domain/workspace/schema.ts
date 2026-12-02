@@ -166,6 +166,7 @@ const appearance = shape({
   awayColor: color,
   homeGkColor: color,
   awayGkColor: color,
+  players: optional(one('TOKEN', 'PIXEL')),
 });
 const drawing = shape({
   tool: one(
