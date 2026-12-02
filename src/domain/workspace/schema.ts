@@ -225,6 +225,12 @@ const quizRule: Check = (v) => {
       ownerId: str(100),
       playerId: str(100),
     })(v);
+  if (v.type === 'RUN_SPACE')
+    return shape({
+      type: one('RUN_SPACE'),
+      ownerId: str(100),
+      playerId: str(100),
+    })(v);
   if (v.type === 'DEFEND')
     return shape({
       type: one('DEFEND'),

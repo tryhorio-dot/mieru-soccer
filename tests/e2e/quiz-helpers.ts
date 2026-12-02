@@ -48,6 +48,7 @@ export const categoryNames: Record<QuizRule['type'], string> = {
   BLOCK_LANE: 'まもる',
   DEFEND: 'まもる',
   FIND_SPACE: 'スペース',
+  RUN_SPACE: 'スペース',
 };
 export async function chooseFormat(page: Page, id: FormatId) {
   await page.getByLabel('人数制', { exact: true }).selectOption(id);

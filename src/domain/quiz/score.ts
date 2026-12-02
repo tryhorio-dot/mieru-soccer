@@ -17,6 +17,8 @@ import {
   planPass,
   receiveCandidates,
   reachM,
+  runCandidates,
+  evaluateRun,
 } from './evaluate';
 import type { DefendEval, DefendModel } from './defend';
 import {
@@ -39,7 +41,8 @@ export function isScored(quiz: Quiz): boolean {
   return (
     quiz.rule.type === 'PASS_GIVE' ||
     quiz.rule.type === 'PASS_RECEIVE' ||
-    quiz.rule.type === 'DEFEND'
+    quiz.rule.type === 'DEFEND' ||
+    quiz.rule.type === 'RUN_SPACE'
   );
 }
 
@@ -103,6 +106,15 @@ function computeCandidates(quiz: Quiz, loft: boolean): Candidate[] {
       undefined,
       loft,
     );
+  if (rule.type === 'RUN_SPACE')
+    return runCandidates(
+      sceneOf(quiz),
+      rule.ownerId,
+      rule.playerId,
+      reachM(quiz.scene.pitch),
+      undefined,
+      loft,
+    );
   if (rule.type === 'DEFEND') {
     const m = modelOf(quiz, loft);
     return m
@@ -132,6 +144,15 @@ function evaluate(quiz: Quiz, answer: Point, loft: boolean): Candidate | null {
     );
   if (rule.type === 'PASS_RECEIVE')
     return evaluateReceive(
+      sceneOf(quiz),
+      rule.ownerId,
+      rule.playerId,
+      answer,
+      undefined,
+      loft,
+    );
+  if (rule.type === 'RUN_SPACE')
+    return evaluateRun(
       sceneOf(quiz),
       rule.ownerId,
       rule.playerId,
@@ -183,7 +204,9 @@ export function scoreAnswer(
       (a) => ({ ...a, ...grade<Candidate>(a, top) }) as AnyAlternative,
     ),
     heat:
-      rule.type === 'PASS_RECEIVE' || rule.type === 'DEFEND'
+      rule.type === 'PASS_RECEIVE' ||
+      rule.type === 'DEFEND' ||
+      rule.type === 'RUN_SPACE'
         ? candidates.map((c) => grade<Candidate>(c, top) as AnyGraded)
         : null,
   };
@@ -214,7 +237,8 @@ export function answerPoint(
   response: QuizResponse,
 ): Point | null {
   const { rule } = quiz;
-  if (rule.type === 'PASS_GIVE') return response.point ?? null;
+  if (rule.type === 'PASS_GIVE' || rule.type === 'RUN_SPACE')
+    return response.point ?? null;
   if (rule.type === 'PASS_RECEIVE' || rule.type === 'DEFEND') {
     const p = pieces.find((q) => q.id === rule.playerId);
     return p ? { x: p.x, y: p.y } : null;
@@ -249,6 +273,27 @@ export function answerMotion(
     return owner && receiver
       ? offsideMotion(owner, receiver, rule.to, rule.loft)
       : null;
+  }
+  if (rule.type === 'RUN_SPACE') {
+    // 走りこむ選手が その場所へ走り、出し手は 点が高いほうの パスの種類で出す。
+    const e = evaluateRun(
+      scene,
+      rule.ownerId,
+      rule.playerId,
+      answer,
+      undefined,
+      loft,
+    );
+    const plan = planPass(
+      scene,
+      rule.ownerId,
+      answer,
+      undefined,
+      undefined,
+      !!e?.loft,
+      rule.playerId,
+    );
+    return plan ? passMotion(scene, plan) : null;
   }
   if (rule.type === 'PASS_GIVE') {
     const plan = planPass(

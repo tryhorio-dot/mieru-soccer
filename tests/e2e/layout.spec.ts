@@ -49,7 +49,7 @@ for (const size of [
       ['パスを うける', 'パスをもらえる場所はどこ？'],
       ['オフサイド', 'この パスで オフサイドに なる？'],
       ['まもる', 'どこで まもると いい？'],
-      ['スペース', '空いている スペースは どこ？'],
+      ['スペース', 'どこに はしりこむ？'],
     ]) {
       await inside(page, page.locator('.quiz-category').last());
       await page
@@ -71,7 +71,7 @@ for (const size of [
           .getByRole('button', { name: 'オフサイドに なる', exact: true })
           .click();
       else if (
-        title === '空いている スペースは どこ？' ||
+        title === 'どこに はしりこむ？' ||
         title === 'どこに パスを だす？'
       ) {
         await page.locator('.quiz-stage canvas.quiz-board').focus();
@@ -106,7 +106,8 @@ for (const size of [
       if (
         !category.startsWith('パスを') &&
         category !== 'まもる' &&
-        category !== 'オフサイド'
+        category !== 'オフサイド' &&
+        category !== 'スペース'
       )
         await expect
           .poll(() =>

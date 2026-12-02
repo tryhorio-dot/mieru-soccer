@@ -31,7 +31,9 @@ export type QuizRule =
       to: Point;
       loft: boolean;
     }
-  | { type: 'FIND_SPACE'; teamId: TeamId; minDistanceM: number };
+  | { type: 'FIND_SPACE'; teamId: TeamId; minDistanceM: number }
+  // スペース（採点つき）：playerId が どこに走りこむと、ownerId からパスを受けられるか。
+  | { type: 'RUN_SPACE'; ownerId: string; playerId: string };
 export interface Quiz {
   id: string;
   question: string;
@@ -111,6 +113,7 @@ export function validQuiz(quiz: Quiz): boolean {
   if (!owner || owner.id === player.id) return false;
   if (rule.type === 'PASS_RECEIVE') return owner.teamId === player.teamId;
   if (rule.type === 'DEFEND') return owner.teamId !== player.teamId;
+  if (rule.type === 'RUN_SPACE') return owner.teamId === player.teamId;
   const target = find(rule.targetId);
   return (
     !!target &&
@@ -127,7 +130,12 @@ export function judgeQuiz(
   if (!validQuiz(quiz)) return false;
   const { rule, scene } = quiz;
   // パスを だす・まもる（DEFEND）は点数で採点する（score.ts の isCorrect を使う）。
-  if (rule.type === 'PASS_GIVE' || rule.type === 'DEFEND') return false;
+  if (
+    rule.type === 'PASS_GIVE' ||
+    rule.type === 'DEFEND' ||
+    rule.type === 'RUN_SPACE'
+  )
+    return false;
   // 解答側から固定コマを書き換えても、判定には採用しない。
   const allowed = movableIds(quiz);
   const actual = scene.pieces.map((p) => {
@@ -250,7 +258,7 @@ export const quizTypes = [
   'PASS_RECEIVE',
   'OFFSIDE_PASS',
   'DEFEND',
-  'FIND_SPACE',
+  'RUN_SPACE',
 ] as const satisfies readonly QuizRule['type'][];
 // 解く子どもの立場：どちらのチームとして考えるか、どちらが攻めているか。
 // - パス：動かす選手のチームで、攻める
@@ -275,7 +283,7 @@ export function quizTeams(quiz: Quiz): QuizTeams | null {
   if (!subject) return null;
   if (rule.type === 'IS_OFFSIDE' || rule.type === 'OFFSIDE_PASS')
     return { you: null, role: 'JUDGE', attacking: subject };
-  if (rule.type === 'PASS_RECEIVE')
+  if (rule.type === 'PASS_RECEIVE' || rule.type === 'RUN_SPACE')
     return { you: subject, role: 'ATTACK', attacking: subject };
   // まもる（BLOCK_LANE・DEFEND）：攻めているのはボールを持つチーム。
   const owner = team(rule.ownerId);

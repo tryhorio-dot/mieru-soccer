@@ -37,7 +37,7 @@ test('ホームで「フリーボード」と「もんだい」を選べ、も�
     ['パスを うける', 'PASS_RECEIVE'],
     ['オフサイド', 'OFFSIDE_PASS'],
     ['まもる', 'DEFEND'],
-    ['スペース', 'FIND_SPACE'],
+    ['スペース', 'RUN_SPACE'],
   ]) {
     await category(page, name);
     await expect(page.locator('.quiz-playing-page')).toHaveAttribute(

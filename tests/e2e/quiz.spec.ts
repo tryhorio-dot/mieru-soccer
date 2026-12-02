@@ -266,29 +266,41 @@ test('フリーボードで作った「どこを守る？」は、これまで�
 });
 test.describe('タッチ画面', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  test('空きスペースはタップして陣地を確かめ、何度でも答えられる', async ({
+  test('スペースは走りこむ場所をタップし、相手の守備範囲とマップで確かめる', async ({
     page,
   }) => {
-    const quiz = await startQuiz(page, 'FIND_SPACE', 'F5S');
-    if (quiz.rule.type !== 'FIND_SPACE') throw new Error('種類が違います');
-    // 相手の選手の上は、相手のほうが近いので正解にならない。
-    const teamId = quiz.rule.teamId;
+    const quiz = await startQuiz(page, 'RUN_SPACE', 'F8');
+    if (quiz.rule.type !== 'RUN_SPACE') throw new Error('種類が違います');
     await expect(page.locator('.quiz-team')).toHaveText(
-      teamId === 'HOME' ? 'きみは あおチーム' : 'きみは あかチーム',
+      'きみは あおチーム（せめる）',
     );
+    await expect(page.locator('.quiz-prompt')).toContainText('はしりこむ選手');
     // スマホ縦はグラウンドが回転するので、矢印も縦を向く。
     expect(
       Math.abs(Math.abs(await arrowAngle(page)) - Math.PI / 2),
     ).toBeLessThan(1e-3);
-    const rival = quiz.scene.pieces.find(
-      (p) => p.kind === 'PLAYER' && p.teamId !== teamId,
-    )!;
-    let p = await screenPoint(page, quiz, rival);
+    // 走りこむ選手に光の輪が付く。
+    await expectAt(
+      page.locator('.quiz-highlight'),
+      await screenPoint(page, quiz, piece(quiz, quiz.rule.playerId)),
+    );
+    // その場で待つのは ◎ ではない。
+    const runner = piece(quiz, quiz.rule.playerId);
+    let p = await screenPoint(page, quiz, runner);
     await page.touchscreen.tap(p.x, p.y);
-    await expect(status(page)).toContainText('おしい！');
+    await expect(page.locator('.quiz-explain')).not.toContainText('◎');
+    // ◎ の場所へ走りこむ。相手の守備範囲の円と、動きを見せる。
+    const before = await snapshot(page);
     p = await screenPoint(page, quiz, findSolution(quiz)!);
     await page.touchscreen.tap(p.x, p.y);
     await expect(status(page)).toHaveText('やったね！');
+    await expect(page.locator('.quiz-stage')).toHaveAttribute(
+      'data-motion',
+      'done',
+      { timeout: 15000 },
+    );
+    await expect.poll(() => snapshot(page)).not.toBe(before);
+    await page.getByLabel('いい ばしょ マップ').check();
     await expect(page.locator('.quiz-session')).toBeInViewport();
     await page.screenshot({ path: 'test-results/quiz-touch.png' });
   });

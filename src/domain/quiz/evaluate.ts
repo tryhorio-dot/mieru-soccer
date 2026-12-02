@@ -55,6 +55,9 @@ export const receiveWeights: Weights = {
   room: 0.2,
 };
 
+// スペース（走りこむ）：とおる かくりつ（相手より先に着けるか）を重く、前に進む価値も見る。
+export const runWeights: Weights = { safety: 0.45, progress: 0.35, room: 0.2 };
+
 export interface Scene {
   pitch: PitchFormat;
   pieces: readonly BoardPiece[];
@@ -230,12 +233,18 @@ export function planPass(
   ph: Physics = kidPhysics,
   offsideIds?: readonly string[],
   loft = false, // 浮き玉（フワッと）。とどかない・近すぎる浮き玉は null
+  receiverId?: string, // 受け手を決めておく（スペース：走りこむ選手が受ける）
 ): PassPlan | null {
   const all = players(scene);
   const owner = all.find((p) => p.id === ownerId);
   if (!owner?.teamId) return null;
   const team = owner.teamId;
-  const mates = all.filter((p) => p.teamId === team && p.id !== owner.id);
+  const mates = all.filter(
+    (p) =>
+      p.teamId === team &&
+      p.id !== owner.id &&
+      (!receiverId || p.id === receiverId),
+  );
   if (!mates.length) return null;
   const nearMate = mates
     .map((m) => ({ m, d: dist(m, target) }))
@@ -324,8 +333,17 @@ export function evaluatePass(
   weights: Weights,
   ph: Physics = kidPhysics,
   loft = false,
+  receiverId?: string,
 ): PassEval | null {
-  const plan = planPass(scene, ownerId, target, ph, undefined, loft);
+  const plan = planPass(
+    scene,
+    ownerId,
+    target,
+    ph,
+    undefined,
+    loft,
+    receiverId,
+  );
   if (!plan) return null;
   const team = players(scene).find((p) => p.id === ownerId)?.teamId;
   const opponents = players(scene).filter((p) => p.teamId !== team);
@@ -466,6 +484,54 @@ export function evaluateReceive(
       best = e;
   }
   return best;
+}
+
+// スペース：走りこむ選手 runnerId が p へ走り、そこへ ownerId がパスを出す（スルーパス）。
+// 走る時間・相手が着く時間・パスの通り道は、パスの評価と同じ計算。受け手は走りこむ選手に決める。
+export function evaluateRun(
+  scene: Scene,
+  ownerId: string,
+  runnerId: string,
+  p: Point,
+  ph: Physics = kidPhysics,
+  loft = false,
+): PassEval | null {
+  let best: PassEval | null = null;
+  for (const l of loft ? [false, true] : [false]) {
+    const e = evaluatePass(scene, ownerId, p, runWeights, ph, l, runnerId);
+    if (e && (!best || e.score > best.score)) best = e;
+  }
+  return best;
+}
+// スペース：走りこむ選手が届く範囲の、格子状の場所。
+export function runCandidates(
+  scene: Scene,
+  ownerId: string,
+  runnerId: string,
+  reachM: number,
+  ph: Physics = kidPhysics,
+  loft = false,
+): PassEval[] {
+  const start = scene.pieces.find((p) => p.id === runnerId);
+  if (!start?.teamId) return [];
+  const sign = attacksRight(start.teamId, scene.homeAttacksRight) ? 1 : -1;
+  const others = scene.pieces.filter(
+    (p) => p.kind === 'PLAYER' && p.id !== runnerId,
+  );
+  const out: PassEval[] = [];
+  const step = gridStepM(reachM);
+  for (let dx = -reachM; dx <= reachM + 1e-9; dx += step)
+    for (let dy = -reachM; dy <= reachM + 1e-9; dy += step) {
+      if (dx * dx + dy * dy > reachM * reachM + 1e-6) continue;
+      // 走りこむ先は、横か前（うしろへは 2m まで）。
+      if (sign * dx < -2) continue;
+      const p = { x: start.x + dx, y: start.y + dy };
+      if (!onPitch(p, scene.pitch) || others.some((o) => dist(o, p) < 2))
+        continue;
+      const e = evaluateRun(scene, ownerId, runnerId, p, ph, loft);
+      if (e) out.push(e);
+    }
+  return out;
 }
 
 // 「ほかの こたえ」：性格のちがう選択肢を最大3つ選ぶ。

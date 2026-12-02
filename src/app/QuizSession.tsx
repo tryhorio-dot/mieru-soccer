@@ -54,6 +54,7 @@ export function QuizSession({
   const usesLoft =
     quiz.rule.type === 'PASS_GIVE' ||
     quiz.rule.type === 'PASS_RECEIVE' ||
+    quiz.rule.type === 'RUN_SPACE' ||
     quiz.rule.type === 'DEFEND';
   // 答えたあとの動き（アニメーション）。key を変えると最初から再生する。
   const [motion, setMotion] = useState<{ m: Motion; key: number } | null>(null);
@@ -138,7 +139,9 @@ export function QuizSession({
   const marked = quiz.scene.pieces.filter(
     (p) =>
       movableIds(quiz).includes(p.id) ||
-      ((quiz.rule.type === 'IS_OFFSIDE' || quiz.rule.type === 'OFFSIDE_PASS') &&
+      ((quiz.rule.type === 'IS_OFFSIDE' ||
+        quiz.rule.type === 'OFFSIDE_PASS' ||
+        quiz.rule.type === 'RUN_SPACE') &&
         p.id === quiz.rule.playerId),
   );
   // まもる問題は、どのパスをふさぐのかを言葉で示す（線はほかの味方にも出るため）。
@@ -192,9 +195,11 @@ export function QuizSession({
               ? t.subject
               : quiz.rule.type === 'OFFSIDE_PASS'
                 ? t.receiver
-                : quiz.rule.type === 'PASS_GIVE'
-                  ? t.passer
-                  : t.moveMark}
+                : quiz.rule.type === 'RUN_SPACE'
+                  ? t.runner
+                  : quiz.rule.type === 'PASS_GIVE'
+                    ? t.passer
+                    : t.moveMark}
             {marked.map((p) => pieceLabel(p, 'NUMBER')).join('、')}
           </p>
         )}
@@ -211,13 +216,15 @@ export function QuizSession({
             ? t.offsideNote
             : quiz.rule.type === 'OFFSIDE_PASS'
               ? t.offsidePassNote
-              : quiz.rule.type === 'FIND_SPACE'
-                ? t.tap(
-                    quiz.rule.teamId === 'HOME' ? boardJa.home : boardJa.away,
-                  )
-                : quiz.rule.type === 'PASS_GIVE'
-                  ? t.give
-                  : t.instruction}
+              : quiz.rule.type === 'RUN_SPACE'
+                ? t.run
+                : quiz.rule.type === 'FIND_SPACE'
+                  ? t.tap(
+                      quiz.rule.teamId === 'HOME' ? boardJa.home : boardJa.away,
+                    )
+                  : quiz.rule.type === 'PASS_GIVE'
+                    ? t.give
+                    : t.instruction}
         </p>
         {/* パスの種類：パスを だす は えらぶ、パスを うける・まもる は 浮き玉を使うかどうか。 */}
         {usesLoft &&
@@ -320,6 +327,7 @@ export function QuizSession({
             </>
           ) : (
             quiz.rule.type !== 'FIND_SPACE' &&
+            quiz.rule.type !== 'RUN_SPACE' &&
             quiz.rule.type !== 'PASS_GIVE' && (
               <button
                 data-sound="none"

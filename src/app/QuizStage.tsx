@@ -198,6 +198,32 @@ function drawOffsidePass(
   arrow(ctx, toScreen(owner, view), to, '#ffffff', rule.loft, false);
 }
 
+// 相手の守備範囲の円（半径 4m。反応のあと約1秒で行ける範囲）。
+const coverRadiusM = 4;
+function drawCover(
+  ctx: CanvasRenderingContext2D,
+  quiz: Quiz,
+  view: ReturnType<typeof createViewport>,
+) {
+  const rule = quiz.rule;
+  if (rule.type !== 'RUN_SPACE') return;
+  const team = quiz.scene.pieces.find((p) => p.id === rule.playerId)?.teamId;
+  ctx.save();
+  for (const p of quiz.scene.pieces) {
+    if (p.kind !== 'PLAYER' || !p.teamId || p.teamId === team) continue;
+    const s = toScreen(p, view);
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, coverRadiusM * view.scale, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(197, 59, 59, 0.16)';
+    ctx.fill();
+    ctx.setLineDash([6, 5]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 235, 235, 0.85)';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function QuizStage({
   base,
   quiz,
@@ -227,7 +253,9 @@ export function QuizStage({
 }) {
   // タップで答える問題（空きスペース・パスを だす）。
   const tapping =
-    quiz.rule.type === 'FIND_SPACE' || quiz.rule.type === 'PASS_GIVE';
+    quiz.rule.type === 'FIND_SPACE' ||
+    quiz.rule.type === 'PASS_GIVE' ||
+    quiz.rule.type === 'RUN_SPACE';
   const canvas = useRef<HTMLCanvasElement>(null),
     host = useRef<HTMLDivElement>(null),
     overlay = useRef<HTMLCanvasElement>(null);
@@ -292,7 +320,9 @@ export function QuizStage({
     : null;
   // 光らせる選手：オフサイドは答える選手、パスを だす はボールを持つ選手。
   const marked =
-    quiz.rule.type === 'IS_OFFSIDE' || quiz.rule.type === 'OFFSIDE_PASS'
+    quiz.rule.type === 'IS_OFFSIDE' ||
+    quiz.rule.type === 'OFFSIDE_PASS' ||
+    quiz.rule.type === 'RUN_SPACE'
       ? [quiz.rule.playerId]
       : quiz.rule.type === 'PASS_GIVE'
         ? [quiz.rule.ownerId]
@@ -342,6 +372,8 @@ export function QuizStage({
     // オフサイド（パスつき）：ボールの通り道と、受ける選手の走る道を描く（再生中は描かない）。
     if (quiz.rule.type === 'OFFSIDE_PASS' && !playing)
       drawOffsidePass(ctx, quiz, v);
+    // スペース：答えたあと、相手の守備範囲（パスが届くまでに相手が行ける範囲）を円で重ねる。
+    if (quiz.rule.type === 'RUN_SPACE' && reveal) drawCover(ctx, quiz, v);
     // 動きの再生中は、矢印は隠す（いい ばしょ マップの色は出す）。
     if (marks) drawMarks(ctx, playing ? { ...marks, lines: [] } : marks, v);
     if (quiz.rule.type === 'FIND_SPACE') {
@@ -526,6 +558,11 @@ export function QuizStage({
             answer({ point: p });
           }
           drag.current = null;
+        }}
+        // タッチのあと、ブラウザが遅れて送る「クリック」を止める。答えると下の欄が広がって
+        // グラウンドが縮むため、そのクリックが「もういちど」などのボタンに当たってしまう。
+        onTouchEnd={(event) => {
+          if (event.cancelable) event.preventDefault();
         }}
         onPointerCancel={(event) => {
           contacts.current.delete(event.pointerId);

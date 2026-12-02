@@ -155,7 +155,8 @@ export function QuizControls({ store }: { store: BoardStore }) {
                     ([id]) =>
                       id !== 'PASS_GIVE' &&
                       id !== 'DEFEND' &&
-                      id !== 'OFFSIDE_PASS',
+                      id !== 'OFFSIDE_PASS' &&
+                      id !== 'RUN_SPACE',
                   )
                   .map(([id, label]) => (
                     <option key={id} value={id}>

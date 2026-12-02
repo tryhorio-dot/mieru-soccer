@@ -50,6 +50,8 @@ export const quizJa = {
     '味方がパスを出す瞬間の位置を考えよう。位置にいるだけでは反則にならないよ。プレーに関わるかどうかも大切だよ。',
   subject: '答える選手：',
   receiver: 'パスを うける選手：',
+  runner: 'はしりこむ選手：',
+  run: 'ひかる せんしゅが、どこに はしりこむと パスを もらえるかな？ はしりこむ ばしょを タップしてね。',
   offsidePassNote:
     '白い やじるしが ボールの とおりみち、てんせんが うける ひとの はしる みちだよ。パスを だす しゅんかんの いちで かんがえよう。',
   become: 'なる',
@@ -89,6 +91,7 @@ export const quizJa = {
   loft: 'フワッと',
   loftAllowedReceive: 'フワッと（うきだま）の パスも つかう',
   loftAllowedDefend: 'あいても フワッと（うきだま）の パスを つかう',
+  cover: 'あいての しゅびはんい',
   loftTag: 'フワッと',
   // 答えたあとの動き
   motionPass: 'とおった！',
@@ -181,6 +184,7 @@ export const quizJa = {
     BLOCK_LANE: 'どこを守る？',
     DEFEND: 'どこで まもると いい？',
     FIND_SPACE: '空いているスペースはどこ？',
+    RUN_SPACE: 'どこに はしりこむ？',
   },
   hints: {
     PASS_GIVE: 'まえに すすめて、あいてに とられにくい パスを さがそう。',
@@ -194,6 +198,8 @@ export const quizJa = {
       'ボールを もつ あいてと、とおされると こわい パスを みよう。うごいた うしろも わすれずに。',
     FIND_SPACE:
       'じぶんのチームが ちかくて、あいてが とおい ばしょを さがそう。',
+    RUN_SPACE:
+      'あいてより さきに つける、パスが とおる、まえに すすめる ばしょを さがそう。',
   },
   spaceQuestion: (team: string) =>
     team + 'チームの 空いている スペースは どこ？',
@@ -234,6 +240,10 @@ export const quizJa = {
     DEFEND: {
       name: 'まもる',
       detail: 'いちばん いい まもる ばしょは どこかな？',
+    },
+    RUN_SPACE: {
+      name: 'スペース',
+      detail: 'どこに はしりこむと いいかな？',
     },
     FIND_SPACE: {
       name: 'スペース',

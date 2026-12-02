@@ -201,7 +201,8 @@ export function findSolution(quiz: Quiz): Point | null {
   if (
     rule.type === 'PASS_GIVE' ||
     rule.type === 'PASS_RECEIVE' ||
-    rule.type === 'DEFEND'
+    rule.type === 'DEFEND' ||
+    rule.type === 'RUN_SPACE'
   )
     return scoredSolution(quiz)?.point ?? null;
   if (rule.type === 'FIND_SPACE') {
@@ -531,7 +532,9 @@ function scoredSolution(
   const top = topScore(candidates);
   if (top <= 0) return null;
   const start =
-    rule.type === 'PASS_RECEIVE' || rule.type === 'DEFEND'
+    rule.type === 'PASS_RECEIVE' ||
+    rule.type === 'DEFEND' ||
+    rule.type === 'RUN_SPACE'
       ? quiz.scene.pieces.find((p) => p.id === rule.playerId)
       : undefined;
   const great = candidates
@@ -742,6 +745,58 @@ function offsidePass(
 const piece = (ps: readonly BoardPiece[], id: string) =>
   ps.find((p) => p.id === id)!;
 
+// スペース（採点つき）：相手の近くにいる味方が、どこに走りこむとパスを受けられるか。
+// 設計は docs/quiz-scoring-design.md「4.5」。
+function runSpace(
+  setup: QuizSetup,
+  rng: Rng,
+  id: string,
+  text: QuizText,
+): Quiz | null {
+  const { pitch } = setup;
+  const gap = minGapM(pitch);
+  const base = randomScene(setup, rng);
+  if (!spaced(base, pitch)) return null;
+  const home = field(base, 'HOME');
+  const owners = home.filter((p) => p.x < pitch.lengthM * 0.7);
+  if (!owners.length) return null;
+  const owner = pick(rng, owners);
+  const away = field(base, 'AWAY');
+  // 走りこむ選手：出し手より前にいて、相手のすぐ近く（マークされている）味方。
+  // いま オフサイドの位置にいる選手は、どこへ走っても パスを受けられないので選ばない。
+  const offsideNow =
+    offsideLines(withBall(base, owner, pitch), pitch, true, false).find(
+      (l) => l.attackingTeam === 'HOME',
+    )?.offsideIds ?? [];
+  const runners = home.filter(
+    (p) =>
+      p.id !== owner.id &&
+      !offsideNow.includes(p.id) &&
+      p.x > owner.x &&
+      Math.min(Infinity, ...away.map((a) => dist(a, p))) <= gap * 1.6,
+  );
+  // 合う選手が見つかるまで、同じ場面の ほかの選手も試す。
+  for (let left = runners.length; left > 0; left--) {
+    const runner = runners.splice(Math.floor(rng() * left), 1)[0];
+    const quiz = build(
+      setup,
+      id,
+      withBall(base, owner, pitch),
+      { type: 'RUN_SPACE', ownerId: owner.id, playerId: runner.id },
+      text,
+    );
+    const candidates = quizCandidates(quiz);
+    if (topScore(candidates) < 0.4) continue;
+    // その場で待つ（足もとのパス）が ◎ にならない場面だけ出す（走りこむほうが良い）。
+    const stay = rateAnswer(quiz, runner, candidates);
+    if (stay && stay.points >= 85) continue;
+    const passes = candidates.filter((c) => !isDefendEval(c)) as PassEval[];
+    if (alternatives(passes).filter((a) => a.points >= 60).length < 2) continue;
+    if (scoredSolution(quiz, candidates)) return quiz;
+  }
+  return null;
+}
+
 function findSpace(
   setup: QuizSetup,
   rng: Rng,
@@ -785,6 +840,7 @@ export function generateQuiz(
     IS_OFFSIDE: isOffside,
     OFFSIDE_PASS: offsidePass,
     FIND_SPACE: findSpace,
+    RUN_SPACE: runSpace,
   }[type];
   const rng = seededRng(seed);
   // パスを だす の 3回に1回は「フワッと なら通る」場面。seed ごとに決め、作り直しても変えない。

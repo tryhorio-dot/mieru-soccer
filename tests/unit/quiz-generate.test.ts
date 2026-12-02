@@ -41,7 +41,12 @@ for (const formatId of quizFormatIds) {
         expect(generateQuiz('IS_OFFSIDE', setup, 1, quizText)).toBeNull();
     });
     // BLOCK_LANE（線をふさぐ）は、もんだいモードのカードからは外したが、作る関数は残している。
-    for (const type of [...quizTypes, 'BLOCK_LANE', 'IS_OFFSIDE'] as const) {
+    for (const type of [
+      ...quizTypes,
+      'BLOCK_LANE',
+      'IS_OFFSIDE',
+      'FIND_SPACE',
+    ] as const) {
       if (!canGenerate(type, setup.pitch)) continue;
       it(type + '：ほぼ必ず作れ、正しく、解けて、はじめは正解でない', () => {
         let made = 0,
@@ -69,6 +74,27 @@ for (const formatId of quizFormatIds) {
           if (type === 'FIND_SPACE') {
             const point = findSolution(quiz)!;
             expect(judgeQuiz(quiz, quiz.scene.pieces, { point })).toBe(true);
+            continue;
+          }
+          if (type === 'RUN_SPACE') {
+            // スペース：走りこむ場所をタップして答える。その場で待つのは ◎ でない。
+            if (quiz.rule.type !== 'RUN_SPACE') throw new Error('種類');
+            const runnerId = quiz.rule.playerId;
+            const runner = quiz.scene.pieces.find((p) => p.id === runnerId)!;
+            const { point } = findAnswer(quiz)!;
+            expect(isCorrect(quiz, quiz.scene.pieces, { point })).toBe(true);
+            expect(
+              isCorrect(quiz, quiz.scene.pieces, {
+                point: { x: runner.x, y: runner.y },
+              }),
+            ).toBe(false);
+            expect(
+              Math.hypot(point.x - runner.x, point.y - runner.y),
+            ).toBeGreaterThanOrEqual(2);
+            const result = scoreAnswer(quiz, point)!;
+            expect(
+              result.alternatives.filter((a) => a.points >= 60).length,
+            ).toBeGreaterThanOrEqual(2);
             continue;
           }
           if (type === 'PASS_GIVE') {
