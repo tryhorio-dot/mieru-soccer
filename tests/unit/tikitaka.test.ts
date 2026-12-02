@@ -3,6 +3,8 @@ import type { BoardPiece } from '../../src/domain/board/model';
 import { onPitch } from '../../src/domain/board/overlays';
 import { quizSetup } from '../../src/data/quiz-setup';
 import {
+  approachAt,
+  approachMs,
   inChance,
   maxPasses,
   movableIds,
@@ -31,6 +33,7 @@ const game = (pieces: BoardPiece[], ownerId: string): Game => ({
   passes: 0,
   status: 'PLAY',
   turns: [],
+  approach: {},
 });
 
 describe('ティキタカ・モード', () => {
@@ -47,7 +50,7 @@ describe('ティキタカ・モード', () => {
       ids.every((id) => a.pieces.find((p) => p.id === id)!.role !== 'GK'),
     ).toBe(true);
   });
-  it('とおる パスは、受けた選手がボールを持ち、相手が動く', () => {
+  it('とおる パスは、受けた選手がボールを持つ。相手は いったん止まり、考えている間に だんだん迫る', () => {
     const g = game(
       [
         player('a', 'HOME', 20, 25),
@@ -63,15 +66,27 @@ describe('ティキタカ・モード', () => {
     expect(r.next.passes).toBe(1);
     expect(r.next.status).toBe('PLAY');
     expect(r.motion?.outcome).toBe('PASS');
-    // 相手は動く（グラウンドの中）
-    const moved = r.next.pieces.filter(
-      (p) =>
-        p.teamId === 'AWAY' &&
-        p.role !== 'GK' &&
-        g.pieces.find((q) => q.id === p.id)!.x !== p.x,
+    // パスが止まった直後は、相手は動いていない。
+    const away = (ps: readonly BoardPiece[]) =>
+      ps.filter((p) => p.teamId === 'AWAY' && p.role !== 'GK');
+    expect(away(r.next.pieces)).toEqual(away(g.pieces));
+    // 迫る先がある。1秒で 1.5m ずつ近づき、いつかは着く（グラウンドの中）。
+    const ids = Object.keys(r.next.approach);
+    expect(ids.length).toBeGreaterThan(0);
+    const id = ids[0];
+    const start = r.next.pieces.find((p) => p.id === id)!;
+    const to = r.next.approach[id];
+    const at1 = approachAt(r.next, 1).find((p) => p.id === id)!;
+    expect(Math.hypot(at1.x - start.x, at1.y - start.y)).toBeCloseTo(
+      Math.min(approachMs, Math.hypot(to.x - start.x, to.y - start.y)),
     );
-    expect(moved.length).toBeGreaterThan(0);
-    expect(r.next.pieces.every((p) => onPitch(p, pitch))).toBe(true);
+    const late = approachAt(r.next, 60);
+    expect(late.find((p) => p.id === id)).toMatchObject(to);
+    expect(late.every((p) => onPitch(p, pitch))).toBe(true);
+    // あおの選手は迫ってこない。
+    expect(late.filter((p) => p.teamId === 'HOME')).toEqual(
+      r.next.pieces.filter((p) => p.teamId === 'HOME'),
+    );
   });
   it('通り道に相手がいる コロコロ は とられて終わり', () => {
     const g = game(

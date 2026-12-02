@@ -46,6 +46,43 @@ export interface Game {
   passes: number; // つながったパスの本数
   status: Status;
   turns: Turn[];
+  // 相手が この手のあいだに 迫っていく先（守る位置）。パスが止まったら相手もいったん止まり、
+  // つぎのパスを考えているあいだに、ここへ だんだん近づく（approachAt）。
+  approach: Record<string, Point>;
+}
+
+// 相手が迫る速さ（m/秒。考えている時間に対して）。試しながら調整する値。
+export const approachMs = 1.5;
+
+// 考えはじめてから elapsedS 秒たったときの、全員の位置（相手だけが迫ってくる）。
+export function approachAt(
+  g: Pick<Game, 'pieces' | 'approach'>,
+  elapsedS: number,
+): BoardPiece[] {
+  const step = Math.max(0, elapsedS) * approachMs;
+  return g.pieces.map((p) => {
+    const to = g.approach[p.id];
+    if (!to) return p;
+    const d = dist(p, to);
+    if (d < 1e-6) return p;
+    const u = Math.min(1, step / d);
+    return { ...p, x: p.x + (to.x - p.x) * u, y: p.y + (to.y - p.y) * u };
+  });
+}
+// 相手の迫る先を決める（守る位置。動ける距離は respond と同じ）。
+function approachOf(
+  pieces: readonly BoardPiece[],
+  ownerId: string,
+  pitch: PitchFormat,
+): Record<string, Point> {
+  const target = respond(pieces, ownerId, pitch);
+  const out: Record<string, Point> = {};
+  for (const p of target) {
+    const before = pieces.find((q) => q.id === p.id);
+    if (before && p.teamId === 'AWAY' && dist(before, p) > 1e-6)
+      out[p.id] = { x: p.x, y: p.y };
+  }
+  return out;
 }
 
 // 1回のプレーの、いちばん多いパスの数（いつまでも終わらないことがないように）。
@@ -88,13 +125,15 @@ export function newGame(setup: QuizSetup, seed: number): Game | null {
     );
     if (!owners.length) continue;
     const owner = owners[Math.floor(rng() * owners.length)];
+    const pieces = withBall(base, owner, setup.pitch);
     return {
       pitch: setup.pitch,
-      pieces: withBall(base, owner, setup.pitch),
+      pieces,
       ownerId: owner.id,
       passes: 0,
       status: 'PLAY',
       turns: [],
+      approach: approachOf(pieces, owner.id, setup.pitch),
     };
   }
   return null;
@@ -116,10 +155,16 @@ export function pass(
 ): { turn: Turn; motion: Motion | null; next: Game } {
   const now = { ...g, pieces };
   const scene = sceneOf(now);
+  // 子どもが動かした味方（相手は迫ってきて動いているので数えない）。
   const movedId =
     pieces.find((p) => {
       const before = g.pieces.find((q) => q.id === p.id);
-      return before && p.kind === 'PLAYER' && dist(before, p) > 1e-6;
+      return (
+        before &&
+        p.kind === 'PLAYER' &&
+        p.teamId === 'HOME' &&
+        dist(before, p) > 1e-6
+      );
     })?.id ?? null;
   const plan = planPass(scene, g.ownerId, target, ph, undefined, loft);
   const e = evaluatePass(scene, g.ownerId, target, giveWeights, ph, loft);
@@ -180,7 +225,7 @@ export function pass(
   );
   const receiver = after.find((p) => p.id === plan.receiverId)!;
   after = withBall(after, receiver, g.pitch);
-  after = respond(after, receiver.id, g.pitch);
+  // 相手は、パスが止まったところで いったん止まる（つぎの手で だんだん迫る）。
   const passes = g.passes + 1;
   return {
     turn,
@@ -188,6 +233,7 @@ export function pass(
     next: {
       ...now,
       pieces: after,
+      approach: approachOf(after, receiver.id, g.pitch),
       ownerId: receiver.id,
       passes,
       status: inChance(plan.to, g.pitch)

@@ -548,7 +548,14 @@ export function QuizStage({
           }
           const start = local(event),
             world = toWorld(start, view);
-          const p = hitPiece(pieces, start, view, lift);
+          // 動かせる選手を優先してつかむ（相手が すぐそばに いても、味方をつかめるように）。
+          const p =
+            hitPiece(
+              pieces.filter((q) => allowed.includes(q.id)),
+              start,
+              view,
+              lift,
+            ) ?? hitPiece(pieces, start, view, lift);
           // 動かせる選手をつかんだらドラッグ、それ以外はタップで答える（タップの問題のとき）。
           const grab = p && allowed.includes(p.id) ? p : null;
           if (!tapping && !grab) return;

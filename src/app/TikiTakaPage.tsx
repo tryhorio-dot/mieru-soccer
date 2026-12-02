@@ -1,4 +1,10 @@
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { BoardStore } from '../board/store';
 import type { BoardPiece, FormatId } from '../domain/board/model';
 import { defaultAppearance } from '../domain/board/model';
@@ -6,7 +12,14 @@ import { passDefaults } from '../domain/board/pass-lanes';
 import type { Quiz } from '../domain/quiz/quiz';
 import type { Motion } from '../domain/quiz/motion';
 import type { Game, Turn } from '../domain/tikitaka/game';
-import { moveRangeM, movableIds, newGame, pass } from '../domain/tikitaka/game';
+import {
+  approachAt,
+  approachMs,
+  moveRangeM,
+  movableIds,
+  newGame,
+  pass,
+} from '../domain/tikitaka/game';
 import { quizFormatIds, quizSetup } from '../data/quiz-setup';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { quizJa } from '../i18n/quiz-ja';
@@ -77,10 +90,52 @@ function TikiTakaPlay({
   const owner = game.pieces.find((p) => p.id === game.ownerId);
   const range = moveRangeM(game.pitch);
   const movable = ended || pending ? [] : movableIds(game);
+  // 考えている時間（秒）。その手の間だけ数え、パスの動きの間は止める。
+  // 相手は、考えている間に守る位置へ だんだん迫ってくる（approachAt）。
+  const turnKey = seed + ':' + game.turns.length + ':' + game.status;
+  const [think, setThink] = useState<{ key: string; s: number }>({
+    key: turnKey,
+    s: 0,
+  });
+  const elapsed = think.key === turnKey ? think.s : 0;
+  const farthest = Math.max(
+    0,
+    ...Object.entries(game.approach).map(([id, to]) => {
+      const p = game.pieces.find((q) => q.id === id);
+      return p ? dist(p, to) : 0;
+    }),
+  );
+  useEffect(() => {
+    if (ended || pending) return;
+    let start = -1;
+    let frame = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      if (start < 0) start = now;
+      const s = (now - start) / 1000;
+      // 画面の書き直しは 1秒に 10回ほど（Duet でも重くならないように）。
+      if (now - last >= 100) {
+        last = now;
+        setThink({ key: turnKey, s });
+      }
+      if (s * approachMs < farthest + 0.5) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [turnKey, ended, pending, farthest]);
+  // いま見えている位置：相手は迫ったところ、味方は子どもが動かしたところ。
+  const shown = useMemo(() => {
+    const away = approachAt(game, elapsed);
+    return away.map((p) =>
+      p.teamId === 'HOME' ? (pieces.find((q) => q.id === p.id) ?? p) : p,
+    );
+  }, [game, elapsed, pieces]);
   // 1手で動かせる味方は1人だけ。ほかの味方は、その手の はじめの位置にもどす。
   // 動ける距離は、その手の はじめの位置から range まで。
   const move = (next: readonly BoardPiece[]) => {
+    // 動かしたのは あおの選手だけ（相手は迫ってきて動いているので くらべない）。
     const changed = next.find((p) => {
+      if (p.teamId !== 'HOME') return false;
       const now = pieces.find((q) => q.id === p.id);
       return now && (now.x !== p.x || now.y !== p.y);
     });
@@ -125,7 +180,8 @@ function TikiTakaPlay({
   );
   const answer = (r: { point?: { x: number; y: number } }) => {
     if (!r.point || ended || pending) return;
-    const res = pass(game, pieces, r.point, loft);
+    // タップした瞬間の位置（相手は そこまで迫っている）で、パスの結果を決める。
+    const res = pass(game, shown, r.point, loft);
     if (!res.motion) {
       setMessage(t.noReach);
       return;
@@ -220,11 +276,7 @@ function TikiTakaPlay({
           key={quiz.id}
           base={base}
           quiz={quiz}
-          pieces={
-            pending
-              ? game.pieces.map((p) => pieces.find((q) => q.id === p.id) ?? p)
-              : pieces
-          }
+          pieces={shown}
           setPieces={move}
           reveal={false}
           disabled={ended || !!pending}

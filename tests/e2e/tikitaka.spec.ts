@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { FormatId } from '../../src/domain/board/model';
 import { giveCandidates } from '../../src/domain/quiz/evaluate';
-import { newGame, pass } from '../../src/domain/tikitaka/game';
+import { approachAt, newGame } from '../../src/domain/tikitaka/game';
 import type { Game } from '../../src/domain/tikitaka/game';
 import { createViewport, toScreen } from '../../src/domain/board/viewport';
 import { setupFor } from './quiz-helpers';
@@ -50,7 +50,6 @@ test('ホームの「ティキタカ」から始め、パスを出すと 動き�
   )
     .filter((c) => !c.offside)
     .sort((a, b) => b.score - a.score)[0];
-  const expected = pass(g, g.pieces, best.to, best.loft);
   await page
     .getByRole('button', {
       name: best.loft ? 'フワッと' : 'コロコロ',
@@ -65,21 +64,35 @@ test('ホームの「ティキタカ」から始め、パスを出すと 動き�
   );
   const section = page.locator('.tikitaka-page');
   // 動きを見せ終わってから、つぎの手（または結果）になる。
+  // 相手は考えている間に迫ってくるので、結果は タップした時刻による（とおる／とられる）。
   await expect(page.locator('.quiz-stage')).toHaveAttribute(
     'data-motion',
     'none',
     { timeout: 20000 },
   );
-  await expect(section).toHaveAttribute('data-status', expected.next.status);
-  await expect(section).toHaveAttribute(
-    'data-passes',
-    String(expected.next.passes),
-  );
-  if (expected.next.status === 'PLAY')
+  const status = await section.getAttribute('data-status');
+  expect(['PLAY', 'CLEAR', 'CUT', 'OFFSIDE', 'LIMIT']).toContain(status);
+  if (status === 'PLAY') {
+    await expect(section).toHaveAttribute('data-passes', '1');
     await expect(page.locator('.tikitaka-count')).toHaveText(
       'パス 1ほん つながった',
     );
-  else await expect(page.locator('.tikitaka-result')).toBeVisible();
+  } else await expect(page.locator('.tikitaka-result')).toBeVisible();
+});
+
+test('考えている間に、相手が だんだん迫ってくる', async ({ page }) => {
+  await page.goto('./#tikitaka');
+  const g = await current(page);
+  const shot = () =>
+    page
+      .locator('.quiz-stage canvas.quiz-board')
+      .evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+  // 迫る先がある場面だけ（ふつうは ある）。
+  expect(Object.keys(g.approach).length).toBeGreaterThan(0);
+  expect(approachAt(g, 60)).not.toEqual(g.pieces);
+  const before = await shot();
+  await page.waitForTimeout(1500);
+  await expect.poll(shot).not.toBe(before);
 });
 
 test('味方は1人だけ動かせる（2人目を動かすと、1人目は もとにもどる）', async ({
@@ -105,7 +118,14 @@ test('味方は1人だけ動かせる（2人目を動かすと、1人目は も�
     await page.mouse.move(b.x, b.y, { steps: 5 });
     await page.mouse.up();
   };
-  const [m1, m2] = mates;
+  // はなれた2人を選ぶ（1人目を動かした先が2人目に近いと、どちらをつかんだか あいまいになる）。
+  const [m1, m2] = mates
+    .flatMap((a, i) => mates.slice(i + 1).map((b) => [a, b] as const))
+    .sort(
+      ([a1, b1], [a2, b2]) =>
+        Math.hypot(b2.x - a2.x, b2.y - a2.y) -
+        Math.hypot(b1.x - a1.x, b1.y - a1.y),
+    )[0];
   await drag(m1, { x: m1.x, y: Math.max(2, m1.y - 3) });
   await expect(page.locator('.tikitaka-message')).toContainText(
     'を うごかしたよ',
