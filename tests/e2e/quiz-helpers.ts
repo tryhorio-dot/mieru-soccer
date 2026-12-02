@@ -81,7 +81,9 @@ export async function currentQuiz(page: Page): Promise<Quiz> {
   return quiz;
 }
 export async function screenPoint(page: Page, quiz: Quiz, p: Point) {
-  const box = (await page.locator('.quiz-stage canvas').boundingBox())!;
+  const box = (await page
+    .locator('.quiz-stage canvas.quiz-board')
+    .boundingBox())!;
   const s = toScreen(
     p,
     createViewport(
@@ -105,6 +107,13 @@ export async function dragOnQuiz(
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 5 });
   await page.mouse.up();
+}
+// パスを だす：パスの種類（コロコロ／フワッと）を選ぶ。
+export async function choosePassType(page: Page, loft: boolean) {
+  await page
+    .getByRole('group', { name: 'パスの しゅるい' })
+    .getByRole('button', { name: loft ? 'フワッと' : 'コロコロ', exact: true })
+    .click();
 }
 export const piece = (quiz: Quiz, id: string) =>
   quiz.scene.pieces.find((p) => p.id === id)!;

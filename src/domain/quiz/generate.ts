@@ -13,7 +13,7 @@ import { offsideAvailable, offsideLines, onPitch } from '../board/overlays';
 import type { Quiz, QuizRule } from './quiz';
 import { judgeQuiz, movableIds, validQuiz } from './quiz';
 import type { PassEval } from './evaluate';
-import { alternatives, gridStepM, reachM } from './evaluate';
+import { alternatives, gridStepM, maxLoftM, reachM } from './evaluate';
 import { isDefendEval, quizCandidates, rateAnswer } from './score';
 import type { DefendEval } from './defend';
 import { defendAlternatives } from './defend';
@@ -182,6 +182,11 @@ function moved(pieces: readonly BoardPiece[], id: string, to: Point) {
 
 // 動かす選手の答えになる位置を、はじめの位置から近い順に探す。
 // 小さく動かしただけの答えや、ほかのコマと重なる答えは数えない。
+// 点数の問題の答え（◎）と、そのときの フワッと の選び方（パスを だす）。
+export function findAnswer(quiz: Quiz): { point: Point; loft: boolean } | null {
+  return scoredSolution(quiz);
+}
+
 export function findSolution(quiz: Quiz): Point | null {
   const { scene, rule } = quiz;
   const pitch = scene.pitch;
@@ -192,7 +197,7 @@ export function findSolution(quiz: Quiz): Point | null {
     rule.type === 'PASS_RECEIVE' ||
     rule.type === 'DEFEND'
   )
-    return scoredSolution(quiz);
+    return scoredSolution(quiz)?.point ?? null;
   if (rule.type === 'FIND_SPACE') {
     const players = scene.pieces.filter((p) => isPlayer(p) && p.teamId);
     let best: Point | null = null,
@@ -345,11 +350,13 @@ function passReceive(
 }
 
 // パスを だす：ボールを持つ選手から、性格のちがう良いパスが2つ以上ある場面。
+// wantLoft：「フワッと なら通る」場面にする（seed ごとに決める。作り直しても変えない）。
 function passGive(
   setup: QuizSetup,
   rng: Rng,
   id: string,
   text: QuizText,
+  wantLoft = false,
 ): Quiz | null {
   const base = randomScene(setup, rng);
   if (!spaced(base, setup.pitch)) return null;
@@ -358,7 +365,43 @@ function passGive(
   );
   if (!owners.length) return null;
   const owner = pick(rng, owners);
-  const pieces = withBall(base, owner, setup.pitch);
+  let pieces = withBall(base, owner, setup.pitch);
+  // 「フワッと なら通る」場面：前の味方へのコロコロの通り道に、相手をひとり入れる。
+  const gap = minGapM(setup.pitch);
+  if (wantLoft) {
+    const sign = 1; // あおは右へ攻める
+    // 受け手は、前にいて、まわりに相手が少ない（落ちる場所に相手が来にくい）味方。
+    const free = (m: BoardPiece) =>
+      Math.min(Infinity, ...field(pieces, 'AWAY').map((o) => dist(o, m)));
+    const mates = field(pieces, 'HOME')
+      .filter((m) => {
+        const d = dist(m, owner);
+        return (
+          m.id !== owner.id &&
+          sign * (m.x - owner.x) > 3 &&
+          // 相手を出し手とも受け手とも コマの間隔以上はなして 間に置ける長さ。
+          d >= Math.max(10, gap * 2 + 2) &&
+          d <= maxLoftM(setup.pitch) - 2
+        );
+      })
+      .sort((a, b) => free(b) - free(a));
+    if (!mates.length) return null;
+    const target = mates[0];
+    // 出し手の近く（コマの間隔から 1m ほど先）に置く。落ちる場所からは遠いので、
+    // 浮き玉なら頭の上を こえられる。
+    const length = dist(owner, target);
+    const t = (gap + between(rng, 0.2, 1.2)) / length;
+    const spot = {
+      x: owner.x + (target.x - owner.x) * t,
+      y: owner.y + (target.y - owner.y) * t,
+    };
+    const blocker = field(pieces, 'AWAY').sort(
+      (a, b) => dist(a, spot) - dist(b, spot),
+    )[0];
+    if (!blocker) return null;
+    pieces = moved(pieces, blocker.id, spot);
+    if (!spaced(pieces, setup.pitch)) return null;
+  }
   const quiz = build(
     setup,
     id,
@@ -374,7 +417,10 @@ function passGive(
   if (alternatives(passes).filter((a) => a.points >= 60).length < 2)
     return null;
   if (!candidates.some((c) => c.offside || c.score < top * 0.6)) return null;
-  return scoredSolution(quiz, candidates) ? quiz : null;
+  const solution = scoredSolution(quiz, candidates);
+  // 浮き玉の場面では、◎ の答えが フワッと になる問題だけ出す。
+  if (!solution || (wantLoft && !solution.loft)) return null;
+  return quiz;
 }
 
 // まもる（採点つき）：ボールを持つ相手の近くの守る選手を、いちばん いい 位置へ動かす。
@@ -470,10 +516,11 @@ const topScore = (items: readonly { score: number; offside: boolean }[]) =>
 
 // 点数の問題の答え（◎）の位置。まわり 0.5m にずれても ◎ のままの位置だけを選ぶ。
 // パスを うける・まもる：はじめの位置に近い順／パスを だす：点の高い順。
+// パスを だす の答えには、パスの種類（loft：フワッと）もつく。
 function scoredSolution(
   quiz: Quiz,
   candidates = quizCandidates(quiz),
-): Point | null {
+): { point: Point; loft: boolean } | null {
   const { rule } = quiz;
   const top = topScore(candidates);
   if (top <= 0) return null;
@@ -487,10 +534,11 @@ function scoredSolution(
     .sort((a, b) =>
       start ? dist(a.to, start) - dist(b.to, start) : b.score - a.score,
     );
-  const ok = (p: Point) =>
-    onPitch(p, quiz.scene.pitch) &&
-    rateAnswer(quiz, p, candidates)?.rating === 'GREAT';
   for (const c of great) {
+    const loft = 'loft' in c && c.loft;
+    const ok = (p: Point) =>
+      onPitch(p, quiz.scene.pitch) &&
+      rateAnswer(quiz, p, candidates, loft)?.rating === 'GREAT';
     if (
       [
         [0, 0],
@@ -504,7 +552,7 @@ function scoredSolution(
         [-0.5, -0.5],
       ].every(([dx, dy]) => ok({ x: c.to.x + dx, y: c.to.y + dy }))
     )
-      return c.to;
+      return { point: c.to, loft };
   }
   return null;
 }
@@ -634,13 +682,24 @@ export function generateQuiz(
     FIND_SPACE: findSpace,
   }[type];
   const rng = seededRng(seed);
+  // パスを だす の 3回に1回は「フワッと なら通る」場面。seed ごとに決め、作り直しても変えない。
+  const wantLoft = seededRng(seed ^ 0x5bd1e995)() < 0.35;
   for (let attempt = 0; attempt < 60; attempt++) {
-    const quiz = make(
-      setup,
-      rng,
-      'gen-' + setup.pitch.id + '-' + type + '-' + seed,
-      text,
-    );
+    const quiz =
+      type === 'PASS_GIVE'
+        ? passGive(
+            setup,
+            rng,
+            'gen-' + setup.pitch.id + '-' + type + '-' + seed,
+            text,
+            wantLoft,
+          )
+        : make(
+            setup,
+            rng,
+            'gen-' + setup.pitch.id + '-' + type + '-' + seed,
+            text,
+          );
     if (quiz && validQuiz(quiz) && ballClear(quiz.scene.pieces, setup.pitch))
       return quiz;
   }

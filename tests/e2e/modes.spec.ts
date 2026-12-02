@@ -44,7 +44,7 @@ test('ホームで「フリーボード」と「もんだい」を選べ、も�
       'data-type',
       type,
     );
-    await expect(page.locator('.quiz-stage canvas')).toBeVisible();
+    await expect(page.locator('.quiz-stage canvas.quiz-board')).toBeVisible();
     await click(page, 'しゅるいを えらぶ');
   }
   // もんだいモードにはボードの道具を出さない。

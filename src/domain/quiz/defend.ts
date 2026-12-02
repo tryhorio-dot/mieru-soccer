@@ -113,19 +113,32 @@ function totalOf(values: readonly number[]): number {
 // 同じ場面（pieces が同じ配列）なら覚えておいて使い回す（問題づくりで守る選手を何人か試すため）。
 type Plans = { plan: PassPlan; dribble: boolean }[];
 const planCache = new WeakMap<readonly BoardPiece[], Map<string, Plans>>();
-function plansOf(scene: Scene, owner: BoardPiece, ph: Physics): Plans {
+// loft（フワッと あり）のときは、浮き玉のパスも相手の攻めに入れる。
+function plansOf(
+  scene: Scene,
+  owner: BoardPiece,
+  ph: Physics,
+  loft: boolean,
+): Plans {
   let byOwner = planCache.get(scene.pieces);
   if (!byOwner) planCache.set(scene.pieces, (byOwner = new Map()));
   const key =
-    owner.id + ':' + scene.homeAttacksRight + ':' + JSON.stringify(ph);
+    owner.id +
+    ':' +
+    scene.homeAttacksRight +
+    ':' +
+    loft +
+    ':' +
+    JSON.stringify(ph);
   const hit = byOwner.get(key);
   if (hit) return hit;
   const offsideIds = offsideIdsOf(scene, owner.teamId!);
   const plans: Plans = [];
-  for (const t of giveTargets(scene, owner.id)) {
-    const plan = planPass(scene, owner.id, t, ph, offsideIds);
-    if (plan) plans.push({ plan, dribble: false });
-  }
+  for (const t of giveTargets(scene, owner.id))
+    for (const l of loft ? [false, true] : [false]) {
+      const plan = planPass(scene, owner.id, t, ph, offsideIds, l);
+      if (plan) plans.push({ plan, dribble: false });
+    }
   // ドリブル：前へ 6m（まっすぐ・ななめ）。
   const sign = (owner.teamId === 'HOME') === scene.homeAttacksRight ? 1 : -1;
   for (const side of [-4, 0, 4]) {
@@ -145,6 +158,7 @@ export function defendModel(
   ownerId: string,
   playerId: string,
   ph: Physics = kidPhysics,
+  loft = false,
 ): DefendModel | null {
   const players = scene.pieces.filter(
     (p) => p.kind === 'PLAYER' && p.teamId && onPitch(p, scene.pitch),
@@ -155,7 +169,7 @@ export function defendModel(
   const others = players.filter(
     (p) => p.teamId !== owner.teamId && p.id !== playerId,
   );
-  const plans = plansOf(scene, owner, ph);
+  const plans = plansOf(scene, owner, ph, loft);
   const threats: Threat[] = plans.map(({ plan, dribble }) => {
     const t: Threat = {
       plan,
@@ -179,6 +193,16 @@ export function defendModel(
   m.before = threats.map((t) => threatValue(t, m.start, m));
   m.total = totalOf(m.before);
   return m.total > 0 ? m : null;
+}
+
+// 守る選手が p に動いたあと、相手が いちばん こわい攻め（答えたあとの動きで見せる）。
+export function topThreat(m: DefendModel, p: Point): PassPlan | null {
+  let best: { plan: PassPlan; v: number } | null = null;
+  for (const t of m.threats) {
+    const v = threatValue(t, p, m);
+    if (!best || v > best.v) best = { plan: t.plan, v };
+  }
+  return best?.plan ?? null;
 }
 
 // 守る選手が p に動いたときの評価。

@@ -10,13 +10,30 @@ export interface Physics {
   reactionS: number; // 守備が動き出すまでの時間（秒）
   ballMs: number; // 地面のパスの速さ（m/s）
   reachM: number; // 足が届く距離（m）
+  loftMs: number; // 浮き玉（フワッと）の飛ぶ速さ（m/s）
+  controlS: number; // 落ちてきた浮き玉を止めるのにかかる時間（秒）
+  loftGuardStartM: number; // 浮き玉を相手がさわれる、けった直後の長さ（m）
+  loftGuardEndM: number; // 浮き玉を相手がさわれる、落ちる前の長さ（m）
+  loftReactionS: number; // 浮き玉の落ちる場所へ、相手が動き出すまでの時間（どこに落ちるか見きわめる。秒）
 }
 export const kidPhysics: Physics = {
   runMs: 5,
   reactionS: 0.4,
   ballMs: 9,
   reachM: 1.5,
+  loftMs: 8,
+  controlS: 0.25,
+  loftGuardStartM: 2,
+  loftGuardEndM: 3,
+  loftReactionS: 0.8,
 };
+
+// 浮き玉が とどく距離（5人制 20m・8人制 25m・11人制 30m）。これより遠い浮き玉は選べない。
+export function maxLoftM(pitch: PitchFormat): number {
+  return pitch.lengthM < 50 ? 20 : pitch.lengthM < 80 ? 25 : 30;
+}
+// 浮き玉の いちばん短い距離（近すぎる浮き玉は使わない）。
+export const minLoftM = 6;
 
 // 動かす選手が届く範囲（この中で答えを探し、採点する）。
 export function reachM(pitch: PitchFormat): number {
@@ -48,6 +65,7 @@ export interface PassEval {
   to: Point;
   receiverId: string | null;
   through: boolean; // 味方の前のスペースへのパス（スルーパス）
+  loft: boolean; // 浮き玉（フワッと）
   safety: number; // とおる かくりつ（0〜1）
   progress: number; // まえへの すすみ（0〜1）
   room: number; // うけたあとの よゆう（0〜1）
@@ -80,8 +98,13 @@ const players = (scene: Scene) =>
   );
 
 // 相手がその場所に着く時間（反応＋走る。足が届く分は走らなくてよい）。
-export function defenderTime(def: Point, p: Point, ph: Physics): number {
-  return ph.reactionS + Math.max(0, dist(def, p) - ph.reachM) / ph.runMs;
+export function defenderTime(
+  def: Point,
+  p: Point,
+  ph: Physics,
+  reaction = ph.reactionS,
+): number {
+  return reaction + Math.max(0, dist(def, p) - ph.reachM) / ph.runMs;
 }
 
 // 攻める向きでの、グラウンドの場所の価値（0〜1）。相手ゴールに近く、中央ほど高い。
@@ -106,11 +129,16 @@ const attacksRight = (team: TeamId, homeAttacksRight: boolean) =>
 // パス（またはドリブル）の通り道と時間。相手の位置に関係なく決まる部分。
 // まもるの採点では、動かす守備の選手のぶんだけを何度も計算し直すために分けている。
 export interface PassPlan {
+  from: Point;
   to: Point;
   receiverId: string;
   through: boolean;
+  loft: boolean;
+  ballTime: number; // ボールが to に着く（浮き玉は落ちる）時間
   samples: { x: number; y: number; t: number }[]; // 通り道の点と、ボールが着く時間
-  arrive: number; // ボールと受け手がそろう時間
+  split: number; // 浮き玉では、samples の ここから先が「落ちる前」の部分（コロコロは samples.length）
+  arrive: number; // ボールと受け手がそろう時間（相手がこれより先に着くと とられる）
+  settle: number; // 受けたボールを止めるまでの時間（浮き玉。うけたあとの よゆう から引く）
   accuracy: number;
   progress: number;
   offside: boolean;
@@ -120,39 +148,54 @@ export interface PassPlan {
 // 通り道はまっすぐで、ボールの時間は道のりに比例するため、
 // 「相手が着く時間 − ボールが着く時間」は道のりについて下に凸になる。
 // そのため、全部の点を見なくても二分探索で いちばん小さい所が分かる（速さのため）。
+// 浮き玉は、さわれる部分（けった直後・落ちる前）が2つに分かれるので、それぞれで探す。
 export function pathMargin(plan: PassPlan, d: Point, ph: Physics): number {
   const s = plan.samples;
-  if (!s.length) return Infinity;
-  const f = (i: number) => defenderTime(d, s[i], ph) - s[i].t;
-  let lo = 0,
-    hi = s.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (f(mid + 1) >= f(mid)) hi = mid;
-    else lo = mid + 1;
-  }
-  return f(lo);
+  // 浮き玉の落ちる前の部分は、見きわめる時間のぶん 相手の動き出しが遅い。
+  const late = plan.loft ? ph.loftReactionS : ph.reactionS;
+  const f = (i: number) =>
+    defenderTime(d, s[i], ph, i >= plan.split ? late : ph.reactionS) - s[i].t;
+  const least = (from: number, to: number) => {
+    if (from > to) return Infinity;
+    let lo = from,
+      hi = to;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (f(mid + 1) >= f(mid)) hi = mid;
+      else lo = mid + 1;
+    }
+    return f(lo);
+  };
+  return Math.min(least(0, plan.split - 1), least(plan.split, s.length - 1));
 }
 // 相手 d が、受ける場所にボールより先に着ける時間の余裕。
 export function endMargin(plan: PassPlan, d: Point, ph: Physics): number {
-  return defenderTime(d, plan.to, ph) - plan.arrive;
+  const reaction = plan.loft ? ph.loftReactionS : ph.reactionS;
+  return defenderTime(d, plan.to, ph, reaction) - plan.arrive;
 }
 // 余裕から、とおる かくりつ と うけたあとの よゆう を出す。
 export function safetyOf(plan: PassPlan, path: number, end: number) {
   const margin = Math.min(path, end);
   return {
     safety: (1 / (1 + Math.exp(-margin / 0.2))) * plan.accuracy,
-    room: clamp(end / 1.5),
+    room: clamp((end - plan.settle) / 1.5),
   };
 }
 
-function samplesOf(from: Point, to: Point, speed: number) {
+// keep：その道のり s の点を、相手と比べるか（浮き玉は頭の上を飛ぶ部分を比べない）。
+function samplesOf(
+  from: Point,
+  to: Point,
+  speed: number,
+  keep: (s: number) => boolean = () => true,
+) {
   const length = dist(from, to);
   const out: PassPlan['samples'] = [];
   // 1m ごとに見る（足が届く 1.5m より細かく）。
   const steps = Math.max(1, Math.ceil(length));
   for (let i = 1; i < steps; i++) {
     const s = (i / steps) * length;
+    if (!keep(s)) continue;
     out.push({
       x: from.x + ((to.x - from.x) * s) / length,
       y: from.y + ((to.y - from.y) * s) / length,
@@ -186,6 +229,7 @@ export function planPass(
   target: Point,
   ph: Physics = kidPhysics,
   offsideIds?: readonly string[],
+  loft = false, // 浮き玉（フワッと）。とどかない・近すぎる浮き玉は null
 ): PassPlan | null {
   const all = players(scene);
   const owner = all.find((p) => p.id === ownerId);
@@ -205,14 +249,38 @@ export function planPass(
         .sort((a, b) => a.t - b.t)[0].m;
   const recvTime = feet ? 0 : dist(receiver, to) / ph.runMs;
   const length = dist(owner, to);
+  if (loft && (length < minLoftM || length > maxLoftM(scene.pitch)))
+    return null;
+  const speed = loft ? ph.loftMs : ph.ballMs;
+  // 浮き玉：相手と比べるのは、けった直後と落ちる前だけ（途中は頭の上）。
+  const early = (s: number) => s <= ph.loftGuardStartM + 1e-9;
+  const samples = loft
+    ? samplesOf(
+        owner,
+        to,
+        speed,
+        (s) => early(s) || s >= length - ph.loftGuardEndM - 1e-9,
+      )
+    : samplesOf(owner, to, speed);
+  const split = loft
+    ? samples.findIndex((p) => !early(dist(owner, p)))
+    : samples.length;
   return {
+    from: { x: owner.x, y: owner.y },
     to,
     receiverId: receiver.id,
     through: !feet,
-    samples: samplesOf(owner, to, ph.ballMs),
-    arrive: Math.max(length / ph.ballMs, recvTime),
-    // 長いパスはずれやすい（15m までは正確、そこから下がる）。
-    accuracy: clamp(1 - Math.max(0, length - 15) / 30, 0.3, 1),
+    loft,
+    ballTime: length / speed,
+    samples,
+    split: split < 0 ? samples.length : split,
+    arrive: Math.max(length / speed, recvTime),
+    // 浮き玉は、落ちたボールを止める時間がかかる（そのぶん、受けたあとの よゆう が減る）。
+    settle: loft ? ph.controlS : 0,
+    // ねらいのずれ：コロコロは 15m までは正確、そこから下がる。浮き玉は 15m までは ほぼ正確で、そこからずれやすい。
+    accuracy: loft
+      ? clamp(0.97 - Math.max(0, length - 15) / 40, 0.5, 0.97)
+      : clamp(1 - Math.max(0, length - 15) / 30, 0.3, 1),
     progress: progressOf(scene, team, owner, to),
     // オフサイド：パスの瞬間に、受け手がオフサイドの位置にいる。
     offside: (offsideIds ?? offsideIdsOf(scene, team)).includes(receiver.id),
@@ -230,27 +298,34 @@ export function planDribble(
   if (!owner?.teamId) return null;
   // ボールを運ぶときは、走るより遅い（走る速さの 7割）。
   const speed = ph.runMs * 0.7;
+  const samples = samplesOf(owner, to, speed);
   return {
+    from: { x: owner.x, y: owner.y },
     to,
     receiverId: owner.id,
     through: true,
-    samples: samplesOf(owner, to, speed),
+    loft: false,
+    ballTime: dist(owner, to) / speed,
+    samples,
+    split: samples.length,
     arrive: dist(owner, to) / speed,
+    settle: 0,
     accuracy: 1,
     progress: progressOf(scene, owner.teamId, owner, to),
     offside: false,
   };
 }
 
-// 持ち主から to へのパスを評価する。
+// 持ち主から to へのパスを評価する。loft は浮き玉（フワッと）。
 export function evaluatePass(
   scene: Scene,
   ownerId: string,
   target: Point,
   weights: Weights,
   ph: Physics = kidPhysics,
+  loft = false,
 ): PassEval | null {
-  const plan = planPass(scene, ownerId, target, ph);
+  const plan = planPass(scene, ownerId, target, ph, undefined, loft);
   if (!plan) return null;
   const team = players(scene).find((p) => p.id === ownerId)?.teamId;
   const opponents = players(scene).filter((p) => p.teamId !== team);
@@ -274,6 +349,7 @@ export function evaluatePass(
     to: plan.to,
     receiverId: plan.receiverId,
     through: plan.through,
+    loft: plan.loft,
     safety,
     progress,
     room,
@@ -312,16 +388,19 @@ export function giveTargets(scene: Scene, ownerId: string): Point[] {
 }
 
 // パスを だす：味方の足もとと、味方の前のスペース（スルーパス）の候補。
+// loft のとき、それぞれの先に浮き玉（フワッと）の候補も入れる。
 export function giveCandidates(
   scene: Scene,
   ownerId: string,
   ph: Physics = kidPhysics,
+  loft = false,
 ): PassEval[] {
   const seen: PassEval[] = [];
-  for (const t of giveTargets(scene, ownerId)) {
-    const e = evaluatePass(scene, ownerId, t, giveWeights, ph);
-    if (e) seen.push(e);
-  }
+  for (const t of giveTargets(scene, ownerId))
+    for (const l of loft ? [false, true] : [false]) {
+      const e = evaluatePass(scene, ownerId, t, giveWeights, ph, l);
+      if (e) seen.push(e);
+    }
   return seen;
 }
 
@@ -337,6 +416,7 @@ export function receiveCandidates(
   receiverId: string,
   reachM: number,
   ph: Physics = kidPhysics,
+  loft = false,
 ): PassEval[] {
   const start = scene.pieces.find((p) => p.id === receiverId);
   if (!start) return [];
@@ -353,7 +433,7 @@ export function receiveCandidates(
       const p = { x: start.x + dx, y: start.y + dy };
       if (!onPitch(p, scene.pitch) || others.some((o) => dist(o, p) < 2))
         continue;
-      const e = evaluateReceive(scene, ownerId, receiverId, p, ph);
+      const e = evaluateReceive(scene, ownerId, receiverId, p, ph, loft);
       if (e) out.push(e);
     }
   return out;
@@ -366,13 +446,26 @@ export function evaluateReceive(
   receiverId: string,
   p: Point,
   ph: Physics = kidPhysics,
+  loft = false, // フワッと あり：出し手は コロコロ と フワッと の 点が高いほうを使う
 ): PassEval | null {
   const pieces = scene.pieces.map((q) =>
     q.id === receiverId ? { ...q, x: p.x, y: p.y } : q,
   );
-  const e = evaluatePass({ ...scene, pieces }, ownerId, p, receiveWeights, ph);
-  // 別の味方の足もとになってしまう場所は、その選手が受ける位置として数えない。
-  return e && e.receiverId === receiverId ? e : null;
+  let best: PassEval | null = null;
+  for (const l of loft ? [false, true] : [false]) {
+    const e = evaluatePass(
+      { ...scene, pieces },
+      ownerId,
+      p,
+      receiveWeights,
+      ph,
+      l,
+    );
+    // 別の味方の足もとになってしまう場所は、その選手が受ける位置として数えない。
+    if (e && e.receiverId === receiverId && (!best || e.score > best.score))
+      best = e;
+  }
+  return best;
 }
 
 // 「ほかの こたえ」：性格のちがう選択肢を最大3つ選ぶ。
@@ -414,7 +507,7 @@ export function alternatives(items: readonly PassEval[]): Alternative[] {
 }
 
 // 解説の言葉に使う、よいところ・気をつけるところ。
-export type Strength = 'SAFE' | 'FORWARD' | 'ROOM';
+export type Strength = 'SAFE' | 'FORWARD' | 'ROOM' | 'LOFT';
 export type Weakness = 'RISKY' | 'BACKWARD' | 'PRESSED' | 'OFFSIDE';
 export function reasons(e: PassEval): {
   strengths: Strength[];
@@ -424,6 +517,8 @@ export function reasons(e: PassEval): {
   const strengths: Strength[] = [];
   const weaknesses: Weakness[] = [];
   if (e.safety >= 0.75) strengths.push('SAFE');
+  // 浮き玉で、相手の頭の上を こえて通る。
+  if (e.loft && e.safety >= 0.5) strengths.push('LOFT');
   if (e.progress >= 0.6) strengths.push('FORWARD');
   if (e.room >= 0.6) strengths.push('ROOM');
   if (e.safety < 0.5) weaknesses.push('RISKY');

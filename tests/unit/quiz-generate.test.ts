@@ -5,6 +5,7 @@ import { isCorrect, scoreAnswer } from '../../src/domain/quiz/score';
 import {
   ballClear,
   canGenerate,
+  findAnswer,
   findSolution,
   generateQuiz,
   minGapM,
@@ -72,10 +73,13 @@ for (const formatId of quizFormatIds) {
           }
           if (type === 'PASS_GIVE') {
             // パスを だす：◎ の答えがあり、◎○ の「ほかの こたえ」が2つ以上ある。
-            const point = findSolution(quiz)!;
+            // 答えには パスの種類（コロコロ／フワッと）もつく。
+            const { point, loft } = findAnswer(quiz)!;
             expect(point).not.toBeNull();
-            expect(isCorrect(quiz, quiz.scene.pieces, { point })).toBe(true);
-            const result = scoreAnswer(quiz, point)!;
+            expect(isCorrect(quiz, quiz.scene.pieces, { point, loft })).toBe(
+              true,
+            );
+            const result = scoreAnswer(quiz, point, loft)!;
             expect(
               result.alternatives.filter((a) => a.points >= 60).length,
             ).toBeGreaterThanOrEqual(2);

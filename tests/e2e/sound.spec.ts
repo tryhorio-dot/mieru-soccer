@@ -1,8 +1,14 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { findSolution } from '../../src/domain/quiz/generate';
+import { findAnswer, findSolution } from '../../src/domain/quiz/generate';
 import { quizCandidates, rateAnswer } from '../../src/domain/quiz/score';
-import { dragOnQuiz, piece, screenPoint, startQuiz } from './quiz-helpers';
+import {
+  choosePassType,
+  dragOnQuiz,
+  piece,
+  screenPoint,
+  startQuiz,
+} from './quiz-helpers';
 
 // 鳴らそうとした音の記録（data-last-sound）で確かめる。実際に聞こえるかは実機で確かめる。
 const last = (page: Page) =>
@@ -52,7 +58,9 @@ test('もんだいは ◎○△ で ちがう効果音、コマを置くと置�
     await tap(good.c.to);
     await expect.poll(() => last(page)).toBe('good');
   }
-  await tap(findSolution(quiz)!);
+  const best = findAnswer(quiz)!;
+  await choosePassType(page, best.loft);
+  await tap(best.point);
   await expect.poll(() => last(page)).toBe('great');
   // 「つぎの もんだい」などのボタンは操作音。
   await page.getByRole('button', { name: 'もういちど', exact: true }).click();

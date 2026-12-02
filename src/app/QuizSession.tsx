@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { BoardSnapshot } from '../domain/board/model';
 import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
 import { judgeQuiz, movableIds, quizTeams } from '../domain/quiz/quiz';
@@ -9,7 +9,14 @@ import { quizJa as t } from '../i18n/quiz-ja';
 import { QuizStage } from './QuizStage';
 import type { QuizMarks } from './QuizStage';
 import type { QuizScore } from '../domain/quiz/score';
-import { answerPoint, isScored, scoreAnswer } from '../domain/quiz/score';
+import {
+  answerMotion,
+  answerPoint,
+  isScored,
+  scoreAnswer,
+} from '../domain/quiz/score';
+import type { Motion } from '../domain/quiz/motion';
+import type { Point } from '../domain/board/model';
 import { gridStepM, reachM } from '../domain/quiz/evaluate';
 import { QuizResult, altLetters } from './QuizResult';
 import type { Selected } from './QuizResult';
@@ -37,6 +44,31 @@ export function QuizSession({
   const [score, setScore] = useState<QuizScore | null>(null);
   const [selected, setSelected] = useState<Selected>(-1);
   const [heat, setHeat] = useState(false);
+  // フワッと：パスを だす では選んだパスの種類、パスを うける・まもる では浮き玉も使うか。
+  const [loft, setLoft] = useState(false);
+  const usesLoft =
+    quiz.rule.type === 'PASS_GIVE' ||
+    quiz.rule.type === 'PASS_RECEIVE' ||
+    quiz.rule.type === 'DEFEND';
+  // 答えたあとの動き（アニメーション）。key を変えると最初から再生する。
+  const [motion, setMotion] = useState<{ m: Motion; key: number } | null>(null);
+  const plays = useRef(0);
+  const [answered, setAnswered] = useState<Point | null>(null);
+  const play = (to: Point, l: boolean) => {
+    const m = answerMotion(quiz, to, l);
+    setMotion(m ? { m, key: ++plays.current } : null);
+  };
+  // 選んだ選択肢（-1 は きみの こたえ）の動きを再生する。
+  const playSelected = (i: Selected) => {
+    if (!score || !answered) return;
+    const alt = i >= 0 ? score.alternatives[i] : null;
+    if (!alt) return play(answered, loft);
+    // パスを だす は、その選択肢の パスの種類で。うける・まもる は、いまの フワッと の設定で。
+    play(
+      alt.to,
+      quiz.rule.type === 'PASS_GIVE' ? 'loft' in alt && alt.loft : loft,
+    );
+  };
   const answer = (r: QuizResponse = {}) => {
     if (!scored) {
       const ok = judgeQuiz(quiz, pieces, r);
@@ -45,9 +77,11 @@ export function QuizSession({
       return;
     }
     const p = answerPoint(quiz, pieces, r);
-    const s = p ? scoreAnswer(quiz, p) : null;
+    const s = p ? scoreAnswer(quiz, p, loft) : null;
     setScore(s);
     setSelected(-1);
+    setAnswered(p);
+    if (p && s) play(p, loft);
     setResult(s ? s.answer.rating !== 'TRY' : false);
     // ◎○△ で効果音を変える。
     playSound(
@@ -61,6 +95,7 @@ export function QuizSession({
   const clear = () => {
     setResult(null);
     setScore(null);
+    setMotion(null);
   };
   const rating = score?.answer.rating;
   // グラウンドに描く：きみの こたえ（実線）と、ほかの こたえ（点線・A〜C）、いい ばしょ マップ。
@@ -74,12 +109,14 @@ export function QuizSession({
                 to: score.answer.to,
                 rating: score.answer.rating,
                 strong: selected === -1,
+                loft: 'loft' in score.answer && score.answer.loft,
               },
               ...score.alternatives.map((a, i) => ({
                 to: a.to,
                 rating: a.rating,
                 label: altLetters[i],
                 strong: selected === i,
+                loft: 'loft' in a && a.loft,
               })),
             ],
             heat: heat && score.heat ? score.heat : null,
@@ -149,6 +186,43 @@ export function QuizSession({
                 ? t.give
                 : t.instruction}
         </p>
+        {/* パスの種類：パスを だす は えらぶ、パスを うける・まもる は 浮き玉を使うかどうか。 */}
+        {usesLoft &&
+          (quiz.rule.type === 'PASS_GIVE' ? (
+            <div
+              className="quiz-pass-type"
+              role="group"
+              aria-label={t.passType}
+            >
+              {[false, true].map((l) => (
+                <button
+                  key={String(l)}
+                  className="secondary"
+                  aria-pressed={loft === l}
+                  onClick={() => {
+                    setLoft(l);
+                    clear();
+                  }}
+                >
+                  {l ? t.loft : t.ground}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <label className="quiz-loft-toggle">
+              <input
+                type="checkbox"
+                checked={loft}
+                onChange={(e) => {
+                  setLoft(e.target.checked);
+                  clear();
+                }}
+              />
+              {quiz.rule.type === 'DEFEND'
+                ? t.loftAllowedDefend
+                : t.loftAllowedReceive}
+            </label>
+          ))}
       </div>
       <QuizStage
         key={quiz.id}
@@ -164,6 +238,7 @@ export function QuizSession({
         answer={answer}
         marks={marks}
         solved={rating === 'GREAT' || (!scored && result === true)}
+        motion={motion}
       />
       <div className="quiz-answer">
         {quiz.rule.type === 'FIND_SPACE' && (
@@ -244,13 +319,26 @@ export function QuizSession({
                 : ''}
         </div>
         {score && (
-          <QuizResult
-            score={score}
-            selected={selected}
-            onSelect={setSelected}
-            heat={heat}
-            onHeat={setHeat}
-          />
+          <>
+            {motion && (
+              <button
+                className="secondary quiz-replay"
+                onClick={() => playSelected(selected)}
+              >
+                {t.replay}
+              </button>
+            )}
+            <QuizResult
+              score={score}
+              selected={selected}
+              onSelect={(i) => {
+                setSelected(i);
+                playSelected(i);
+              }}
+              heat={heat}
+              onHeat={setHeat}
+            />
+          </>
         )}
       </div>
     </div>

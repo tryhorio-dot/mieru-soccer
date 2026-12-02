@@ -16,13 +16,22 @@ import {
 } from '../domain/board/viewport';
 import { onPitch } from '../domain/board/overlays';
 import { renderBoard } from '../export/png';
+import { drawPieces } from '../board/render/board-renderer';
+import type { Motion } from '../domain/quiz/motion';
+import { at, ballAt } from '../domain/quiz/motion';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { playSound } from '../sound/sound';
 import { quizJa as t } from '../i18n/quiz-ja';
 // 採点の結果としてグラウンドに描くもの（パスの矢印・A〜C の目印・いい ばしょ マップ）。
 export interface QuizMarks {
   from: Point;
-  lines: { to: Point; rating: Rating; label?: string; strong: boolean }[];
+  lines: {
+    to: Point;
+    rating: Rating;
+    label?: string;
+    strong: boolean;
+    loft?: boolean; // 浮き玉（フワッと）は弧で描く
+  }[];
   heat: { to: Point; rating: Rating }[] | null;
   cell: number; // マップのマスの大きさ（m）
 }
@@ -59,14 +68,28 @@ function drawMarks(
     (a, b) => Number(a.strong) - Number(b.strong),
   )) {
     const to = toScreen(line.to, view);
-    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const tail = line.loft
+      ? {
+          x: (from.x + to.x) / 2 - (to.y - from.y) * 0.25,
+          y: (from.y + to.y) / 2 + (to.x - from.x) * 0.25,
+        }
+      : from;
+    const angle = Math.atan2(to.y - tail.y, to.x - tail.x);
     ctx.globalAlpha = line.strong ? 1 : 0.55;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = line.strong ? 7 : 5;
     ctx.setLineDash(line.label ? [10, 7] : []);
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
-    ctx.lineTo(to.x, to.y);
+    // 浮き玉は、ふくらんだ弧にする（グラウンドの上から見ても、浮いていると分かるように）。
+    const bend = line.loft
+      ? {
+          x: (from.x + to.x) / 2 - (to.y - from.y) * 0.25,
+          y: (from.y + to.y) / 2 + (to.x - from.x) * 0.25,
+        }
+      : null;
+    if (bend) ctx.quadraticCurveTo(bend.x, bend.y, to.x, to.y);
+    else ctx.lineTo(to.x, to.y);
     ctx.stroke();
     ctx.strokeStyle = ratingColor[line.rating];
     ctx.lineWidth = line.strong ? 4 : 3;
@@ -115,6 +138,7 @@ export function QuizStage({
   answer,
   marks = null,
   solved = false,
+  motion = null,
 }: {
   base: BoardSnapshot;
   quiz: Quiz;
@@ -123,6 +147,8 @@ export function QuizStage({
   reveal: boolean;
   disabled: boolean;
   answer: (r: QuizResponse) => void;
+  // 答えたあとの動き。key が変わるたびに最初から再生する。
+  motion?: { m: Motion; key: number } | null;
   marks?: QuizMarks | null;
   solved?: boolean; // ◎ で正解したら、光の輪の点滅を止める
 }) {
@@ -130,7 +156,27 @@ export function QuizStage({
   const tapping =
     quiz.rule.type === 'FIND_SPACE' || quiz.rule.type === 'PASS_GIVE';
   const canvas = useRef<HTMLCanvasElement>(null),
-    host = useRef<HTMLDivElement>(null);
+    host = useRef<HTMLDivElement>(null),
+    overlay = useRef<HTMLCanvasElement>(null);
+  // 答えたあとの動きの進み具合（motion.key ごと）：
+  // play 動いている → result 止まって結果（とおった／とられた）を見せる → done 終わり。
+  const [phase, setPhase] = useState<{
+    key: number;
+    step: 'result' | 'done';
+  } | null>(null);
+  // 動きを減らす設定の端末では、動かさずに結果だけ見せる。
+  const reduce =
+    typeof window !== 'undefined' &&
+    !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const step = motion
+    ? phase?.key === motion.key
+      ? phase.step
+      : reduce
+        ? 'result'
+        : 'play'
+    : null;
+  const playing = step === 'play' || (step === 'result' && !reduce);
+  const outcome = step === 'result' ? motion!.m.outcome : null;
   const [size, setSize] = useState({ width: 600, height: 400 });
   const [point, setPoint] = useState<Point>({
     x: quiz.scene.pitch.lengthM / 2,
@@ -195,9 +241,17 @@ export function QuizStage({
     c.width = Math.ceil(size.width * ratio);
     c.height = Math.ceil(size.height * ratio);
     const ctx = c.getContext('2d')!;
+    // 動きの再生中は、動く選手とボールを上のキャンバスに描くので、ここでは描かない。
+    const hidden =
+      playing && motion
+        ? new Set([...motion.m.tracks.map((tr) => tr.id)])
+        : null;
+    const shown = hidden
+      ? pieces.filter((p) => p.kind !== 'BALL' && !hidden.has(p.id))
+      : pieces;
     ctx.drawImage(
       renderBoard(
-        quizBoard(base, quiz, pieces, reveal),
+        quizBoard(base, quiz, shown, reveal),
         size.width,
         size.height,
         ratio,
@@ -212,14 +266,89 @@ export function QuizStage({
       quiz.scene.pitch.lengthM,
       quiz.scene.pitch.widthM,
     );
-    if (marks) drawMarks(ctx, marks, v);
+    // 動きの再生中は、矢印は隠す（いい ばしょ マップの色は出す）。
+    if (marks) drawMarks(ctx, playing ? { ...marks, lines: [] } : marks, v);
     if (quiz.rule.type === 'FIND_SPACE') {
       const s = toScreen(point, v);
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 3;
       ctx.strokeRect(s.x - 8, s.y - 8, 16, 16);
     }
-  }, [base, quiz, pieces, reveal, size, point, marks]);
+  }, [base, quiz, pieces, reveal, size, point, marks, playing, motion]);
+  // 答えたあとの動き：動く選手とボールを、上に重ねたキャンバスに毎フレーム描く。
+  useEffect(() => {
+    if (!motion) return;
+    const m = motion.m,
+      key = motion.key;
+    if (reduce) {
+      const id = window.setTimeout(() => setPhase({ key, step: 'done' }), 1500);
+      return () => window.clearTimeout(id);
+    }
+    const c = overlay.current!;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = Math.ceil(size.width * ratio);
+    c.height = Math.ceil(size.height * ratio);
+    const ctx = c.getContext('2d')!;
+    const v = createViewport(
+      size.width,
+      size.height,
+      quiz.scene.pitch.lengthM,
+      quiz.scene.pitch.widthM,
+    );
+    const ids = new Set(m.tracks.map((tr) => tr.id));
+    // 見やすいよう、実際より ゆっくり（0.6倍）動かす。終わったら少し止めて結果を見せる。
+    const slow = 0.6,
+      hold = 1.4;
+    let frame = 0;
+    const started = performance.now();
+    const draw = () => {
+      const t = ((performance.now() - started) / 1000) * slow;
+      const time = Math.min(t, m.duration);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const moving = pieces
+        .filter((p) => ids.has(p.id))
+        .map((p) => {
+          const keys = m.tracks.find((tr) => tr.id === p.id)!.keys;
+          return { ...p, ...at(keys, time) };
+        });
+      drawPieces(
+        ctx,
+        moving,
+        v,
+        '',
+        undefined,
+        true,
+        'NUMBER',
+        quiz.scene.appearance,
+      );
+      // ボール：浮き玉は、地面の影と、高さのぶん上にずらした ボールで見せる。
+      const b = ballAt(m, time);
+      const s = toScreen(b, v);
+      const lift = b.h * 26;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, 7 - b.h * 2, 3.5 - b.h, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(s.x, s.y - lift, 7 + b.h * 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1b1b1b';
+      ctx.stroke();
+      if (t >= m.duration)
+        setPhase((ph) =>
+          ph?.key === key && ph.step === 'result'
+            ? ph
+            : { key, step: 'result' },
+        );
+      if (t < m.duration + hold * slow) frame = requestAnimationFrame(draw);
+      else setPhase({ key, step: 'done' });
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 再生は motion.key が変わったときだけ始める
+  }, [motion?.key, size]);
   const local = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const r = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX - r.left, y: event.clientY - r.top };
@@ -265,9 +394,14 @@ export function QuizStage({
     };
   }, [setPieces]);
   return (
-    <div ref={host} className="quiz-stage">
+    <div
+      ref={host}
+      className="quiz-stage"
+      data-motion={step === 'done' ? 'done' : step ? 'playing' : 'none'}
+    >
       <canvas
         ref={canvas}
+        className="quiz-board"
         aria-label={t.stage}
         role="img"
         tabIndex={tapping ? 0 : -1}
@@ -349,6 +483,20 @@ export function QuizStage({
         </p>
       )}
       {/* 動かせる選手（オフサイドは答える選手）を、ゆっくり点滅する光の輪で示す。 */}
+      <canvas
+        ref={overlay}
+        className="quiz-motion"
+        aria-hidden="true"
+        hidden={!playing}
+      />
+      {outcome && (
+        <p
+          className={'quiz-motion-label quiz-motion-' + outcome.toLowerCase()}
+          aria-hidden="true"
+        >
+          {outcome === 'PASS' ? t.motionPass : t.motionCut}
+        </p>
+      )}
       <div className="quiz-highlights" aria-hidden="true">
         {pieces
           .filter((p) => marked.includes(p.id))

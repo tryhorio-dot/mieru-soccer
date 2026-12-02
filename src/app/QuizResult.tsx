@@ -35,7 +35,7 @@ function view(e: AnyGraded, from: Point) {
     ] as [FactorKey, number][],
     good: r.strengths.map((s) => t.strengths[s]),
     bad: r.weaknesses.map((w) => t.weaknesses[w]),
-    tag: e.through ? t.through : t.feet,
+    tag: (e.through ? t.through : t.feet) + (e.loft ? '・' + t.loftTag : ''),
   };
 }
 

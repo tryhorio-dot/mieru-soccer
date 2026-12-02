@@ -37,7 +37,8 @@ export interface Quiz {
   };
   rule: QuizRule;
 }
-export type QuizResponse = { offside?: boolean; point?: Point };
+// loft：パスを だす では フワッと を選んだ、パスを うける・まもる では フワッと あり。
+export type QuizResponse = { offside?: boolean; point?: Point; loft?: boolean };
 export function quizScene(s: BoardSnapshot): Quiz['scene'] {
   const { laneWidthM, laneGrowth, maxPassM, ownerId } = s.overlays;
   return structuredClone({

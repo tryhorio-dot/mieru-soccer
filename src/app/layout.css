@@ -1109,3 +1109,64 @@ button.quiz-category:disabled:hover {
     font-size: 14px;
   }
 }
+/* パスの種類（コロコロ／フワッと）と、浮き玉を使うかの切りかえ。 */
+.quiz-pass-type {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+.quiz-pass-type button {
+  min-height: 44px;
+  min-width: 96px;
+}
+.quiz-pass-type button[aria-pressed='true'] {
+  background: var(--md-primary, #145c43);
+  color: #fff;
+}
+.quiz-loft-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 700;
+}
+.quiz-loft-toggle input {
+  width: 22px;
+  height: 22px;
+}
+/* 答えたあとの動き：グラウンドの上に重ねる（さわる操作は下のグラウンドへ通す）。 */
+.quiz-stage > canvas.quiz-motion {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.quiz-stage > canvas.quiz-motion[hidden] {
+  display: none;
+}
+.quiz-motion-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+  pointer-events: none;
+  animation: quiz-celebrate 600ms ease-out;
+}
+.quiz-motion-pass {
+  background: #1e9e55;
+}
+.quiz-motion-cut {
+  background: #c53b3b;
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-motion-label {
+    animation: none;
+  }
+}

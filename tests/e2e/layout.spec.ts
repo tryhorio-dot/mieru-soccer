@@ -74,8 +74,8 @@ for (const size of [
         title === '空いている スペースは どこ？' ||
         title === 'どこに パスを だす？'
       ) {
-        await page.locator('.quiz-stage canvas').focus();
-        await page.locator('.quiz-stage canvas').press('Enter');
+        await page.locator('.quiz-stage canvas.quiz-board').focus();
+        await page.locator('.quiz-stage canvas.quiz-board').press('Enter');
       } else
         await page
           .getByRole('button', { name: 'これでどう？', exact: true })

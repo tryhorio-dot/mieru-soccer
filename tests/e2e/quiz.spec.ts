@@ -2,11 +2,17 @@ import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { BoardDocument } from '../../src/domain/workspace/document';
-import { findSolution } from '../../src/domain/quiz/generate';
+import { findAnswer, findSolution } from '../../src/domain/quiz/generate';
 import { quizCandidates } from '../../src/domain/quiz/score';
 import { judgeQuiz, movableIds } from '../../src/domain/quiz/quiz';
 import type { Quiz } from '../../src/domain/quiz/quiz';
-import { dragOnQuiz, piece, screenPoint, startQuiz } from './quiz-helpers';
+import {
+  choosePassType,
+  dragOnQuiz,
+  piece,
+  screenPoint,
+  startQuiz,
+} from './quiz-helpers';
 async function click(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).click();
 }
@@ -37,7 +43,7 @@ const owner = (quiz: Quiz) =>
   piece(quiz, 'ownerId' in quiz.rule ? quiz.rule.ownerId : '');
 const snapshot = (page: Page) =>
   page
-    .locator('.quiz-stage canvas')
+    .locator('.quiz-stage canvas.quiz-board')
     .evaluate((c) => (c as HTMLCanvasElement).toDataURL());
 
 for (const format of ['F8', 'F11'] as const)
@@ -91,7 +97,13 @@ test('パスを だす は、タップした先を ◎○△ で採点し、ほ�
   // パスを出す選手が光る。動かせるコマはない。
   await expect(page.locator('.quiz-highlight')).toHaveCount(1);
   await expect(page.locator('.quiz-stage .board-piece-target')).toHaveCount(0);
-  const candidates = quizCandidates(quiz).filter((c) => !c.offside);
+  // はじめは コロコロ が選ばれている。
+  await expect(
+    page.getByRole('button', { name: 'コロコロ', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  const candidates = quizCandidates(quiz).filter(
+    (c) => !c.offside && 'loft' in c && !c.loft,
+  );
   const worst = candidates.sort((a, b) => a.score - b.score)[0];
   let p = await screenPoint(page, quiz, worst.to);
   await page.mouse.click(p.x, p.y);
@@ -103,11 +115,25 @@ test('パスを だす は、タップした先を ◎○△ で採点し、ほ�
   await alts.nth(1).click();
   await expect(alts.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.quiz-alt-explain')).toContainText('A：');
-  // ◎ の答え
-  p = await screenPoint(page, quiz, findSolution(quiz)!);
+  // ◎ の答え（浮き玉の答えなら フワッと を選んでから）
+  const best = findAnswer(quiz)!;
+  await choosePassType(page, best.loft);
+  p = await screenPoint(page, quiz, best.point);
   await page.mouse.click(p.x, p.y);
   await expect(status(page)).toHaveText('やったね！');
   await expect(page.locator('.quiz-explain')).toContainText('◎');
+  // 答えたあと、ボールと人が動き、とおったか とられたかを見せる。
+  const stage = page.locator('.quiz-stage');
+  await expect(stage).toHaveAttribute('data-motion', 'playing');
+  await expect(page.locator('.quiz-motion-label')).toHaveText(
+    /とおった！|とられた！/,
+    { timeout: 15000 },
+  );
+  await expect(stage).toHaveAttribute('data-motion', 'done', {
+    timeout: 15000,
+  });
+  await click(page, 'うごきを もういちど みる');
+  await expect(stage).toHaveAttribute('data-motion', 'playing');
   // 大人向けの表示を開くと、点数（いちばん良い選択肢が100点）が出る。
   await page.locator('.quiz-adult summary').click();
   await expect(page.locator('.quiz-adult table')).toContainText('100点');
@@ -124,6 +150,14 @@ test('パスを うける は、答えたあとに いい ばしょ マップ �
   const before = await snapshot(page);
   await page.getByLabel('いい ばしょ マップ').check();
   await expect.poll(() => snapshot(page)).not.toBe(before);
+  // フワッと（浮き玉）を使うかを切りかえると、結果は消えて答え直せる。
+  const loft = page.getByLabel('フワッと（うきだま）の パスも つかう');
+  await expect(loft).not.toBeChecked();
+  await loft.check();
+  await expect(page.locator('.quiz-result')).toHaveCount(0);
+  await click(page, 'これでどう？');
+  await expect(page.locator('.quiz-result')).toHaveCount(1);
+  await loft.uncheck();
   // 答えを動かすと結果は消え、もう一度答えられる。
   await dragOnQuiz(page, quiz, mover(quiz), findSolution(quiz)!);
   await expect(page.locator('.quiz-result')).toHaveCount(0);
@@ -313,7 +347,7 @@ test('問題を作成・編集・保存し、作品ファイルとコピーの�
     .locator('.quiz-list > li')
     .filter({ hasText: 'ひろい場所を見つけよう' });
   await row.getByRole('button', { name: 'ためす', exact: true }).click();
-  const canvas = page.locator('.quiz-stage canvas');
+  const canvas = page.locator('.quiz-stage canvas.quiz-board');
   await canvas.focus();
   await canvas.press('ArrowLeft');
   await canvas.press('Enter');
@@ -337,7 +371,7 @@ for (const pointerType of ['touch', 'pen']) {
       'でクイズのコマを動かし、離れ際に筆圧や接触面積が変わっても移動を確定する',
     async ({ page }) => {
       const quiz = await startQuiz(page, 'PASS_RECEIVE', 'F8');
-      const canvas = page.locator('.quiz-stage canvas'),
+      const canvas = page.locator('.quiz-stage canvas.quiz-board'),
         start = await screenPoint(page, quiz, mover(quiz)),
         end = await screenPoint(page, quiz, findSolution(quiz)!);
       const input = (type: string, p: { x: number; y: number }, extra = {}) =>
@@ -371,7 +405,7 @@ test('キャンセルと2本指でクイズの途中の移動を確定せず、�
 }) => {
   const quiz = await startQuiz(page, 'PASS_RECEIVE', 'F8');
   const solution = findSolution(quiz)!;
-  const canvas = page.locator('.quiz-stage canvas'),
+  const canvas = page.locator('.quiz-stage canvas.quiz-board'),
     start = await screenPoint(page, quiz, mover(quiz)),
     end = await screenPoint(page, quiz, solution);
   const input = (type: string, id: number, p: { x: number; y: number }) =>
@@ -408,8 +442,8 @@ test('クイズ中の取り消しキーが元のボードを変更しない', as
   await click(page, '問題を作る・なおす');
   await click(page, 'いまのボードから作る');
   await click(page, '保存して試す');
-  await page.locator('.quiz-stage canvas').focus();
-  await page.locator('.quiz-stage canvas').press('Control+z');
+  await page.locator('.quiz-stage canvas.quiz-board').focus();
+  await page.locator('.quiz-stage canvas.quiz-board').press('Control+z');
   await click(page, 'ボードに戻る');
   await expect
     .poll(async () => (await player.boundingBox())?.x)
