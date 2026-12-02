@@ -8,6 +8,14 @@ import { quizFormatIds, quizSetup } from '../data/quiz-setup';
 import { boardJa } from '../i18n/board-ja';
 import { quizJa as t, quizText } from '../i18n/quiz-ja';
 import { QuizSession } from './QuizSession';
+import { ProgressPanel } from './ProgressPanel';
+import { recordResult } from './progress-store';
+import { skillOf } from '../domain/progress/progress';
+import type { Points } from '../domain/progress/progress';
+
+// 最初の答えの点を、その問題の構成要素の記録に足す。
+const record = (type: QuizRule['type']) => (points: Points) =>
+  recordResult({ skill: skillOf(type), points, at: Date.now() });
 
 type QuizFormatId = (typeof quizFormatIds)[number];
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -72,6 +80,7 @@ export function QuizPage({ store }: { store: BoardStore }) {
           onNext={() =>
             setPlay({ kind: 'generated', type: play.type, seed: newSeed() })
           }
+          onResult={record(play.type)}
         />
       </section>
     );
@@ -96,6 +105,7 @@ export function QuizPage({ store }: { store: BoardStore }) {
               ? () => setPlay({ kind: 'own', index: play.index + 1 })
               : undefined
           }
+          onResult={record(own.rule.type)}
         />
       </section>
     );
@@ -146,6 +156,8 @@ export function QuizPage({ store }: { store: BoardStore }) {
           );
         })}
       </ul>
+      {/* 種類のカードを先に見せ、レベルの進みぐあいは その下に出す。 */}
+      <ProgressPanel />
       {state.quizzes.length > 0 && (
         <>
           <h2 className="quiz-own-title">{t.mode.own}</h2>

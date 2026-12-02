@@ -26,6 +26,8 @@ import { gridStepM, reachM } from '../domain/quiz/evaluate';
 import { QuizResult, altLetters } from './QuizResult';
 import type { Selected } from './QuizResult';
 import { playSound } from '../sound/sound';
+import type { Points } from '../domain/progress/progress';
+import { pointsOf } from '../domain/progress/progress';
 
 // 問題を解く画面。フリーボードの「保存して試す」と、もんだいモードの両方で使う。
 // 解いている間の位置はこの画面の中だけで持ち、ボードや作品には書き込まない。
@@ -35,13 +37,23 @@ export function QuizSession({
   backLabel,
   onBack,
   onNext,
+  onResult,
 }: {
   base: BoardSnapshot;
   quiz: Quiz;
   backLabel: string;
   onBack: () => void;
   onNext?: () => void;
+  // 最初の答えの点（◎ 3・○ 1・△ 0、採点のない問題は 正解 3・まちがい 0）を知らせる。
+  // もんだいモードで、ティキタカのレベルの解除に使う。やり直した答えは数えない。
+  onResult?: (points: Points) => void;
 }) {
+  const reported = useRef(false);
+  const report = (points: Points) => {
+    if (reported.current) return;
+    reported.current = true;
+    onResult?.(points);
+  };
   const [pieces, setPieces] = useState(quiz.scene.pieces);
   const [result, setResult] = useState<boolean | null>(null);
   // 点数で採点する問題（パスを だす・うける）の結果。
@@ -82,6 +94,7 @@ export function QuizSession({
     if (!scored) {
       const ok = judgeQuiz(quiz, pieces, r);
       setResult(ok);
+      report(ok ? 3 : 0);
       playSound(ok ? 'great' : 'try');
       // オフサイド（パスつき）は、答えたあとにパスの動きを見せる。
       if (quiz.rule.type === 'OFFSIDE_PASS') play(quiz.rule.to, quiz.rule.loft);
@@ -94,6 +107,7 @@ export function QuizSession({
     setAnswered(p);
     if (p && s) play(p, loft);
     setResult(s ? s.answer.rating !== 'TRY' : false);
+    if (s) report(pointsOf(s.answer.rating));
     // ◎○△ で効果音を変える。
     playSound(
       s?.answer.rating === 'GREAT'
