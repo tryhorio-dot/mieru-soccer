@@ -13,7 +13,13 @@ import { offsideAvailable, offsideLines, onPitch } from '../board/overlays';
 import type { Quiz, QuizRule } from './quiz';
 import { judgeQuiz, movableIds, validQuiz } from './quiz';
 import type { PassEval } from './evaluate';
-import { alternatives, gridStepM, maxLoftM, reachM } from './evaluate';
+import {
+  alternatives,
+  gridStepM,
+  maxLoftM,
+  minLoftM,
+  reachM,
+} from './evaluate';
 import { isDefendEval, quizCandidates, rateAnswer } from './score';
 import type { DefendEval } from './defend';
 import { defendAlternatives } from './defend';
@@ -641,6 +647,101 @@ function isOffside(
   );
 }
 
+// オフサイド（パスつき）の場面の種類。設計は docs/quiz-scoring-design.md「4.3」。
+// RECEIVER：オフサイドの位置の味方へ（なる）／OTHER：オフサイドの位置の味方はいるが、パスは別の味方へ（ならない）
+// RUN：パスの瞬間はオフサイドでない位置から走りこむ（ならない）／LEVEL：同じラインで受ける（ならない）
+export type OffsideCase = 'RECEIVER' | 'OTHER' | 'RUN' | 'LEVEL';
+function offsidePass(
+  setup: QuizSetup,
+  rng: Rng,
+  id: string,
+  text: QuizText,
+): Quiz | null {
+  const { pitch } = setup;
+  const L = pitch.lengthM,
+    W = pitch.widthM;
+  const gap = minGapM(pitch);
+  let pieces = randomScene(setup, rng);
+  const home = field(pieces, 'HOME').sort((a, b) => b.x - a.x);
+  if (home.length < 3) return null;
+  // うしろの方の味方がボールを持ち、前の方の味方にパスを出す。
+  const holders = home.filter((p) => p.x < home[1].x - gap);
+  if (!holders.length) return null;
+  const owner = pick(rng, holders);
+  pieces = withBall(pieces, owner, pitch);
+  const lineOf = (ps: readonly BoardPiece[]) =>
+    offsideLines(ps, pitch, true, false).find(
+      (l) => l.attackingTeam === 'HOME',
+    );
+  const line = lineOf(pieces);
+  if (!line) return null;
+  // 見て分かる差にする（はっきり前・うしろ、または ちょうど同じライン）。
+  const clear = Math.max(1.5, L * 0.025);
+  const roll = rng();
+  const kind: OffsideCase =
+    roll < 0.4
+      ? 'RECEIVER'
+      : roll < 0.6
+        ? 'OTHER'
+        : roll < 0.8
+          ? 'RUN'
+          : 'LEVEL';
+  const forwards = home.filter((p) => p.id !== owner.id).slice(0, 3);
+  const receiver = pick(rng, forwards);
+  const ahead = () => line.x + between(rng, clear, clear + 4);
+  const behind = () => line.x - between(rng, clear, clear + 5);
+  const place = (p: BoardPiece, x: number) => {
+    if (x < 1 || x > L - 1) return false;
+    pieces = moved(pieces, p.id, { x, y: p.y });
+    return true;
+  };
+  let to: Point;
+  if (kind === 'RECEIVER') {
+    if (!place(receiver, ahead())) return null;
+    to = { x: piece(pieces, receiver.id).x, y: receiver.y };
+  } else if (kind === 'LEVEL') {
+    if (!place(receiver, line.x)) return null;
+    to = { x: line.x, y: receiver.y };
+  } else if (kind === 'RUN') {
+    if (!place(receiver, behind())) return null;
+    // 受け手の前のスペースへ（スルーパス）。受け手は、パスのあとに走りこむ。
+    to = {
+      x: clamp(line.x + between(rng, 3, 8), 1, L - 1),
+      y: clamp(receiver.y + between(rng, -4, 4), 1, W - 1),
+    };
+  } else {
+    const subject = forwards.find((p) => p.id !== receiver.id);
+    if (!subject) return null;
+    if (!place(subject, ahead()) || !place(receiver, behind())) return null;
+    to = { x: piece(pieces, receiver.id).x, y: receiver.y };
+  }
+  // 動かしたあとも、ラインが変わっていないこと。
+  const after = lineOf(pieces);
+  if (!after || Math.abs(after.x - line.x) > 1e-9) return null;
+  if (!spaced(pieces, pitch)) return null;
+  const offside = after.offsideIds.includes(receiver.id);
+  if (offside !== (kind === 'RECEIVER')) return null;
+  if (kind === 'OTHER' && after.offsideIds.length === 0) return null;
+  // 長いパスは、ときどき浮き玉にする。
+  const length = dist(owner, to);
+  const loft = length >= minLoftM && length <= maxLoftM(pitch) && rng() < 0.3;
+  return build(
+    setup,
+    id,
+    pieces,
+    {
+      type: 'OFFSIDE_PASS',
+      ownerId: owner.id,
+      playerId: receiver.id,
+      to,
+      loft,
+    },
+    text,
+  );
+}
+const piece = (ps: readonly BoardPiece[], id: string) =>
+  ps.find((p) => p.id === id)!;
+
 function findSpace(
   setup: QuizSetup,
   rng: Rng,
@@ -662,7 +763,10 @@ function findSpace(
 }
 
 export function canGenerate(type: QuizRule['type'], pitch: PitchFormat) {
-  return type !== 'IS_OFFSIDE' || offsideAvailable(pitch);
+  return (
+    (type !== 'IS_OFFSIDE' && type !== 'OFFSIDE_PASS') ||
+    offsideAvailable(pitch)
+  );
 }
 
 // seed から問題を1つ作る。作れなかった場合は seed を変えて何度か試す。
@@ -679,6 +783,7 @@ export function generateQuiz(
     BLOCK_LANE: blockLane,
     DEFEND: defend,
     IS_OFFSIDE: isOffside,
+    OFFSIDE_PASS: offsidePass,
     FIND_SPACE: findSpace,
   }[type];
   const rng = seededRng(seed);

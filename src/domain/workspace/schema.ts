@@ -238,6 +238,19 @@ const quizRule: Check = (v) => {
       targetId: str(100),
       playerId: str(100),
     })(v);
+  if (v.type === 'OFFSIDE_PASS')
+    return (
+      shape({
+        type: one('OFFSIDE_PASS'),
+        ownerId: str(100),
+        playerId: str(100),
+        to: record,
+        loft: bool,
+      })(v) &&
+      record(v.to) &&
+      typeof v.to.x === 'number' &&
+      typeof v.to.y === 'number'
+    );
   if (v.type === 'IS_OFFSIDE')
     return shape({ type: one('IS_OFFSIDE'), playerId: str(100) })(v);
   return shape({

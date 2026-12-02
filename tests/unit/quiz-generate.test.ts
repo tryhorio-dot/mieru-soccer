@@ -41,7 +41,7 @@ for (const formatId of quizFormatIds) {
         expect(generateQuiz('IS_OFFSIDE', setup, 1, quizText)).toBeNull();
     });
     // BLOCK_LANE（線をふさぐ）は、もんだいモードのカードからは外したが、作る関数は残している。
-    for (const type of [...quizTypes, 'BLOCK_LANE'] as const) {
+    for (const type of [...quizTypes, 'BLOCK_LANE', 'IS_OFFSIDE'] as const) {
       if (!canGenerate(type, setup.pitch)) continue;
       it(type + '：ほぼ必ず作れ、正しく、解けて、はじめは正解でない', () => {
         let made = 0,
@@ -61,7 +61,7 @@ for (const formatId of quizFormatIds) {
           expect(players.every((p) => onPitch(p, setup.pitch))).toBe(true);
           expect(spaced(quiz.scene.pieces, setup.pitch)).toBe(true);
           expect(ballClear(quiz.scene.pieces, setup.pitch)).toBe(true);
-          if (type === 'IS_OFFSIDE') {
+          if (type === 'IS_OFFSIDE' || type === 'OFFSIDE_PASS') {
             if (judgeQuiz(quiz, quiz.scene.pieces, { offside: true }))
               offside++;
             continue;
@@ -122,7 +122,7 @@ for (const formatId of quizFormatIds) {
           );
         }
         expect(made).toBeGreaterThanOrEqual(98);
-        if (type === 'IS_OFFSIDE') {
+        if (type === 'IS_OFFSIDE' || type === 'OFFSIDE_PASS') {
           expect(offside).toBeGreaterThan(20);
           expect(made - offside).toBeGreaterThan(20);
         }

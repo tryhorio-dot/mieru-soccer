@@ -1,7 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import type { BoardSnapshot } from '../domain/board/model';
 import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
-import { judgeQuiz, movableIds, quizTeams } from '../domain/quiz/quiz';
+import {
+  judgeQuiz,
+  movableIds,
+  offsidePassFacts,
+  quizTeams,
+} from '../domain/quiz/quiz';
 import type { TeamId } from '../domain/board/model';
 import { contrastText } from '../domain/board/appearance';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
@@ -77,6 +82,8 @@ export function QuizSession({
       const ok = judgeQuiz(quiz, pieces, r);
       setResult(ok);
       playSound(ok ? 'great' : 'try');
+      // オフサイド（パスつき）は、答えたあとにパスの動きを見せる。
+      if (quiz.rule.type === 'OFFSIDE_PASS') play(quiz.rule.to, quiz.rule.loft);
       return;
     }
     const p = answerPoint(quiz, pieces, r);
@@ -131,7 +138,8 @@ export function QuizSession({
   const marked = quiz.scene.pieces.filter(
     (p) =>
       movableIds(quiz).includes(p.id) ||
-      (quiz.rule.type === 'IS_OFFSIDE' && p.id === quiz.rule.playerId),
+      ((quiz.rule.type === 'IS_OFFSIDE' || quiz.rule.type === 'OFFSIDE_PASS') &&
+        p.id === quiz.rule.playerId),
   );
   // まもる問題は、どのパスをふさぐのかを言葉で示す（線はほかの味方にも出るため）。
   // 子どもがどちらのチームとして考えるかを、チーム色の目印で示す。
@@ -147,6 +155,21 @@ export function QuizSession({
   const blockFrom = rule.type === 'BLOCK_LANE' ? find(rule.ownerId) : undefined;
   const blockTo = rule.type === 'BLOCK_LANE' ? find(rule.targetId) : undefined;
   const block = blockFrom && blockTo ? { from: blockFrom, to: blockTo } : null;
+  // オフサイド（パスつき）の解説：パスの瞬間の位置と、ボールがだれに行ったか。
+  const offsideFacts = offsidePassFacts(quiz);
+  const label = (id: string) => {
+    const p = find(id);
+    return p ? pieceLabel(p, 'NUMBER') : '';
+  };
+  const offsideExplain = (f: NonNullable<typeof offsideFacts>) => {
+    const r = label(rule.type === 'OFFSIDE_PASS' ? rule.playerId : '');
+    if (f.offside) return t.offsidePass.yes(r);
+    if (f.others.length)
+      return t.offsidePass.other(f.others.map(label).join('、'), r);
+    if (f.level) return t.offsidePass.level(r);
+    if (f.runs) return t.offsidePass.run(r);
+    return t.offsidePass.onside(r);
+  };
   return (
     // 動きのある答えでは「やったね！」をグラウンドに重ねず、答えの欄に出す（動きを隠さない）。
     <div className={'quiz-session' + (motion ? ' quiz-session-motion' : '')}>
@@ -167,9 +190,11 @@ export function QuizSession({
           <p>
             {quiz.rule.type === 'IS_OFFSIDE'
               ? t.subject
-              : quiz.rule.type === 'PASS_GIVE'
-                ? t.passer
-                : t.moveMark}
+              : quiz.rule.type === 'OFFSIDE_PASS'
+                ? t.receiver
+                : quiz.rule.type === 'PASS_GIVE'
+                  ? t.passer
+                  : t.moveMark}
             {marked.map((p) => pieceLabel(p, 'NUMBER')).join('、')}
           </p>
         )}
@@ -184,11 +209,15 @@ export function QuizSession({
         <p>
           {quiz.rule.type === 'IS_OFFSIDE'
             ? t.offsideNote
-            : quiz.rule.type === 'FIND_SPACE'
-              ? t.tap(quiz.rule.teamId === 'HOME' ? boardJa.home : boardJa.away)
-              : quiz.rule.type === 'PASS_GIVE'
-                ? t.give
-                : t.instruction}
+            : quiz.rule.type === 'OFFSIDE_PASS'
+              ? t.offsidePassNote
+              : quiz.rule.type === 'FIND_SPACE'
+                ? t.tap(
+                    quiz.rule.teamId === 'HOME' ? boardJa.home : boardJa.away,
+                  )
+                : quiz.rule.type === 'PASS_GIVE'
+                  ? t.give
+                  : t.instruction}
         </p>
         {/* パスの種類：パスを だす は えらぶ、パスを うける・まもる は 浮き玉を使うかどうか。 */}
         {usesLoft &&
@@ -251,7 +280,26 @@ export function QuizSession({
         )}
         {/* 答えるボタンは、操作音ではなく結果の効果音（◎○△）を鳴らす。 */}
         <div className="quiz-actions">
-          {quiz.rule.type === 'IS_OFFSIDE' ? (
+          {quiz.rule.type === 'OFFSIDE_PASS' ? (
+            <>
+              <button
+                data-sound="none"
+                disabled={result === true}
+                aria-label={t.becomeOffside}
+                onClick={() => answer({ offside: true })}
+              >
+                {t.become}
+              </button>
+              <button
+                data-sound="none"
+                disabled={result === true}
+                aria-label={t.notOffside}
+                onClick={() => answer({ offside: false })}
+              >
+                {t.notBecome}
+              </button>
+            </>
+          ) : quiz.rule.type === 'IS_OFFSIDE' ? (
             <>
               <button
                 data-sound="none"
@@ -323,6 +371,23 @@ export function QuizSession({
                 ? t.near + ' ' + quiz.hint
                 : ''}
         </div>
+        {offsideFacts && result !== null && (
+          <div className="quiz-offside-explain">
+            <p>{offsideExplain(offsideFacts)}</p>
+            <p className="quiz-offside-more">{t.offsideMore}</p>
+            {motion && (
+              <button
+                className="secondary quiz-replay"
+                onClick={() =>
+                  quiz.rule.type === 'OFFSIDE_PASS' &&
+                  play(quiz.rule.to, quiz.rule.loft)
+                }
+              >
+                {t.replay}
+              </button>
+            )}
+          </div>
+        )}
         {score && (
           <>
             {motion && (

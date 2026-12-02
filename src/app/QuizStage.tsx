@@ -128,6 +128,76 @@ function drawMarks(
   ctx.restore();
 }
 
+// 矢印を1本描く（白いふちどりつき）。bend は浮き玉の弧、dash は点線。
+function arrow(
+  ctx: CanvasRenderingContext2D,
+  from: Point,
+  to: Point,
+  color: string,
+  bend: boolean,
+  dash: boolean,
+) {
+  const mid = bend
+    ? {
+        x: (from.x + to.x) / 2 - (to.y - from.y) * 0.25,
+        y: (from.y + to.y) / 2 + (to.x - from.x) * 0.25,
+      }
+    : from;
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    if (bend) ctx.quadraticCurveTo(mid.x, mid.y, to.x, to.y);
+    else ctx.lineTo(to.x, to.y);
+  };
+  ctx.save();
+  ctx.setLineDash(dash ? [8, 7] : []);
+  ctx.lineCap = 'round';
+  path();
+  ctx.strokeStyle = '#12372b';
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  path();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const angle = Math.atan2(to.y - mid.y, to.x - mid.x);
+  ctx.beginPath();
+  ctx.moveTo(to.x, to.y);
+  ctx.lineTo(
+    to.x - 15 * Math.cos(angle - 0.45),
+    to.y - 15 * Math.sin(angle - 0.45),
+  );
+  ctx.lineTo(
+    to.x - 15 * Math.cos(angle + 0.45),
+    to.y - 15 * Math.sin(angle + 0.45),
+  );
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#12372b';
+  ctx.stroke();
+  ctx.restore();
+}
+// オフサイド（パスつき）：ボールの通り道（白。浮き玉は弧）と、受ける選手の走る道（黄色の点線）。
+function drawOffsidePass(
+  ctx: CanvasRenderingContext2D,
+  quiz: Quiz,
+  view: ReturnType<typeof createViewport>,
+) {
+  const rule = quiz.rule;
+  if (rule.type !== 'OFFSIDE_PASS') return;
+  const owner = quiz.scene.pieces.find((p) => p.id === rule.ownerId);
+  const receiver = quiz.scene.pieces.find((p) => p.id === rule.playerId);
+  if (!owner || !receiver) return;
+  const to = toScreen(rule.to, view);
+  const r = toScreen(receiver, view);
+  if (Math.hypot(to.x - r.x, to.y - r.y) > 20)
+    arrow(ctx, r, to, '#ffd84d', false, true);
+  arrow(ctx, toScreen(owner, view), to, '#ffffff', rule.loft, false);
+}
+
 export function QuizStage({
   base,
   quiz,
@@ -222,7 +292,7 @@ export function QuizStage({
     : null;
   // 光らせる選手：オフサイドは答える選手、パスを だす はボールを持つ選手。
   const marked =
-    quiz.rule.type === 'IS_OFFSIDE'
+    quiz.rule.type === 'IS_OFFSIDE' || quiz.rule.type === 'OFFSIDE_PASS'
       ? [quiz.rule.playerId]
       : quiz.rule.type === 'PASS_GIVE'
         ? [quiz.rule.ownerId]
@@ -269,6 +339,9 @@ export function QuizStage({
       quiz.scene.pitch.lengthM,
       quiz.scene.pitch.widthM,
     );
+    // オフサイド（パスつき）：ボールの通り道と、受ける選手の走る道を描く（再生中は描かない）。
+    if (quiz.rule.type === 'OFFSIDE_PASS' && !playing)
+      drawOffsidePass(ctx, quiz, v);
     // 動きの再生中は、矢印は隠す（いい ばしょ マップの色は出す）。
     if (marks) drawMarks(ctx, playing ? { ...marks, lines: [] } : marks, v);
     if (quiz.rule.type === 'FIND_SPACE') {

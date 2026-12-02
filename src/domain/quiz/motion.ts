@@ -197,3 +197,35 @@ export function withMove(
     ],
   };
 }
+
+// オフサイド（パスつき）の動き：ボールが to へ進み、受ける選手が そこへ走る（相手は動かない）。
+export function offsideMotion(
+  from: Point,
+  receiver: Point & { id: string },
+  to: Point,
+  loft: boolean,
+  ph: Physics = kidPhysics,
+): Motion {
+  const speed = loft ? ph.loftMs : ph.ballMs;
+  const ballTime = dist(from, to) / speed;
+  const steps = loft ? 12 : 1;
+  const ball: Motion['ball'] = [{ t: 0, x: from.x, y: from.y, h: 0 }];
+  for (let i = 1; i <= steps; i++) {
+    const u = i / steps;
+    ball.push({
+      t: ballTime * u,
+      ...lerp(from, to, u),
+      h: loft ? 4 * u * (1 - u) : 0,
+    });
+  }
+  const keys = run(receiver, to, 0, ph);
+  return {
+    duration: Math.max(ballTime, keys[keys.length - 1].t),
+    tracks: [{ id: receiver.id, keys }],
+    ball,
+    outcome: 'PASS',
+    at: to,
+    cutById: null,
+    kickAt: 0,
+  };
+}

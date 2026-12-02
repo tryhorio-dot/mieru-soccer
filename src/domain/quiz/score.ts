@@ -27,7 +27,7 @@ import {
   topThreat,
 } from './defend';
 import type { Motion } from './motion';
-import { passMotion, withMove } from './motion';
+import { offsideMotion, passMotion, withMove } from './motion';
 import type { Quiz, QuizResponse } from './quiz';
 import { judgeQuiz, validQuiz } from './quiz';
 
@@ -243,6 +243,13 @@ export function answerMotion(
 ): Motion | null {
   const { rule } = quiz;
   const scene = sceneOf(quiz);
+  if (rule.type === 'OFFSIDE_PASS') {
+    const owner = quiz.scene.pieces.find((p) => p.id === rule.ownerId);
+    const receiver = quiz.scene.pieces.find((p) => p.id === rule.playerId);
+    return owner && receiver
+      ? offsideMotion(owner, receiver, rule.to, rule.loft)
+      : null;
+  }
   if (rule.type === 'PASS_GIVE') {
     const plan = planPass(
       scene,

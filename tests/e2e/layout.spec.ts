@@ -47,7 +47,7 @@ for (const size of [
     for (const [category, title] of [
       ['パスを だす', 'どこに パスを だす？'],
       ['パスを うける', 'パスをもらえる場所はどこ？'],
-      ['オフサイド', 'オフサイドの位置にいる？'],
+      ['オフサイド', 'この パスで オフサイドに なる？'],
       ['まもる', 'どこで まもると いい？'],
       ['スペース', '空いている スペースは どこ？'],
     ]) {
@@ -66,9 +66,9 @@ for (const size of [
       expect(
         (await page.locator('.quiz-stage').boundingBox())!.height,
       ).toBeGreaterThan(80);
-      if (title === 'オフサイドの位置にいる？')
+      if (title === 'この パスで オフサイドに なる？')
         await page
-          .getByRole('button', { name: 'オフサイドの位置にいる', exact: true })
+          .getByRole('button', { name: 'オフサイドに なる', exact: true })
           .click();
       else if (
         title === '空いている スペースは どこ？' ||
@@ -103,7 +103,11 @@ for (const size of [
         )
         .toEqual(size);
       // 採点つきの問題は結果が長いので、答えの欄の中でスクロールしてよい。
-      if (!category.startsWith('パスを') && category !== 'まもる')
+      if (
+        !category.startsWith('パスを') &&
+        category !== 'まもる' &&
+        category !== 'オフサイド'
+      )
         await expect
           .poll(() =>
             page
@@ -111,7 +115,7 @@ for (const size of [
               .evaluate((e) => e.scrollHeight - e.clientHeight),
           )
           .toBeLessThanOrEqual(1);
-      if (title === 'オフサイドの位置にいる？')
+      if (title === 'この パスで オフサイドに なる？')
         await page.screenshot({
           path: `test-results/layout-quiz-${size.width}.png`,
         });

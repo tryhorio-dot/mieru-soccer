@@ -23,6 +23,14 @@ export type QuizRule =
   // まもる（採点つき）：ボールを持つ相手に対して、守る選手を いちばん いい 位置へ動かす。
   | { type: 'DEFEND'; ownerId: string; playerId: string }
   | { type: 'IS_OFFSIDE'; playerId: string }
+  // オフサイド（パスつき）：ownerId が to へパスを出し、playerId が受ける。この パスで オフサイドに なるか。
+  | {
+      type: 'OFFSIDE_PASS';
+      ownerId: string;
+      playerId: string;
+      to: Point;
+      loft: boolean;
+    }
   | { type: 'FIND_SPACE'; teamId: TeamId; minDistanceM: number };
 export interface Quiz {
   id: string;
@@ -87,6 +95,18 @@ export function validQuiz(quiz: Quiz): boolean {
   const player = find(rule.playerId);
   if (!player) return false;
   if (rule.type === 'IS_OFFSIDE') return offsideAvailable(scene.pitch);
+  if (rule.type === 'OFFSIDE_PASS') {
+    const owner = find(rule.ownerId);
+    return (
+      offsideAvailable(scene.pitch) &&
+      !!owner &&
+      owner.id !== player.id &&
+      owner.teamId === player.teamId &&
+      Number.isFinite(rule.to.x) &&
+      Number.isFinite(rule.to.y) &&
+      onPitch(rule.to, scene.pitch)
+    );
+  }
   const owner = find(rule.ownerId);
   if (!owner || owner.id === player.id) return false;
   if (rule.type === 'PASS_RECEIVE') return owner.teamId === player.teamId;
@@ -132,6 +152,16 @@ export function judgeQuiz(
         lane.to.id === target &&
         lane.status === (rule.type === 'PASS_RECEIVE' ? 'OPEN' : 'BLOCKED'),
     );
+  }
+  if (rule.type === 'OFFSIDE_PASS') {
+    // パスの瞬間（場面のまま）に、受ける選手がオフサイドの位置にいれば反則。
+    const offside = offsideLines(
+      scene.pieces,
+      scene.pitch,
+      scene.homeAttacksRight,
+      false,
+    ).some((line) => line.offsideIds.includes(rule.playerId));
+    return response.offside !== undefined && response.offside === offside;
   }
   if (rule.type === 'IS_OFFSIDE') {
     const offside = offsideLines(
@@ -179,6 +209,8 @@ export function quizBoard(
   const { scene, rule } = quiz;
   // パスの線は まもる 問題だけ（パスを だす・うける は点数で採点し、答えを見せないため）。
   const movement = rule.type === 'BLOCK_LANE';
+  const offsideKind =
+    rule.type === 'IS_OFFSIDE' || rule.type === 'OFFSIDE_PASS';
   return {
     ...base,
     pitch: scene.pitch,
@@ -197,14 +229,13 @@ export function quizBoard(
       passLanes: movement,
       territory: rule.type === 'FIND_SPACE' && reveal,
       includeGk: true,
-      offsideLine: rule.type === 'IS_OFFSIDE' && reveal,
-      highlightOffside: rule.type === 'IS_OFFSIDE' && reveal,
-      offsideTarget:
-        rule.type === 'IS_OFFSIDE'
-          ? scene.pieces.find((p) => p.id === rule.playerId)?.teamId === 'HOME'
-            ? 'AWAY'
-            : 'HOME'
-          : 'BOTH',
+      offsideLine: offsideKind && reveal,
+      highlightOffside: offsideKind && reveal,
+      offsideTarget: offsideKind
+        ? scene.pieces.find((p) => p.id === rule.playerId)?.teamId === 'HOME'
+          ? 'AWAY'
+          : 'HOME'
+        : 'BOTH',
       setPieceDistance: false,
       coverCircles: false,
       zones: 'NONE',
@@ -217,7 +248,7 @@ export function quizBoard(
 export const quizTypes = [
   'PASS_GIVE',
   'PASS_RECEIVE',
-  'IS_OFFSIDE',
+  'OFFSIDE_PASS',
   'DEFEND',
   'FIND_SPACE',
 ] as const satisfies readonly QuizRule['type'][];
@@ -242,7 +273,7 @@ export function quizTeams(quiz: Quiz): QuizTeams | null {
   }
   const subject = team(rule.playerId);
   if (!subject) return null;
-  if (rule.type === 'IS_OFFSIDE')
+  if (rule.type === 'IS_OFFSIDE' || rule.type === 'OFFSIDE_PASS')
     return { you: null, role: 'JUDGE', attacking: subject };
   if (rule.type === 'PASS_RECEIVE')
     return { you: subject, role: 'ATTACK', attacking: subject };
@@ -253,4 +284,32 @@ export function quizTeams(quiz: Quiz): QuizTeams | null {
 // そのチームが攻める向き（グラウンドの長さの向き）。右なら 1、左なら -1。
 export function attackSign(team: TeamId, homeAttacksRight: boolean): 1 | -1 {
   return (team === 'HOME') === homeAttacksRight ? 1 : -1;
+}
+// オフサイド（パスつき）の解説に使う事実：パスの瞬間の位置と、ボールがだれに行ったか。
+export interface OffsidePassFacts {
+  offside: boolean; // 受ける選手がオフサイドの位置にいた（反則）
+  level: boolean; // 受ける選手が、後ろから2人目の相手と同じライン
+  runs: boolean; // 受ける選手が、パスのあと前へ走って受ける
+  others: string[]; // オフサイドの位置にいたが、ボールが来なかった味方
+  lineX: number | null; // パスの瞬間のオフサイドライン
+}
+export function offsidePassFacts(quiz: Quiz): OffsidePassFacts | null {
+  const { rule, scene } = quiz;
+  if (rule.type !== 'OFFSIDE_PASS') return null;
+  const receiver = scene.pieces.find((p) => p.id === rule.playerId);
+  if (!receiver?.teamId) return null;
+  const line = offsideLines(
+    scene.pieces,
+    scene.pitch,
+    scene.homeAttacksRight,
+    false,
+  ).find((l) => l.attackingTeam === receiver.teamId);
+  const sign = attackSign(receiver.teamId, scene.homeAttacksRight);
+  return {
+    offside: !!line?.offsideIds.includes(receiver.id),
+    level: !!line && Math.abs(receiver.x - line.x) < 1e-6,
+    runs: sign * (rule.to.x - receiver.x) > 1,
+    others: (line?.offsideIds ?? []).filter((id) => id !== receiver.id),
+    lineX: line?.x ?? null,
+  };
 }

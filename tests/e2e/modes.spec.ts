@@ -35,7 +35,7 @@ test('ホームで「フリーボード」と「もんだい」を選べ、も�
   for (const [name, type] of [
     ['パスを だす', 'PASS_GIVE'],
     ['パスを うける', 'PASS_RECEIVE'],
-    ['オフサイド', 'IS_OFFSIDE'],
+    ['オフサイド', 'OFFSIDE_PASS'],
     ['まもる', 'DEFEND'],
     ['スペース', 'FIND_SPACE'],
   ]) {
@@ -155,7 +155,7 @@ test('正解すると「つぎの もんだい」で、ちがう配置の問題�
   const offside = judgeQuiz(first, first.scene.pieces, { offside: true });
   await page
     .getByRole('button', {
-      name: offside ? 'オフサイドの位置にいる' : 'オフサイドの位置にいない',
+      name: offside ? 'オフサイドに なる' : 'オフサイドに ならない',
     })
     .click();
   await expect(status(page)).toHaveText('やったね！');

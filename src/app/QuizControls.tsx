@@ -125,11 +125,22 @@ export function QuizControls({ store }: { store: BoardStore }) {
                               targetId: away[1]?.id ?? '',
                               playerId: home[1]?.id ?? '',
                             }
-                          : {
-                              type,
-                              ownerId: home[0]?.id ?? '',
-                              playerId: home[1]?.id ?? '',
-                            };
+                          : type === 'OFFSIDE_PASS'
+                            ? {
+                                type,
+                                ownerId: home[0]?.id ?? '',
+                                playerId: home[1]?.id ?? '',
+                                to: {
+                                  x: draft.scene.pitch.lengthM / 2,
+                                  y: draft.scene.pitch.widthM / 2,
+                                },
+                                loft: false,
+                              }
+                            : {
+                                type,
+                                ownerId: home[0]?.id ?? '',
+                                playerId: home[1]?.id ?? '',
+                              };
                   setDraft({
                     ...draft,
                     rule,
@@ -140,7 +151,12 @@ export function QuizControls({ store }: { store: BoardStore }) {
               >
                 {/* パスを だす・まもる（採点つき）は、まだフリーボードでは作れない（もんだいモードの自動の問題だけ）。 */}
                 {Object.entries(t.types)
-                  .filter(([id]) => id !== 'PASS_GIVE' && id !== 'DEFEND')
+                  .filter(
+                    ([id]) =>
+                      id !== 'PASS_GIVE' &&
+                      id !== 'DEFEND' &&
+                      id !== 'OFFSIDE_PASS',
+                  )
                   .map(([id, label]) => (
                     <option key={id} value={id}>
                       {label}

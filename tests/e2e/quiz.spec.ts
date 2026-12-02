@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import type { BoardDocument } from '../../src/domain/workspace/document';
 import { findAnswer, findSolution } from '../../src/domain/quiz/generate';
 import { quizCandidates } from '../../src/domain/quiz/score';
-import { judgeQuiz, movableIds } from '../../src/domain/quiz/quiz';
+import { movableIds, offsidePassFacts } from '../../src/domain/quiz/quiz';
 import type { Quiz } from '../../src/domain/quiz/quiz';
 import {
   choosePassType,
@@ -164,36 +164,44 @@ test('パスを うける は、答えたあとに いい ばしょ マップ �
   await click(page, 'これでどう？');
   await expect(status(page)).toHaveText('やったね！');
 });
-test('オフサイドは位置を回答し、回答後に理由とラインを見せる', async ({
+test('オフサイドは パスの矢印を見て答え、答えたあとに理由・ライン・動きを見せる', async ({
   page,
 }) => {
-  const quiz = await startQuiz(page, 'IS_OFFSIDE', 'F8');
-  const offside = judgeQuiz(quiz, quiz.scene.pieces, { offside: true });
-  const right = offside ? 'オフサイドの位置にいる' : 'オフサイドの位置にいない';
-  const wrong = offside ? 'オフサイドの位置にいない' : 'オフサイドの位置にいる';
+  const quiz = await startQuiz(page, 'OFFSIDE_PASS', 'F8');
+  if (quiz.rule.type !== 'OFFSIDE_PASS') throw new Error('種類が違います');
+  const facts = offsidePassFacts(quiz)!;
+  const right = facts.offside ? 'オフサイドに なる' : 'オフサイドに ならない';
+  const wrong = facts.offside ? 'オフサイドに ならない' : 'オフサイドに なる';
   await expect(page.locator('.quiz-stage .board-piece-target')).toHaveCount(0);
   await expect(page.locator('.quiz-team')).toHaveText(
     'あおチームが せめているよ',
   );
-  // 答える選手にも光の輪が付く。
-  if (quiz.rule.type !== 'IS_OFFSIDE') throw new Error('種類が違います');
+  // パスを うける選手に光の輪が付く。
   await expectAt(
     page.locator('.quiz-highlight'),
     await screenPoint(page, quiz, piece(quiz, quiz.rule.playerId)),
   );
+  await expect(page.locator('.quiz-prompt')).toContainText('パスを うける選手');
   const before = await snapshot(page);
   await click(page, wrong);
   await expect(status(page)).toContainText('おしい！');
+  // オフサイドラインが出て、パスの動きを見せる。
   await expect.poll(() => snapshot(page)).not.toBe(before);
-  await expect(
-    page.getByText('位置にいるだけでは反則にならないよ。', { exact: false }),
-  ).toBeVisible();
-  await expect(
-    page.getByText(
-      offside ? 'あいての半分にいるよ' : 'オフサイドの位置にはいないよ',
-      { exact: false },
-    ),
-  ).toBeVisible();
+  await expect(page.locator('.quiz-stage')).toHaveAttribute(
+    'data-motion',
+    'done',
+    { timeout: 15000 },
+  );
+  await expect(page.locator('.quiz-offside-explain')).toContainText(
+    facts.offside
+      ? 'だから オフサイド'
+      : facts.others.length
+        ? 'いちに いるだけでは はんそくに ならない'
+        : facts.level
+          ? 'おなじ ラインは セーフ'
+          : 'オフサイドの いちに いなかった',
+  );
+  await expect(page.locator('.quiz-offside-explain')).toContainText('ほかにも');
   await click(page, right);
   await expect(status(page)).toHaveText('やったね！');
 });
