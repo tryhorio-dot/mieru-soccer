@@ -1144,19 +1144,20 @@ button.quiz-category:disabled:hover {
 .quiz-stage > canvas.quiz-motion[hidden] {
   display: none;
 }
+.quiz-motion-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 4px 0;
+}
 .quiz-motion-label {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 16px;
-  width: fit-content;
-  margin: 0 auto;
-  padding: 6px 18px;
+  margin: 0;
+  padding: 4px 16px;
   border-radius: 999px;
-  font-size: 22px;
+  font-size: 1.25rem;
   font-weight: 800;
   color: #fff;
-  pointer-events: none;
   animation: quiz-celebrate 600ms ease-out;
 }
 .quiz-motion-pass {
@@ -1169,4 +1170,15 @@ button.quiz-category:disabled:hover {
   .quiz-motion-label {
     animation: none;
   }
+}
+/* 動きのある答え：「やったね！」はグラウンドに重ねず、答えの欄に大きく出す。 */
+.quiz-session.quiz-session-motion .quiz-answer .quiz-success {
+  position: static;
+  translate: none;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 1.75rem;
+  white-space: normal;
+  animation: quiz-celebrate 600ms ease-out;
 }

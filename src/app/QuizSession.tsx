@@ -53,6 +53,9 @@ export function QuizSession({
   // 答えたあとの動き（アニメーション）。key を変えると最初から再生する。
   const [motion, setMotion] = useState<{ m: Motion; key: number } | null>(null);
   const plays = useRef(0);
+  const [motionStep, setMotionStep] = useState<
+    'play' | 'result' | 'done' | null
+  >(null);
   const [answered, setAnswered] = useState<Point | null>(null);
   const play = (to: Point, l: boolean) => {
     const m = answerMotion(quiz, to, l);
@@ -145,7 +148,8 @@ export function QuizSession({
   const blockTo = rule.type === 'BLOCK_LANE' ? find(rule.targetId) : undefined;
   const block = blockFrom && blockTo ? { from: blockFrom, to: blockTo } : null;
   return (
-    <div className="quiz-session">
+    // 動きのある答えでは「やったね！」をグラウンドに重ねず、答えの欄に出す（動きを隠さない）。
+    <div className={'quiz-session' + (motion ? ' quiz-session-motion' : '')}>
       <div className="quiz-prompt">
         {teams && (
           <p
@@ -239,6 +243,7 @@ export function QuizSession({
         marks={marks}
         solved={rating === 'GREAT' || (!scored && result === true)}
         motion={motion}
+        onMotionStep={setMotionStep}
       />
       <div className="quiz-answer">
         {quiz.rule.type === 'FIND_SPACE' && (
@@ -321,12 +326,25 @@ export function QuizSession({
         {score && (
           <>
             {motion && (
-              <button
-                className="secondary quiz-replay"
-                onClick={() => playSelected(selected)}
-              >
-                {t.replay}
-              </button>
+              <div className="quiz-motion-row">
+                <button
+                  className="secondary quiz-replay"
+                  onClick={() => playSelected(selected)}
+                >
+                  {t.replay}
+                </button>
+                {/* 動きが終わってから、とおった／とられた を出す。 */}
+                {motionStep && motionStep !== 'play' && (
+                  <p
+                    className={
+                      'quiz-motion-label quiz-motion-' +
+                      motion.m.outcome.toLowerCase()
+                    }
+                  >
+                    {motion.m.outcome === 'PASS' ? t.motionPass : t.motionCut}
+                  </p>
+                )}
+              </div>
             )}
             <QuizResult
               score={score}

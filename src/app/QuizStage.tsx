@@ -139,6 +139,7 @@ export function QuizStage({
   marks = null,
   solved = false,
   motion = null,
+  onMotionStep,
 }: {
   base: BoardSnapshot;
   quiz: Quiz;
@@ -149,6 +150,8 @@ export function QuizStage({
   answer: (r: QuizResponse) => void;
   // 答えたあとの動き。key が変わるたびに最初から再生する。
   motion?: { m: Motion; key: number } | null;
+  // 動きの進み具合を知らせる（結果の札は、グラウンドを隠さないよう答えの欄に出すため）。
+  onMotionStep?: (step: 'play' | 'result' | 'done' | null) => void;
   marks?: QuizMarks | null;
   solved?: boolean; // ◎ で正解したら、光の輪の点滅を止める
 }) {
@@ -176,7 +179,7 @@ export function QuizStage({
         : 'play'
     : null;
   const playing = step === 'play' || (step === 'result' && !reduce);
-  const outcome = step === 'result' ? motion!.m.outcome : null;
+  useEffect(() => onMotionStep?.(step), [step, onMotionStep]);
   const [size, setSize] = useState({ width: 600, height: 400 });
   const [point, setPoint] = useState<Point>({
     x: quiz.scene.pitch.lengthM / 2,
@@ -489,14 +492,6 @@ export function QuizStage({
         aria-hidden="true"
         hidden={!playing}
       />
-      {outcome && (
-        <p
-          className={'quiz-motion-label quiz-motion-' + outcome.toLowerCase()}
-          aria-hidden="true"
-        >
-          {outcome === 'PASS' ? t.motionPass : t.motionCut}
-        </p>
-      )}
       <div className="quiz-highlights" aria-hidden="true">
         {pieces
           .filter((p) => marked.includes(p.id))
