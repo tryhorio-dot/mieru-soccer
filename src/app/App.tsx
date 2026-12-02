@@ -8,6 +8,8 @@ import { ja } from '../i18n/ja';
 import { PenTrial } from './PenTrial';
 import { BoardPage } from './BoardPage';
 import { QuizPage } from './QuizPage';
+import { TikiTakaPage } from './TikiTakaPage';
+import { tikitakaJa } from '../i18n/tikitaka-ja';
 import { quizJa } from '../i18n/quiz-ja';
 import { BoardStore } from '../board/store';
 import {
@@ -25,9 +27,11 @@ export function App() {
       ? 'board'
       : window.location.hash === '#quiz'
         ? 'quiz'
-        : window.location.hash === '#pen-trial'
-          ? 'pen'
-          : 'home';
+        : window.location.hash === '#tikitaka'
+          ? 'tikitaka'
+          : window.location.hash === '#pen-trial'
+            ? 'pen'
+            : 'home';
   const [route, setRoute] = useState(readRoute);
   const [boardStore] = useState(() => new BoardStore());
   const [workspace] = useState(() => new Workspace(boardStore));
@@ -77,7 +81,7 @@ export function App() {
         'app-shell' +
         (route === 'board'
           ? ' board-shell'
-          : route === 'quiz'
+          : route === 'quiz' || route === 'tikitaka'
             ? ' quiz-shell'
             : '')
       }
@@ -109,7 +113,9 @@ export function App() {
               ? ws.document.name
               : route === 'quiz'
                 ? quizJa.mode.title
-                : ja.appName}
+                : route === 'tikitaka'
+                  ? tikitakaJa.title
+                  : ja.appName}
           </span>
         </a>
         <div className="header-actions">
@@ -120,7 +126,7 @@ export function App() {
             className="sound-toggle"
             onClick={() => setSoundEnabled(!sound)}
           />
-          {route === 'board' || route === 'quiz' ? (
+          {route === 'board' || route === 'quiz' || route === 'tikitaka' ? (
             <>
               {needRefresh && (
                 <>
@@ -164,6 +170,12 @@ export function App() {
               )}
             </>
           </>
+        ) : route === 'tikitaka' ? (
+          ws.ready ? (
+            <TikiTakaPage store={boardStore} />
+          ) : (
+            <p role="status">{wt.loading}</p>
+          )
         ) : route === 'quiz' ? (
           ws.ready ? (
             <QuizPage store={boardStore} />
@@ -189,6 +201,10 @@ export function App() {
                 </h1>
                 <p className="intro">{ja.intro}</p>
                 <nav className="mode-picker" aria-label={ja.modesTitle}>
+                  <a className="mode-card mode-tikitaka" href="#tikitaka">
+                    <strong>{tikitakaJa.title}</strong>
+                    <span>{tikitakaJa.homeDetail}</span>
+                  </a>
                   <a className="mode-card mode-board" href="#board">
                     <strong>{ja.freeBoard}</strong>
                     <span>{ja.freeBoardDetail}</span>

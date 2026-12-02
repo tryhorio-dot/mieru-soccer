@@ -1,0 +1,272 @@
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { BoardStore } from '../board/store';
+import type { BoardPiece, FormatId } from '../domain/board/model';
+import { defaultAppearance } from '../domain/board/model';
+import { passDefaults } from '../domain/board/pass-lanes';
+import type { Quiz } from '../domain/quiz/quiz';
+import type { Motion } from '../domain/quiz/motion';
+import type { Game, Turn } from '../domain/tikitaka/game';
+import { moveRangeM, movableIds, newGame, pass } from '../domain/tikitaka/game';
+import { quizFormatIds, quizSetup } from '../data/quiz-setup';
+import { boardJa, pieceLabel } from '../i18n/board-ja';
+import { quizJa } from '../i18n/quiz-ja';
+import { tikitakaJa as t } from '../i18n/tikitaka-ja';
+import { playSound } from '../sound/sound';
+import { QuizStage } from './QuizStage';
+
+type FormatChoice = (typeof quizFormatIds)[number];
+const newSeed = () => Math.floor(Math.random() * 2 ** 31);
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+
+// ティキタカ・モード（レベル1：制限時間なし）。設計は docs/tikitaka-plan.md「3」。
+export function TikiTakaPage({ store }: { store: BoardStore }) {
+  const base = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const [formatId, setFormatId] = useState<FormatChoice>(
+    () => quizFormatIds.find((id: FormatId) => id === base.formatId) ?? 'F8',
+  );
+  const [seed, setSeed] = useState(newSeed);
+  const start = useMemo(() => {
+    for (let i = 0; i < 5; i++) {
+      const g = newGame(quizSetup(formatId), seed + i);
+      if (g) return g;
+    }
+    return null;
+  }, [formatId, seed]);
+  return start ? (
+    <TikiTakaPlay
+      key={formatId + ':' + seed}
+      base={base}
+      start={start}
+      seed={seed}
+      formatId={formatId}
+      onFormat={setFormatId}
+      onNext={() => setSeed(newSeed())}
+    />
+  ) : (
+    <p role="alert">{quizJa.mode.failed}</p>
+  );
+}
+
+function TikiTakaPlay({
+  base,
+  start,
+  seed,
+  formatId,
+  onFormat,
+  onNext,
+}: {
+  base: ReturnType<BoardStore['getSnapshot']>;
+  start: Game;
+  seed: number;
+  formatId: FormatChoice;
+  onFormat: (id: FormatChoice) => void;
+  onNext: () => void;
+}) {
+  const [game, setGame] = useState(start);
+  const [pieces, setPieces] = useState<readonly BoardPiece[]>(start.pieces);
+  const [loft, setLoft] = useState(false);
+  const [message, setMessage] = useState('');
+  // パスの動きを見せている間の、つぎの状態と その手。
+  const [pending, setPending] = useState<{ next: Game; turn: Turn } | null>(
+    null,
+  );
+  const [motion, setMotion] = useState<{ m: Motion; key: number } | null>(null);
+  const plays = useRef(0);
+  const ended = game.status !== 'PLAY';
+  const owner = game.pieces.find((p) => p.id === game.ownerId);
+  const range = moveRangeM(game.pitch);
+  const movable = ended || pending ? [] : movableIds(game);
+  // 1手で動かせる味方は1人だけ。ほかの味方は、その手の はじめの位置にもどす。
+  // 動ける距離は、その手の はじめの位置から range まで。
+  const move = (next: readonly BoardPiece[]) => {
+    const changed = next.find((p) => {
+      const now = pieces.find((q) => q.id === p.id);
+      return now && (now.x !== p.x || now.y !== p.y);
+    });
+    if (!changed) return;
+    const from = game.pieces.find((p) => p.id === changed.id)!;
+    const d = dist(from, changed);
+    const k = d > range ? range / d : 1;
+    const to = {
+      x: from.x + (changed.x - from.x) * k,
+      y: from.y + (changed.y - from.y) * k,
+    };
+    setPieces(
+      game.pieces.map((p) => (p.id === changed.id ? { ...p, ...to } : p)),
+    );
+    setMessage(t.moved(pieceLabel(changed, 'NUMBER')));
+  };
+  // ステージに渡す問題：ボールを持つ選手から パスを出す場面（パスを だす と同じ見せ方）。
+  const quiz: Quiz = useMemo(
+    () => ({
+      id: 'tikitaka-' + seed + '-' + game.turns.length,
+      question: t.title,
+      hint: '',
+      rule: { type: 'PASS_GIVE', ownerId: game.ownerId },
+      scene: {
+        pitch: game.pitch,
+        pieces: game.pieces,
+        homeAttacksRight: true,
+        appearance: defaultAppearance,
+        pass: { ...passDefaults, ownerId: null },
+      },
+    }),
+    [game, seed],
+  );
+  const zone = useMemo(
+    () => ({
+      x0: (game.pitch.lengthM * 2) / 3,
+      y0: game.pitch.widthM * 0.2,
+      x1: game.pitch.lengthM,
+      y1: game.pitch.widthM * 0.8,
+    }),
+    [game.pitch],
+  );
+  const answer = (r: { point?: { x: number; y: number } }) => {
+    if (!r.point || ended || pending) return;
+    const res = pass(game, pieces, r.point, loft);
+    if (!res.motion) {
+      setMessage(t.noReach);
+      return;
+    }
+    setPending({ next: res.next, turn: res.turn });
+    setMotion({ m: res.motion, key: ++plays.current });
+    setMessage('');
+  };
+  // 動きを見せ終わったら、つぎの手へ。
+  const onStep = (step: 'play' | 'result' | 'done' | null) => {
+    if (step !== 'done' || !pending) return;
+    const { next, turn } = pending;
+    setPending(null);
+    setMotion(null);
+    setGame(next);
+    setPieces(next.pieces);
+    playSound(
+      next.status === 'CLEAR' || next.status === 'LIMIT'
+        ? 'great'
+        : turn.outcome === 'PASS'
+          ? 'good'
+          : 'try',
+    );
+    if (next.status === 'PLAY' && turn.rating) setMessage(t.turn[turn.rating]);
+  };
+  const restart = () => {
+    setGame(start);
+    setPieces(start.pieces);
+    setPending(null);
+    setMotion(null);
+    setMessage('');
+  };
+  return (
+    <section
+      className="tikitaka-page"
+      aria-labelledby="tikitaka-title"
+      data-seed={seed}
+      data-format={formatId}
+      data-status={game.status}
+      data-passes={game.passes}
+    >
+      <div className="tikitaka-head">
+        <h1 id="tikitaka-title">
+          {t.title} <span className="tikitaka-level">{t.level(1)}</span>
+        </h1>
+        <label className="quiz-format">
+          <span>{boardJa.formatLabel}</span>
+          <select
+            aria-label={boardJa.formatLabel}
+            value={formatId}
+            onChange={(e) => {
+              const id = quizFormatIds.find((f) => f === e.target.value);
+              if (id) onFormat(id);
+            }}
+          >
+            {quizFormatIds.map((id) => (
+              <option key={id} value={id}>
+                {boardJa.formats[id]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="quiz-session tikitaka-session quiz-session-motion">
+        <div className="quiz-prompt">
+          <p className="tikitaka-goal">{t.goal}</p>
+          <p>{t.how}</p>
+          {owner && (
+            <p>
+              {t.passer}
+              {pieceLabel(owner, 'NUMBER')}
+            </p>
+          )}
+          <div
+            className="quiz-pass-type"
+            role="group"
+            aria-label={quizJa.passType}
+          >
+            {[false, true].map((l) => (
+              <button
+                key={String(l)}
+                className="secondary"
+                aria-pressed={loft === l}
+                onClick={() => setLoft(l)}
+              >
+                {l ? quizJa.loft : quizJa.ground}
+              </button>
+            ))}
+          </div>
+        </div>
+        <QuizStage
+          key={quiz.id}
+          base={base}
+          quiz={quiz}
+          pieces={
+            pending
+              ? game.pieces.map((p) => pieces.find((q) => q.id === p.id) ?? p)
+              : pieces
+          }
+          setPieces={move}
+          reveal={false}
+          disabled={ended || !!pending}
+          answer={answer}
+          movable={movable}
+          motion={motion}
+          onMotionStep={onStep}
+          zone={zone}
+        />
+        <div className="quiz-answer">
+          <p className="tikitaka-count" aria-live="polite">
+            {t.passes(game.passes)}
+          </p>
+          {message && !ended && <p className="tikitaka-message">{message}</p>}
+          {ended && (
+            <div
+              className={
+                'tikitaka-result tikitaka-' + game.status.toLowerCase()
+              }
+              role="status"
+            >
+              <p className="tikitaka-result-head">
+                {t.result[game.status as keyof typeof t.result]}
+              </p>
+            </div>
+          )}
+          <div className="quiz-actions">
+            {ended && (
+              <button className="quiz-next" onClick={onNext}>
+                {t.next}
+              </button>
+            )}
+            <button className="secondary" onClick={restart}>
+              {t.again}
+            </button>
+            <a className="button-link secondary" href="#">
+              {t.home}
+            </a>
+          </div>
+          <p className="quiz-page-note">{t.formatNote}</p>
+        </div>
+      </div>
+    </section>
+  );
+}

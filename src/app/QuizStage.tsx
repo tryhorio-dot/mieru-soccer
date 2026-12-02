@@ -236,6 +236,8 @@ export function QuizStage({
   solved = false,
   motion = null,
   onMotionStep,
+  movable,
+  zone,
 }: {
   base: BoardSnapshot;
   quiz: Quiz;
@@ -248,6 +250,10 @@ export function QuizStage({
   motion?: { m: Motion; key: number } | null;
   // 動きの進み具合を知らせる（結果の札は、グラウンドを隠さないよう答えの欄に出すため）。
   onMotionStep?: (step: 'play' | 'result' | 'done' | null) => void;
+  // 動かせる選手を、問題の種類とは別に決める（ティキタカ：タップでパス、味方はドラッグ）。
+  movable?: readonly string[];
+  // グラウンドに うすく塗る場所（ティキタカの「チャンスの場所」）。
+  zone?: { x0: number; y0: number; x1: number; y1: number } | null;
   marks?: QuizMarks | null;
   solved?: boolean; // ◎ で正解したら、光の輪の点滅を止める
 }) {
@@ -297,7 +303,7 @@ export function QuizStage({
     quiz.scene.pitch.lengthM,
     quiz.scene.pitch.widthM,
   );
-  const allowed = movableIds(quiz);
+  const allowed = movable ?? movableIds(quiz);
   const teams = quizTeams(quiz);
   const attack = teams
     ? (() => {
@@ -374,6 +380,22 @@ export function QuizStage({
       drawOffsidePass(ctx, quiz, v);
     // スペース：答えたあと、相手の守備範囲（パスが届くまでに相手が行ける範囲）を円で重ねる。
     if (quiz.rule.type === 'RUN_SPACE' && reveal) drawCover(ctx, quiz, v);
+    if (zone) {
+      const a = toScreen({ x: zone.x0, y: zone.y0 }, v),
+        b = toScreen({ x: zone.x1, y: zone.y1 }, v);
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 216, 77, 0.1)';
+      ctx.strokeStyle = 'rgba(255, 216, 77, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      const x = Math.min(a.x, b.x),
+        y = Math.min(a.y, b.y),
+        w = Math.abs(b.x - a.x),
+        h = Math.abs(b.y - a.y);
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x, y, w, h);
+      ctx.restore();
+    }
     // 動きの再生中は、矢印は隠す（いい ばしょ マップの色は出す）。
     if (marks) drawMarks(ctx, playing ? { ...marks, lines: [] } : marks, v);
     if (quiz.rule.type === 'FIND_SPACE') {
@@ -382,7 +404,7 @@ export function QuizStage({
       ctx.lineWidth = 3;
       ctx.strokeRect(s.x - 8, s.y - 8, 16, 16);
     }
-  }, [base, quiz, pieces, reveal, size, point, marks, playing, motion]);
+  }, [base, quiz, pieces, reveal, size, point, marks, playing, motion, zone]);
   // 答えたあとの動き：動く選手とボールを、上に重ねたキャンバスに毎フレーム描く。
   useEffect(() => {
     if (!motion) return;
@@ -529,11 +551,15 @@ export function QuizStage({
           const start = local(event),
             world = toWorld(start, view);
           const p = hitPiece(pieces, start, view);
-          if (!tapping && (!p || !allowed.includes(p.id))) return;
+          // 動かせる選手をつかんだらドラッグ、それ以外はタップで答える（タップの問題のとき）。
+          const grab = p && allowed.includes(p.id) ? p : null;
+          if (!tapping && !grab) return;
           drag.current = {
             pointer: event.pointerId,
-            id: tapping ? null : p!.id,
-            offset: p ? { x: p.x - world.x, y: p.y - world.y } : { x: 0, y: 0 },
+            id: grab ? grab.id : null,
+            offset: grab
+              ? { x: grab.x - world.x, y: grab.y - world.y }
+              : { x: 0, y: 0 },
             start,
             before: pieces,
           };
@@ -550,10 +576,17 @@ export function QuizStage({
           if (!d || d.pointer !== event.pointerId) return;
           const end = local(event),
             p = toWorld(end, view);
-          if (d.id) {
+          const still = Math.hypot(end.x - d.start.x, end.y - d.start.y) < 12;
+          if (d.id && still && tapping) {
+            // タップで答える問題では、動かせる選手の上を ほとんど動かさずに離したら、
+            // その選手を「動かした」ではなく、その場所を タップした（例：足もとへのパス）とする。
+            setPieces(d.before);
+            setPoint(p);
+            answer({ point: p });
+          } else if (d.id) {
             move(d.id, { x: p.x + d.offset.x, y: p.y + d.offset.y });
             playSound('move');
-          } else if (Math.hypot(end.x - d.start.x, end.y - d.start.y) < 12) {
+          } else if (still) {
             setPoint(p);
             answer({ point: p });
           }

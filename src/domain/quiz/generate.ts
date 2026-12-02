@@ -158,7 +158,7 @@ export function randomScene(setup: QuizSetup, rng: Rng): BoardPiece[] {
 
 // ボールを持ち主のななめ前に置く。背番号が隠れないよう少し離し、
 // ほかの選手から最も離れる向きを選ぶ（動かす選手をつかみやすくするため）。
-function withBall(
+export function withBall(
   pieces: readonly BoardPiece[],
   owner: BoardPiece,
   pitch: PitchFormat,

@@ -1239,3 +1239,61 @@ button.quiz-category:disabled:hover {
   gap: 8px;
   min-height: 44px;
 }
+/* ティキタカ：ホームでは いちばん大きく（横いっぱい）、ほかの2つは その下に並べる。 */
+.mode-card.mode-tikitaka {
+  grid-column: 1 / -1;
+  min-height: 150px;
+  background: #1c4fb8;
+  box-shadow: 0 6px 0 #123480;
+}
+.mode-card.mode-tikitaka strong {
+  font-size: 32px;
+}
+/* ティキタカの画面 */
+.tikitaka-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 4px 0 8px;
+}
+.tikitaka-head h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.tikitaka-level {
+  margin-left: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  background: #ffd84d;
+  color: #12372b;
+  vertical-align: middle;
+}
+.tikitaka-goal {
+  font-weight: 800;
+}
+.tikitaka-count {
+  margin: 4px 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #145c43;
+}
+.tikitaka-message {
+  margin: 4px 0;
+  font-weight: 700;
+}
+.tikitaka-result-head {
+  margin: 4px 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+.tikitaka-clear .tikitaka-result-head,
+.tikitaka-limit .tikitaka-result-head {
+  color: #1e9e55;
+}
+.tikitaka-cut .tikitaka-result-head,
+.tikitaka-offside .tikitaka-result-head {
+  color: #c53b3b;
+}
