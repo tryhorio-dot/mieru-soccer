@@ -1413,3 +1413,15 @@ button.quiz-category:disabled:hover {
     min-height: 0;
   }
 }
+/* ホームのヘッダー：アイコンと つみきの文字の ロゴ（せまい画面では 少し小さく）。 */
+.brand img.brand-logo {
+  width: auto;
+  height: 44px;
+  max-width: min(260px, 100%);
+  object-fit: contain;
+}
+@media (max-width: 360px) {
+  .brand img.brand-logo {
+    height: 36px;
+  }
+}

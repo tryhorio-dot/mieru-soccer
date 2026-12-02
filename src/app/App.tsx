@@ -102,13 +102,24 @@ export function App() {
     >
       <header className="header">
         <a className="brand" href="#" aria-label={ja.appName}>
-          <img
-            src={import.meta.env.BASE_URL + 'icon.svg'}
-            alt=""
-            width="44"
-            height="44"
-          />
-          <span>
+          {/* ホームでは、アイコンと つみきの文字の ロゴ。ほかの画面は アイコンと画面の名前。 */}
+          {route === 'home' ? (
+            <img
+              className="brand-logo"
+              src={import.meta.env.BASE_URL + 'logo.svg'}
+              alt=""
+              width="260"
+              height="44"
+            />
+          ) : (
+            <img
+              src={import.meta.env.BASE_URL + 'icon.svg'}
+              alt=""
+              width="44"
+              height="44"
+            />
+          )}
+          <span className={route === 'home' ? 'visually-hidden' : undefined}>
             {route === 'board' && ws.ready
               ? ws.document.name
               : route === 'quiz'
