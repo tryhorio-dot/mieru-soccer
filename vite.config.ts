@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { ja } from './src/i18n/ja.ts';
 export default defineConfig({
-  base: '/mieru-soccer/',
+  base: '/tiki-taka/',
   build: { license: { fileName: '.vite/bundled-licenses.json' } },
   plugins: [
     react(),
@@ -16,17 +16,17 @@ export default defineConfig({
         'apple-touch-icon.png',
       ],
       manifest: {
-        id: '/mieru-soccer/',
+        id: '/tiki-taka/',
         name: ja.appName,
         short_name: ja.appName,
         description: ja.description,
         lang: 'ja',
-        start_url: '/mieru-soccer/',
-        scope: '/mieru-soccer/',
+        start_url: '/tiki-taka/',
+        scope: '/tiki-taka/',
         display: 'standalone',
         file_handlers: [
           {
-            action: '/mieru-soccer/',
+            action: '/tiki-taka/',
             accept: { 'application/json': ['.tacboard'] },
           },
         ],

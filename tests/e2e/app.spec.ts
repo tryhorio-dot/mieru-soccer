@@ -3,9 +3,9 @@ test('最小画面とインストール案内を表示する', async ({ page }, 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('./');
-  await expect(page).toHaveTitle('みえるサッカー');
+  await expect(page).toHaveTitle('ティキタカ');
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    'サッカーがわかる',
+    'ティキタカ。',
   );
   await page.getByRole('button', { name: 'ホーム画面への追加方法' }).click();
   await expect(
@@ -54,7 +54,7 @@ test('manifest とアイコンがサブパスから取得できる', async ({
   const manifestHref = await page
     .locator('link[rel="manifest"]')
     .getAttribute('href');
-  expect(manifestHref).toBe('/mieru-soccer/manifest.webmanifest');
+  expect(manifestHref).toBe('/tiki-taka/manifest.webmanifest');
   const response = await request.get(manifestHref!);
   const manifest: {
     start_url: string;
@@ -62,8 +62,8 @@ test('manifest とアイコンがサブパスから取得できる', async ({
     display: string;
     icons: { src: string }[];
   } = await response.json();
-  expect(manifest.start_url).toBe('/mieru-soccer/');
-  expect(manifest.scope).toBe('/mieru-soccer/');
+  expect(manifest.start_url).toBe('/tiki-taka/');
+  expect(manifest.scope).toBe('/tiki-taka/');
   expect(manifest.display).toBe('standalone');
   for (const icon of manifest.icons) {
     expect((await request.get(icon.src)).status()).toBe(200);
@@ -79,7 +79,7 @@ test('キャッシュ後はオフラインで再起動できる', async ({ page,
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    'サッカーがわかる',
+    'ティキタカ。',
   );
   await page.getByRole('button', { name: 'ホーム画面への追加方法' }).click();
   await expect(

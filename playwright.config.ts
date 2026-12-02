@@ -7,7 +7,7 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 1,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://127.0.0.1:4173/mieru-soccer/',
+    baseURL: 'http://127.0.0.1:4173/tiki-taka/',
     trace: 'retain-on-failure',
   },
   projects: [
@@ -16,7 +16,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'npm run preview -- --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173/mieru-soccer/',
+    url: 'http://127.0.0.1:4173/tiki-taka/',
     reuseExistingServer: false,
   },
 });

@@ -71,7 +71,7 @@ export function WorkspaceControls({ workspace }: { workspace: Workspace }) {
       if (blob.size > maxFileBytes) throw new Error(t.largeFile);
       filename =
         kind === 'backup'
-          ? 'mieru-soccer-backup.json'
+          ? 'tiki-taka-backup.json'
           : safeFileName(current.document.name) + '.tacboard';
     }
     setFile(new File([blob], filename, { type: blob.type }));
