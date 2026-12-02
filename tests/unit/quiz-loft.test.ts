@@ -143,3 +143,30 @@ describe('浮き玉（フワッと）', () => {
     }
   });
 });
+
+describe('とられたときの きけん', () => {
+  const at = (x: number) =>
+    scene([
+      player('a', 'HOME', x, 25),
+      player('b', 'HOME', x + 12, 25),
+      player('d', 'AWAY', x + 5, 25.5),
+    ]);
+  it('同じように とられやすい パスでも、自分のゴールに近いほど きけんが大きく、点が下がる', () => {
+    const own = evaluatePass(at(8), 'a', { x: 20, y: 25 }, giveWeights)!;
+    const far = evaluatePass(at(44), 'a', { x: 56, y: 25 }, giveWeights)!;
+    expect(own.safety).toBeLessThan(0.5);
+    expect(own.risk).toBeGreaterThan(far.risk + 0.2);
+    expect(reasons(own).weaknesses).toContain('DANGER');
+    expect(reasons(far).weaknesses).not.toContain('DANGER');
+  });
+  it('とおる パスは、きけんが小さい', () => {
+    const open = scene([
+      player('a', 'HOME', 8, 25),
+      player('b', 'HOME', 20, 25),
+      player('d', 'AWAY', 14, 45),
+    ]);
+    expect(
+      evaluatePass(open, 'a', { x: 20, y: 25 }, giveWeights)!.risk,
+    ).toBeLessThan(0.05);
+  });
+});

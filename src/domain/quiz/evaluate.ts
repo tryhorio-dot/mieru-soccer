@@ -45,18 +45,30 @@ export interface Weights {
   safety: number;
   progress: number;
   room: number;
+  risk: number; // とられたときの きけん（点数から引く）
 }
 // パスを だす：前に進むことを重く。
-export const giveWeights: Weights = { safety: 0.35, progress: 0.45, room: 0.2 };
+export const giveWeights: Weights = {
+  safety: 0.35,
+  progress: 0.45,
+  room: 0.2,
+  risk: 0.3,
+};
 // パスを うける：出し手から見た安全さを重く。
 export const receiveWeights: Weights = {
   safety: 0.55,
   progress: 0.25,
   room: 0.2,
+  risk: 0.2,
 };
 
 // スペース（走りこむ）：とおる かくりつ（相手より先に着けるか）を重く、前に進む価値も見る。
-export const runWeights: Weights = { safety: 0.45, progress: 0.35, room: 0.2 };
+export const runWeights: Weights = {
+  safety: 0.45,
+  progress: 0.35,
+  room: 0.2,
+  risk: 0.2,
+};
 
 export interface Scene {
   pitch: PitchFormat;
@@ -72,6 +84,7 @@ export interface PassEval {
   safety: number; // とおる かくりつ（0〜1）
   progress: number; // まえへの すすみ（0〜1）
   room: number; // うけたあとの よゆう（0〜1）
+  risk: number; // とられたときの きけん（0〜1）：とられる見こみ × とられた場所の危なさ
   offside: boolean;
   score: number; // 3つを重みで合わせた値（0〜1）。オフサイドは 0
 }
@@ -347,10 +360,15 @@ export function evaluatePass(
   if (!plan) return null;
   const team = players(scene).find((p) => p.id === ownerId)?.teamId;
   const opponents = players(scene).filter((p) => p.teamId !== team);
-  const path = Math.min(
-    Infinity,
-    ...opponents.map((d) => pathMargin(plan, d, ph)),
-  );
+  let path = Infinity,
+    cutter: Point | null = null;
+  for (const d of opponents) {
+    const m = pathMargin(plan, d, ph);
+    if (m < path) {
+      path = m;
+      cutter = d;
+    }
+  }
   // 受ける場所：ボールと受け手がそろう時間に、相手が先に着けるか。
   const end = Math.min(
     Infinity,
@@ -358,11 +376,21 @@ export function evaluatePass(
   );
   const { safety, room } = safetyOf(plan, path, end);
   const { progress, offside } = plan;
+  // とられたときの きけん：通り道で とられそうなら その場所（相手に いちばん近い通り道の点）、
+  // そうでなければ受ける場所で とられるとして、そこが自分のゴールに近いほど危ない。
+  const lost =
+    cutter && path < end ? nearestOnPath(plan.from, plan.to, cutter) : plan.to;
+  const right = attacksRight(team!, scene.homeAttacksRight);
+  const risk = (1 - safety) * fieldValue(lost, scene.pitch, !right);
   const score = offside
     ? 0
-    : weights.safety * safety +
-      weights.progress * progress +
-      weights.room * room;
+    : Math.max(
+        0,
+        weights.safety * safety +
+          weights.progress * progress +
+          weights.room * room -
+          weights.risk * risk,
+      );
   return {
     to: plan.to,
     receiverId: plan.receiverId,
@@ -371,9 +399,18 @@ export function evaluatePass(
     safety,
     progress,
     room,
+    risk,
     offside,
     score,
   };
+}
+// 線分 a→b の上で、点 p に いちばん近い点。
+function nearestOnPath(a: Point, b: Point, p: Point): Point {
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const u = len2 > 0 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2) : 0;
+  return { x: a.x + u * dx, y: a.y + u * dy };
 }
 
 // いちばん良い選択肢を 100 として、◎（85以上）○（60以上）△ に分ける。
@@ -574,7 +611,7 @@ export function alternatives(items: readonly PassEval[]): Alternative[] {
 
 // 解説の言葉に使う、よいところ・気をつけるところ。
 export type Strength = 'SAFE' | 'FORWARD' | 'ROOM' | 'LOFT';
-export type Weakness = 'RISKY' | 'BACKWARD' | 'PRESSED' | 'OFFSIDE';
+export type Weakness = 'RISKY' | 'BACKWARD' | 'PRESSED' | 'OFFSIDE' | 'DANGER';
 export function reasons(e: PassEval): {
   strengths: Strength[];
   weaknesses: Weakness[];
@@ -590,5 +627,6 @@ export function reasons(e: PassEval): {
   if (e.safety < 0.5) weaknesses.push('RISKY');
   if (e.progress < 0.3) weaknesses.push('BACKWARD');
   if (e.room < 0.3) weaknesses.push('PRESSED');
+  if (e.risk >= 0.2) weaknesses.push('DANGER');
   return { strengths, weaknesses };
 }

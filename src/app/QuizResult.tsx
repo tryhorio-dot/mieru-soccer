@@ -32,6 +32,8 @@ function view(e: AnyGraded, from: Point) {
       ['safety', e.safety],
       ['progress', e.progress],
       ['room', e.room],
+      // とられたときの きけん は、高いほど よい「あんしん」にして見せる。
+      ['secure', 1 - Math.min(1, e.risk * 2)],
     ] as [FactorKey, number][],
     good: r.strengths.map((s) => t.strengths[s]),
     bad: r.weaknesses.map((w) => t.weaknesses[w]),
