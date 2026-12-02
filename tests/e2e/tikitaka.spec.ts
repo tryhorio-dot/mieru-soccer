@@ -20,12 +20,18 @@ async function current(page: Page): Promise<Game> {
   throw new Error('作り直せません');
 }
 async function at(page: Page, g: Game, p: { x: number; y: number }) {
-  const box = (await page
-    .locator('.quiz-stage canvas.quiz-board')
-    .boundingBox())!;
+  const board = page.locator('.quiz-stage canvas.quiz-board');
+  const box = (await board.boundingBox())!;
+  const rotated = (await board.getAttribute('data-rotated')) === 'true';
   const s = toScreen(
     p,
-    createViewport(box.width, box.height, g.pitch.lengthM, g.pitch.widthM),
+    createViewport(
+      box.width,
+      box.height,
+      g.pitch.lengthM,
+      g.pitch.widthM,
+      rotated,
+    ),
   );
   return { x: box.x + s.x, y: box.y + s.y };
 }

@@ -13,6 +13,7 @@ export function renderBoard(
   width = 1200,
   height = 800,
   ratio = 1,
+  rotate?: boolean, // グラウンドの向き（省くと 欄の形で決める）
 ): HTMLCanvasElement {
   const out = document.createElement('canvas');
   out.width = Math.ceil(width * ratio);
@@ -26,6 +27,7 @@ export function renderBoard(
     snapshot.viewMode,
     snapshot.homeAttacksRight,
     snapshot.camera,
+    rotate,
   );
   const layer = () => {
     const c = document.createElement('canvas');

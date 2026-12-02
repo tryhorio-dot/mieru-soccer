@@ -17,6 +17,9 @@ export function createViewport(
   heightPx: number,
   lengthM: number,
   widthM: number,
+  // 向きを決めて描く（答えたあとに欄の高さが変わっても、グラウンドを回さないため）。
+  // 省くと、縦長の欄なら縦向きにする。
+  rotate?: boolean,
 ): Viewport {
   if (
     ![widthPx, heightPx, lengthM, widthM].every(
@@ -25,7 +28,7 @@ export function createViewport(
   )
     throw new RangeError('描画サイズは正の有限値が必要です');
   const marginM = 5;
-  const rotated = heightPx > widthPx;
+  const rotated = rotate ?? heightPx > widthPx;
   const worldWidth = (rotated ? widthM : lengthM) + marginM * 2;
   const worldHeight = (rotated ? lengthM : widthM) + marginM * 2;
   const scale = Math.min(widthPx / worldWidth, heightPx / worldHeight);

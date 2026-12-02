@@ -43,6 +43,7 @@ export function boardViewport(
   mode: PitchView,
   homeAttacksRight: boolean,
   camera: Camera,
+  rotate?: boolean, // 向きを決めて描く（省くと 欄の形で決める）
 ): Viewport {
   const bounds = viewBounds(pitch, mode, homeAttacksRight);
   const base = createViewport(
@@ -50,6 +51,7 @@ export function boardViewport(
     heightPx,
     mode === 'FULL' ? pitch.lengthM : pitch.lengthM / 2,
     pitch.widthM,
+    rotate,
   );
   const zoom = Math.max(1, Math.min(4, camera.zoom)),
     scale = base.scale * zoom;

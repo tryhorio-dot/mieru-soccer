@@ -1297,3 +1297,119 @@ button.quiz-category:disabled:hover {
 .tikitaka-offside .tikitaka-result-head {
   color: #c53b3b;
 }
+/* ティキタカ：ボールを持っている選手は、黄色の太い輪と 上の ▼ で すぐ分かるように。 */
+.quiz-highlight.quiz-highlight-ball {
+  border: 5px solid #ffd84d;
+  box-shadow:
+    0 0 0 2px #182b22,
+    0 0 18px 8px #ffd84dcc;
+}
+.quiz-highlight.quiz-highlight-ball::after {
+  content: '▼';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  translate: -50% 2px;
+  color: #ffd84d;
+  font-size: 18px;
+  line-height: 1;
+  text-shadow:
+    0 0 2px #182b22,
+    0 0 2px #182b22;
+}
+.quiz-highlight.quiz-highlight-ball.quiz-highlight-done {
+  box-shadow:
+    0 0 0 2px #182b22,
+    0 0 8px 3px #ffd84d99;
+}
+.tikitaka-goal {
+  margin: 2px 0;
+}
+.tikitaka-how,
+.tikitaka-owner {
+  margin: 2px 0;
+}
+.tikitaka-approach {
+  margin: 4px 0;
+  font-weight: 800;
+  color: #c53b3b;
+  animation: quiz-celebrate 600ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tikitaka-approach {
+    animation: none;
+  }
+}
+/* ティキタカ：スマホでも グラウンドを 縦に大きく使う（もんだいの画面と同じ並べ方）。 */
+.tikitaka-page .tikitaka-head {
+  flex: none;
+  margin: 0 0 4px;
+}
+@media (max-width: 899px) and (min-height: 501px) {
+  .tikitaka-page .quiz-session {
+    grid-template-rows: auto minmax(300px, 1fr) auto;
+  }
+  .tikitaka-page .quiz-answer {
+    max-height: 30dvh;
+  }
+  .tikitaka-page .quiz-page-note {
+    margin-top: 8px;
+  }
+}
+/* もんだい：上の行（きみの チーム と しゅるいを えらぶ）。 */
+.quiz-prompt-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.quiz-prompt-top .quiz-team {
+  margin: 0;
+}
+.quiz-prompt-top .quiz-back {
+  min-height: 40px;
+  margin-left: auto;
+  padding: 4px 14px;
+  font-size: 0.9rem;
+}
+/* 答えたあとは「つぎ」を いちばん大きく。ほかは 小さめに 横に並べる。 */
+.quiz-answer .quiz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.quiz-answer .quiz-actions .quiz-next {
+  flex: 2 1 160px;
+  min-height: 52px;
+  font-size: 1.15rem;
+}
+.quiz-answer .quiz-actions .secondary {
+  flex: 0 1 auto;
+}
+@media (max-width: 899px) and (min-height: 501px) {
+  .quiz-session .quiz-answer {
+    max-height: 32dvh;
+  }
+}
+/* ティキタカ：グラウンドの欄は 画面の高さいっぱい。人数制と大人向けの説明は、その下（スクロール）。 */
+.tikitaka-page.quiz-playing-page {
+  overflow-y: auto;
+}
+.tikitaka-page > .quiz-session {
+  flex: 0 0 calc(100% - 48px);
+  min-height: 420px;
+}
+.tikitaka-adult {
+  flex: none;
+  padding: 12px 0 8px;
+}
+.tikitaka-adult .quiz-page-note {
+  margin-top: 8px;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .tikitaka-page > .quiz-session {
+    min-height: 0;
+  }
+}

@@ -83,9 +83,10 @@ export async function currentQuiz(page: Page): Promise<Quiz> {
   return quiz;
 }
 export async function screenPoint(page: Page, quiz: Quiz, p: Point) {
-  const box = (await page
-    .locator('.quiz-stage canvas.quiz-board')
-    .boundingBox())!;
+  const board = page.locator('.quiz-stage canvas.quiz-board');
+  const box = (await board.boundingBox())!;
+  // グラウンドの向きは、答えたあとは欄の形ではなく、画面が決めた向きを使う。
+  const rotated = (await board.getAttribute('data-rotated')) === 'true';
   const s = toScreen(
     p,
     createViewport(
@@ -93,6 +94,7 @@ export async function screenPoint(page: Page, quiz: Quiz, p: Point) {
       box.height,
       quiz.scene.pitch.lengthM,
       quiz.scene.pitch.widthM,
+      rotated,
     ),
   );
   return { x: box.x + s.x, y: box.y + s.y };

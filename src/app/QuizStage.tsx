@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BoardSnapshot, BoardPiece, Point } from '../domain/board/model';
 import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
 import type { Rating } from '../domain/quiz/evaluate';
@@ -239,6 +239,8 @@ export function QuizStage({
   onMotionStep,
   movable,
   zone,
+  trails,
+  carrier = false,
 }: {
   base: BoardSnapshot;
   quiz: Quiz;
@@ -255,6 +257,10 @@ export function QuizStage({
   movable?: readonly string[];
   // グラウンドに うすく塗る場所（ティキタカの「チャンスの場所」）。
   zone?: { x0: number; y0: number; x1: number; y1: number } | null;
+  // 相手が迫ってきた道（ティキタカ：考えている間に動いた分を、うすい赤の線で見せる）。
+  trails?: readonly { from: Point; to: Point }[];
+  // 光らせる選手を「ボールを持つ選手」として、黄色の太い輪で目立たせる（ティキタカ）。
+  carrier?: boolean;
   marks?: QuizMarks | null;
   solved?: boolean; // ◎ で正解したら、光の輪の点滅を止める
 }) {
@@ -285,7 +291,15 @@ export function QuizStage({
     : null;
   const playing = step === 'play' || (step === 'result' && !reduce);
   useEffect(() => onMotionStep?.(step), [step, onMotionStep]);
-  const [size, setSize] = useState({ width: 600, height: 400 });
+  // グラウンドの向き：答える前は欄の形（縦長なら縦向き）で決め、答えたあと（結果や動きを
+  // 見せている間）は向きを変えない。結果の文で欄が低くなっても、グラウンドが回らないように。
+  const [size, setSize] = useState({ width: 600, height: 400, rotated: false });
+  const frozen = useRef(false);
+  const freeze = reveal || !!motion || !!marks;
+  // ResizeObserver より先に（描画の前に）知らせる。
+  useLayoutEffect(() => {
+    frozen.current = freeze;
+  }, [freeze]);
   const [point, setPoint] = useState<Point>({
     x: quiz.scene.pitch.lengthM / 2,
     y: quiz.scene.pitch.widthM / 2,
@@ -303,6 +317,7 @@ export function QuizStage({
     size.height,
     quiz.scene.pitch.lengthM,
     quiz.scene.pitch.widthM,
+    size.rotated,
   );
   const allowed = movable ?? movableIds(quiz);
   const teams = quizTeams(quiz);
@@ -344,7 +359,11 @@ export function QuizStage({
     const observer = new ResizeObserver((entries) => {
       const r = entries[0].contentRect;
       if (r.width > 0 && r.height > 0)
-        setSize({ width: r.width, height: r.height });
+        setSize((prev) => ({
+          width: r.width,
+          height: r.height,
+          rotated: frozen.current ? prev.rotated : r.height > r.width,
+        }));
     });
     observer.observe(host.current!);
     return () => observer.disconnect();
@@ -369,6 +388,7 @@ export function QuizStage({
         size.width,
         size.height,
         ratio,
+        size.rotated,
       ),
       0,
       0,
@@ -379,12 +399,32 @@ export function QuizStage({
       size.height,
       quiz.scene.pitch.lengthM,
       quiz.scene.pitch.widthM,
+      size.rotated,
     );
     // オフサイド（パスつき）：ボールの通り道と、受ける選手の走る道を描く（再生中は描かない）。
     if (quiz.rule.type === 'OFFSIDE_PASS' && !playing)
       drawOffsidePass(ctx, quiz, v);
     // スペース：答えたあと、相手の守備範囲（パスが届くまでに相手が行ける範囲）を円で重ねる。
     if (quiz.rule.type === 'RUN_SPACE' && reveal) drawCover(ctx, quiz, v);
+    if (trails?.length && !playing) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const tr of trails) {
+        const a = toScreen(tr.from, v),
+          b = toScreen(tr.to, v);
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 3) continue;
+        const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+        g.addColorStop(0, 'rgba(255, 90, 90, 0)');
+        g.addColorStop(1, 'rgba(255, 90, 90, 0.75)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     if (zone) {
       const a = toScreen({ x: zone.x0, y: zone.y0 }, v),
         b = toScreen({ x: zone.x1, y: zone.y1 }, v);
@@ -409,7 +449,19 @@ export function QuizStage({
       ctx.lineWidth = 3;
       ctx.strokeRect(s.x - 8, s.y - 8, 16, 16);
     }
-  }, [base, quiz, pieces, reveal, size, point, marks, playing, motion, zone]);
+  }, [
+    base,
+    quiz,
+    pieces,
+    reveal,
+    size,
+    point,
+    marks,
+    playing,
+    motion,
+    zone,
+    trails,
+  ]);
   // 答えたあとの動き：動く選手とボールを、上に重ねたキャンバスに毎フレーム描く。
   useEffect(() => {
     if (!motion) return;
@@ -429,6 +481,7 @@ export function QuizStage({
       size.height,
       quiz.scene.pitch.lengthM,
       quiz.scene.pitch.widthM,
+      size.rotated,
     );
     const ids = new Set(m.tracks.map((tr) => tr.id));
     // 見やすいよう、実際より ゆっくり（0.6倍）動かす。終わったら少し止めて結果を見せる。
@@ -530,6 +583,7 @@ export function QuizStage({
       <canvas
         ref={canvas}
         className="quiz-board"
+        data-rotated={view.rotated ? 'true' : 'false'}
         aria-label={t.stage}
         role="img"
         tabIndex={tapping ? 0 : -1}
@@ -650,6 +704,7 @@ export function QuizStage({
                 key={p.id}
                 className={
                   'quiz-highlight' +
+                  (carrier ? ' quiz-highlight-ball' : '') +
                   (disabled || solved ? ' quiz-highlight-done' : '')
                 }
                 style={{

@@ -152,6 +152,15 @@ function TikiTakaPlay({
     );
     setMessage(t.moved(pieceLabel(changed, 'NUMBER')));
   };
+  // 相手が迫ってきた道：その手の はじめの位置から、いま見えている位置まで。
+  const trails = useMemo(
+    () =>
+      shown
+        .filter((p) => p.teamId === 'AWAY' && game.approach[p.id])
+        .map((p) => ({ from: game.pieces.find((q) => q.id === p.id)!, to: p })),
+    [shown, game],
+  );
+  const approaching = trails.some((tr) => dist(tr.from, tr.to) > 0.5);
   // ステージに渡す問題：ボールを持つ選手から パスを出す場面（パスを だす と同じ見せ方）。
   const quiz: Quiz = useMemo(
     () => ({
@@ -216,7 +225,7 @@ function TikiTakaPlay({
   };
   return (
     <section
-      className="tikitaka-page"
+      className="tikitaka-page quiz-page quiz-playing-page"
       aria-labelledby="tikitaka-title"
       data-seed={seed}
       data-format={formatId}
@@ -227,32 +236,18 @@ function TikiTakaPlay({
         <h1 id="tikitaka-title">
           {t.title} <span className="tikitaka-level">{t.level(1)}</span>
         </h1>
-        <label className="quiz-format">
-          <span>{boardJa.formatLabel}</span>
-          <select
-            aria-label={boardJa.formatLabel}
-            value={formatId}
-            onChange={(e) => {
-              const id = quizFormatIds.find((f) => f === e.target.value);
-              if (id) onFormat(id);
-            }}
-          >
-            {quizFormatIds.map((id) => (
-              <option key={id} value={id}>
-                {boardJa.formats[id]}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
       <div className="quiz-session tikitaka-session quiz-session-motion">
         <div className="quiz-prompt">
           <p className="tikitaka-goal">{t.goal}</p>
-          <p>{t.how}</p>
+          {/* くわしい やりかたは、さいしょの パスまで だけ 出す（画面を グラウンドに使う）。 */}
+          {game.turns.length === 0 && !ended && (
+            <p className="tikitaka-how">{t.how}</p>
+          )}
           {owner && (
-            <p>
+            <p className="tikitaka-owner">
               {t.passer}
-              {pieceLabel(owner, 'NUMBER')}
+              <strong>{pieceLabel(owner, 'NUMBER')}</strong>
             </p>
           )}
           <div
@@ -285,12 +280,17 @@ function TikiTakaPlay({
           motion={motion}
           onMotionStep={onStep}
           zone={zone}
+          trails={ended || pending ? undefined : trails}
+          carrier
         />
         <div className="quiz-answer">
           <p className="tikitaka-count" aria-live="polite">
             {t.passes(game.passes)}
           </p>
           {message && !ended && <p className="tikitaka-message">{message}</p>}
+          {approaching && !ended && !pending && (
+            <p className="tikitaka-approach">{t.approaching}</p>
+          )}
           {ended && (
             <div
               className={
@@ -316,8 +316,28 @@ function TikiTakaPlay({
               {t.home}
             </a>
           </div>
-          <p className="quiz-page-note">{t.formatNote}</p>
         </div>
+      </div>
+      {/* 大人向け：人数制と説明は、グラウンドの下（スクロールした先）に置く。 */}
+      <div className="tikitaka-adult">
+        <label className="quiz-format">
+          <span>{boardJa.formatLabel}</span>
+          <select
+            aria-label={boardJa.formatLabel}
+            value={formatId}
+            onChange={(e) => {
+              const id = quizFormatIds.find((f) => f === e.target.value);
+              if (id) onFormat(id);
+            }}
+          >
+            {quizFormatIds.map((id) => (
+              <option key={id} value={id}>
+                {boardJa.formats[id]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="quiz-page-note">{t.formatNote}</p>
       </div>
     </section>
   );

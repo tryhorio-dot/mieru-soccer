@@ -191,17 +191,23 @@ export function QuizSession({
     // 動きのある答えでは「やったね！」をグラウンドに重ねず、答えの欄に出す（動きを隠さない）。
     <div className={'quiz-session' + (motion ? ' quiz-session-motion' : '')}>
       <div className="quiz-prompt">
-        {teams && (
-          <p
-            className="quiz-team"
-            style={{
-              background: teamColor(teams.you ?? teams.attacking),
-              color: contrastText(teamColor(teams.you ?? teams.attacking)),
-            }}
-          >
-            {t.youAre[teams.role](teamName(teams.you ?? teams.attacking))}
-          </p>
-        )}
+        {/* 上の行：きみの チーム と、しゅるいを えらぶ（答えのボタンの列から はなして、まちがえて押さないように）。 */}
+        <div className="quiz-prompt-top">
+          {teams && (
+            <p
+              className="quiz-team"
+              style={{
+                background: teamColor(teams.you ?? teams.attacking),
+                color: contrastText(teamColor(teams.you ?? teams.attacking)),
+              }}
+            >
+              {t.youAre[teams.role](teamName(teams.you ?? teams.attacking))}
+            </p>
+          )}
+          <button className="secondary quiz-back" onClick={onBack}>
+            {backLabel}
+          </button>
+        </div>
         <h3>{quiz.question}</h3>
         {marked.length > 0 && (
           <p>
@@ -225,7 +231,8 @@ export function QuizSession({
             )}
           </p>
         )}
-        <p>
+        {/* やりかたの説明は、答えるまで出す（答えたあとは グラウンドを大きく見せる）。 */}
+        <p className="quiz-how" hidden={result !== null}>
           {quiz.rule.type === 'IS_OFFSIDE'
             ? t.offsideNote
             : quiz.rule.type === 'OFFSIDE_PASS'
@@ -365,9 +372,6 @@ export function QuizSession({
             }}
           >
             {t.retry}
-          </button>
-          <button className="secondary" onClick={onBack}>
-            {backLabel}
           </button>
         </div>
         {quiz.rule.type === 'IS_OFFSIDE' && result !== null && (
