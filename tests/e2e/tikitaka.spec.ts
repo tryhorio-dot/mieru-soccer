@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { FormatId } from '../../src/domain/board/model';
 import { giveCandidates } from '../../src/domain/quiz/evaluate';
-import { newGame, stealS, worldAt } from '../../src/domain/tikitaka/game';
+import { newGame, tuningOf, worldAt } from '../../src/domain/tikitaka/game';
 import type { Game } from '../../src/domain/tikitaka/game';
 import { createViewport, toScreen } from '../../src/domain/board/viewport';
 import { setupFor } from './quiz-helpers';
@@ -13,8 +13,9 @@ async function current(page: Page): Promise<Game> {
   await expect(section).toHaveAttribute('data-seed', /\d+/);
   const seed = Number(await section.getAttribute('data-seed'));
   const format = (await section.getAttribute('data-format')) as FormatId;
+  const level = Number(await section.getAttribute('data-level'));
   for (let i = 0; i < 5; i++) {
-    const g = newGame(setupFor(format), seed + i);
+    const g = newGame(setupFor(format), seed + i, level);
     if (g) return g;
   }
   throw new Error('作り直せません');
@@ -51,7 +52,11 @@ test('ホームの「ティキタカ」から始め、パスを出すと 動き�
   await page.goto('./');
   await page.locator('a.mode-tikitaka').click();
   await expect(page).toHaveURL(/#tikitaka$/);
-  await expect(page.locator('.tikitaka-level')).toHaveText('レベル 1');
+  // はじめは レベル1。まだ ひらいていない レベルは えらべない。
+  await expect(
+    page.getByRole('button', { name: 'レベル 1', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^レベル 2/ })).toBeDisabled();
   await expect(page.locator('.tikitaka-count')).toHaveText(
     'パス 0ほん つながった',
   );
@@ -117,8 +122,9 @@ test('考えている間、みんな動き、待ちすぎると ボールを う
   const before = await shot();
   await page.clock.runFor(1500);
   await expect.poll(shot).not.toBe(before);
-  // のこり少なくなると「はやく パス！」、8秒で うばわれて おわり。
+  // のこり少なくなると「はやく パス！」、うばう時間（レベル1は 20秒）で うばわれて おわり。
   const section = page.locator('.tikitaka-page');
+  const { stealS } = tuningOf(g.level);
   await page.clock.runFor((stealS - 2) * 1000 - 1500);
   await expect(page.locator('.quiz-badge')).toHaveText(
     'はやく パス！ とられちゃう！',

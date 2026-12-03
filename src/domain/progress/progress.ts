@@ -72,22 +72,20 @@ export function skillRate(results: readonly Result[], skill: Skill): SkillRate {
   };
 }
 
-// ティキタカのレベル：1手の制限時間（秒。null は なし）と、解除の条件。
+// ティキタカのレベルの 解除の条件（レベルごとの 相手の強さは domain/tikitaka/game.ts の tunings）。
 export interface Level {
   level: number;
-  limitS: number | null;
   need: { skills: readonly Skill[]; rate: number } | null;
 }
 export const levels: readonly Level[] = [
-  { level: 1, limitS: null, need: null },
-  { level: 2, limitS: 30, need: { skills: ['GIVE', 'RECEIVE'], rate: 0.6 } },
+  { level: 1, need: null },
+  { level: 2, need: { skills: ['GIVE', 'RECEIVE'], rate: 0.6 } },
   {
     level: 3,
-    limitS: 20,
     need: { skills: ['GIVE', 'RECEIVE', 'SPACE', 'OFFSIDE'], rate: 0.6 },
   },
-  { level: 4, limitS: 12, need: { skills, rate: 0.7 } },
-  { level: 5, limitS: 8, need: { skills, rate: 0.8 } },
+  { level: 4, need: { skills, rate: 0.7 } },
+  { level: 5, need: { skills, rate: 0.8 } },
 ];
 
 // そのレベルの条件を満たしているか。

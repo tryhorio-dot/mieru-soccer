@@ -18,9 +18,12 @@ import {
   pass,
   review,
   steal,
-  stealS,
+  tunings,
+  tuningOf,
   worldAt,
 } from '../domain/tikitaka/game';
+import { unlockedLevel } from '../domain/progress/progress';
+import { getProgress, loadProgress, subscribeProgress } from './progress-store';
 import { quizFormatIds, quizSetup } from '../data/quiz-setup';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { quizJa } from '../i18n/quiz-ja';
@@ -34,29 +37,45 @@ const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
 
-// ティキタカ・モード（レベル1：ボールを 8秒 持っていると うばわれる）。設計は docs/tikitaka-plan.md「3」。
+// さいごに えらんだレベル（ページを開いている間だけ覚える。はじめは レベル1）。
+let lastLevel = 1;
+
+// ティキタカ・モード。レベルが上がるほど 相手が速い（tuningOf）。設計は docs/tikitaka-plan.md「3」「17」。
 export function TikiTakaPage({ store }: { store: BoardStore }) {
   const base = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [formatId, setFormatId] = useState<FormatChoice>(
     () => quizFormatIds.find((id: FormatId) => id === base.formatId) ?? 'F8',
   );
   const [seed, setSeed] = useState(newSeed);
+  // 遊べるレベルは、れんしゅうの記録で ひらく（大人向けの「すべて解除」も）。
+  useEffect(() => {
+    void loadProgress();
+  }, []);
+  const progress = useSyncExternalStore(subscribeProgress, getProgress);
+  const unlocked = unlockedLevel(progress.results, progress.unlockAll);
+  const [chosen, setChosen] = useState(lastLevel);
+  const level = Math.max(1, Math.min(chosen, unlocked));
   const start = useMemo(() => {
     for (let i = 0; i < 5; i++) {
-      const g = newGame(quizSetup(formatId), seed + i);
+      const g = newGame(quizSetup(formatId), seed + i, level);
       if (g) return g;
     }
     return null;
-  }, [formatId, seed]);
+  }, [formatId, seed, level]);
   return start ? (
     <TikiTakaPlay
-      key={formatId + ':' + seed}
+      key={formatId + ':' + seed + ':' + level}
       base={base}
       start={start}
       seed={seed}
       formatId={formatId}
       onFormat={setFormatId}
       onNext={() => setSeed(newSeed())}
+      unlocked={unlocked}
+      onLevel={(n) => {
+        lastLevel = n;
+        setChosen(n);
+      }}
     />
   ) : (
     <p role="alert">{quizJa.mode.failed}</p>
@@ -70,6 +89,8 @@ function TikiTakaPlay({
   formatId,
   onFormat,
   onNext,
+  unlocked,
+  onLevel,
 }: {
   base: ReturnType<BoardStore['getSnapshot']>;
   start: Game;
@@ -77,7 +98,10 @@ function TikiTakaPlay({
   formatId: FormatChoice;
   onFormat: (id: FormatChoice) => void;
   onNext: () => void;
+  unlocked: number;
+  onLevel: (level: number) => void;
 }) {
+  const { stealS } = tuningOf(start.level);
   const [game, setGame] = useState(start);
   const [loft, setLoft] = useState(false);
   const [message, setMessage] = useState('');
@@ -122,7 +146,7 @@ function TikiTakaPlay({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [turnKey, ended, pending, game]);
+  }, [turnKey, ended, pending, game, stealS]);
   // いま見えている位置：みんな 向かう先へ動いているところ。
   const shown = useMemo(() => worldAt(game, elapsed), [game, elapsed]);
   // 相手が迫ってきた道：その手の はじめの位置から、いま見えている位置まで。
@@ -235,16 +259,38 @@ function TikiTakaPlay({
       data-format={formatId}
       data-status={game.status}
       data-passes={game.passes}
+      data-level={game.level}
     >
-      <div className="tikitaka-head">
-        {/* 上のバーに「ティキタカ」が出ているので、見出しの名前は 読み上げだけにする。 */}
-        <h1 id="tikitaka-title">
-          <span className="visually-hidden">{t.title}</span>
-          <span className="tikitaka-level">{t.level(1)}</span>
-        </h1>
-      </div>
+      {/* 上のバーに「ティキタカ」が出ているので、見出しの名前は 読み上げだけにする。 */}
+      <h1 id="tikitaka-title" className="visually-hidden">
+        {t.title}
+      </h1>
       <div className="quiz-session tikitaka-session quiz-session-motion">
         <div className="quiz-prompt">
+          {/* レベル：ひらいた レベルだけ えらべる（かえると、同じ場面の はじめから）。 */}
+          <div
+            className="tikitaka-levels"
+            role="group"
+            aria-label={t.levelPick}
+          >
+            <span className="tikitaka-levels-label" aria-hidden="true">
+              {t.levelLabel}
+            </span>
+            {tunings.map(({ level: n }) => (
+              <button
+                key={n}
+                type="button"
+                className="tikitaka-level-chip"
+                aria-pressed={n === game.level}
+                aria-label={t.level(n) + (n > unlocked ? t.locked : '')}
+                title={n > unlocked ? t.lockedHint : undefined}
+                disabled={n > unlocked}
+                onClick={() => n !== game.level && onLevel(n)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
           <p className="tikitaka-goal">{t.goal}</p>
           {/* 1行の 知らせ：さいしょは やりかた、そのあとは「いい パス！」や「せまってくる！」。
               行の高さを きめておき、文が かわっても グラウンドの大きさが かわらないようにする。 */}
@@ -337,32 +383,30 @@ function TikiTakaPlay({
             <button className="secondary" onClick={restart}>
               {t.again}
             </button>
-            <a className="button-link secondary" href="#">
-              {t.home}
-            </a>
           </div>
+          {/* 大人向け：人数制と説明は、たたんで いちばん下に置く（ホームへは 上のバーから）。 */}
+          <details className="tikitaka-adult">
+            <summary>{t.adult}</summary>
+            <label className="quiz-format">
+              <span>{boardJa.formatLabel}</span>
+              <select
+                aria-label={boardJa.formatLabel}
+                value={formatId}
+                onChange={(e) => {
+                  const id = quizFormatIds.find((f) => f === e.target.value);
+                  if (id) onFormat(id);
+                }}
+              >
+                {quizFormatIds.map((id) => (
+                  <option key={id} value={id}>
+                    {boardJa.formats[id]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="quiz-page-note">{t.formatNote}</p>
+          </details>
         </div>
-      </div>
-      {/* 大人向け：人数制と説明は、グラウンドの下（スクロールした先）に置く。 */}
-      <div className="tikitaka-adult">
-        <label className="quiz-format">
-          <span>{boardJa.formatLabel}</span>
-          <select
-            aria-label={boardJa.formatLabel}
-            value={formatId}
-            onChange={(e) => {
-              const id = quizFormatIds.find((f) => f === e.target.value);
-              if (id) onFormat(id);
-            }}
-          >
-            {quizFormatIds.map((id) => (
-              <option key={id} value={id}>
-                {boardJa.formats[id]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="quiz-page-note">{t.formatNote}</p>
       </div>
     </section>
   );

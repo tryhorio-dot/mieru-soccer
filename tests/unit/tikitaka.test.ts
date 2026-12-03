@@ -10,9 +10,11 @@ import {
   pass,
   plansFor,
   review,
+  physicsOf,
   steal,
-  stealS,
   tikitakaPhysics,
+  tunings,
+  tuningOf,
   worldAt,
 } from '../../src/domain/tikitaka/game';
 import type { Game } from '../../src/domain/tikitaka/game';
@@ -39,6 +41,7 @@ const game = (pieces: BoardPiece[], ownerId: string): Game => ({
   turns: [],
   targets: {},
   presserId: null,
+  level: 5,
 });
 
 describe('ティキタカ・モード', () => {
@@ -60,6 +63,8 @@ describe('ティキタカ・モード', () => {
   });
   it('考えている間、みんな向かう先へ動く。いちばん近い相手が うばいに来て、8秒で うばう', () => {
     const g = newGame(quizSetup('F8'), 7)!;
+    const { stealS } = tuningOf(g.level);
+    expect(stealS).toBe(8);
     const owner = g.pieces.find((p) => p.id === g.ownerId)!;
     const presser = g.pieces.find((p) => p.id === g.presserId)!;
     expect(presser.teamId).toBe('AWAY');
@@ -281,5 +286,56 @@ describe('ティキタカ・モード', () => {
     const r = pass(g, g.pieces, { x: 45, y: 25 }, true);
     expect(r.motion).toBeNull();
     expect(r.next).toBe(g);
+  });
+});
+
+describe('ティキタカのレベル', () => {
+  it('レベル5 は これまでの強さ。レベルが下がるほど 相手が おそい', () => {
+    expect(tuningOf(5)).toMatchObject({
+      awayMs: offBallMs,
+      stealS: 8,
+      reactionS: tikitakaPhysics.reactionS,
+      loftReactionS: tikitakaPhysics.loftReactionS,
+    });
+    expect(physicsOf(5)).toEqual(tikitakaPhysics);
+    expect(tunings.map((t) => t.level)).toEqual([1, 2, 3, 4, 5]);
+    for (let i = 1; i < tunings.length; i++) {
+      const [a, b] = [tunings[i - 1], tunings[i]];
+      expect(a.awayMs).toBeLessThan(b.awayMs);
+      expect(a.stealS).toBeGreaterThan(b.stealS);
+      expect(a.reactionS).toBeGreaterThan(b.reactionS);
+      expect(a.loftReactionS).toBeGreaterThan(b.loftReactionS);
+    }
+    // 味方と ボールは どのレベルも同じ。
+    for (const t of tunings) {
+      const ph = physicsOf(t.level);
+      expect(ph.runMs).toBe(tikitakaPhysics.runMs);
+      expect(ph.ballMs).toBe(tikitakaPhysics.ballMs);
+      expect(ph.reachM).toBe(tikitakaPhysics.reachM);
+    }
+  });
+  it('同じ seed なら、レベルを かえても はじめの配置は同じ。相手だけ おそく動く', () => {
+    const g1 = newGame(quizSetup('F8'), 7, 1)!;
+    const g5 = newGame(quizSetup('F8'), 7, 5)!;
+    expect(g1.level).toBe(1);
+    expect(g1.pieces).toEqual(g5.pieces);
+    expect(g1.ownerId).toBe(g5.ownerId);
+    const t1 = tuningOf(1);
+    for (const [id, to] of Object.entries(g1.targets)) {
+      if (id === g1.presserId) continue;
+      const start = g1.pieces.find((p) => p.id === id)!;
+      const at1 = worldAt(g1, 1).find((p) => p.id === id)!;
+      const speed = start.teamId === 'AWAY' ? t1.awayMs : offBallMs;
+      expect(Math.hypot(at1.x - start.x, at1.y - start.y)).toBeCloseTo(
+        Math.min(speed, Math.hypot(to.x - start.x, to.y - start.y)),
+      );
+    }
+    // うばいに来るまで、レベル1は 20秒。
+    const owner = g1.pieces.find((p) => p.id === g1.ownerId)!;
+    const by = worldAt(g1, t1.stealS).find((p) => p.id === g1.presserId)!;
+    expect(Math.hypot(by.x - owner.x, by.y - owner.y)).toBeLessThanOrEqual(
+      1.5 + 1e-6,
+    );
+    expect(steal(g1).status).toBe('STOLEN');
   });
 });

@@ -55,7 +55,7 @@ describe('もんだいの記録とティキタカのレベル', () => {
     expect(rs.filter((r) => r.skill === 'RECEIVE')).toHaveLength(1);
   });
   it('レベルは順番に解除する。条件を満たさないレベルの先へは進まない', () => {
-    expect(levels.map((l) => l.limitS)).toEqual([null, 30, 20, 12, 8]);
+    expect(levels.map((l) => l.level)).toEqual([1, 2, 3, 4, 5]);
     expect(unlockedLevel([])).toBe(1);
     // パスを だす・うける が 60% 以上でレベル2
     let rs = add([], 'GIVE', 3, 3, 3, 0, 1);

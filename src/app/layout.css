@@ -1279,27 +1279,6 @@ button.quiz-category:disabled:hover {
   box-shadow: 0 3px 0 var(--brand-dark);
 }
 /* ティキタカの画面 */
-.tikitaka-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin: 4px 0 8px;
-}
-.tikitaka-head h1 {
-  margin: 0;
-  font-size: 1.5rem;
-}
-.tikitaka-level {
-  margin-left: 6px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 0.95rem;
-  background: var(--accent);
-  color: #12372b;
-  vertical-align: middle;
-}
 .tikitaka-goal {
   font-weight: 800;
 }
@@ -1387,10 +1366,6 @@ button.quiz-category:disabled:hover {
   }
 }
 /* ティキタカ：スマホでも グラウンドを 縦に大きく使う（もんだいの画面と同じ並べ方）。 */
-.tikitaka-page .tikitaka-head {
-  flex: none;
-  margin: 0 0 4px;
-}
 @media (max-width: 899px) and (min-height: 501px) {
   .tikitaka-page .quiz-session {
     grid-template-rows: auto minmax(300px, 1fr) auto;
@@ -1581,6 +1556,154 @@ button.quiz-category:disabled:hover {
   height: 14px;
   margin-right: 6px;
   vertical-align: -1px;
+}
+
+/* ---------- ティキタカ：右の欄（2026-12-03 整理） ----------
+ * 上から「レベル → めあて・知らせ → パスの しゅるい」、下に「結果 → ボタン」。
+ * 大人向けの 人数制と説明は、たたんで いちばん下。ページ全体は スクロールさせない。
+ */
+.tikitaka-page.quiz-playing-page {
+  overflow: hidden;
+}
+.tikitaka-page > .quiz-session {
+  flex: 1;
+  min-height: 0;
+}
+.tikitaka-levels {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+.tikitaka-levels-label {
+  margin-right: 4px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+button.tikitaka-level-chip {
+  flex: none;
+  width: 40px;
+  min-width: 0;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid var(--line-soft);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--brand);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+}
+button.tikitaka-level-chip:hover:not(:disabled) {
+  background: #e4efe9;
+}
+button.tikitaka-level-chip[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+button.tikitaka-level-chip:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-mute);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.tikitaka-page .quiz-pass-type {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 6px 0 0;
+}
+.tikitaka-page .quiz-pass-type button {
+  min-width: 0;
+  padding: 8px 12px;
+}
+.tikitaka-page .quiz-answer {
+  display: flex;
+  flex-direction: column;
+}
+.tikitaka-page .tikitaka-count {
+  margin: 6px 0 2px;
+  font-size: 1.1rem;
+}
+.tikitaka-page .quiz-answer .quiz-actions {
+  margin: 8px 0 0;
+}
+.tikitaka-adult {
+  padding: 0;
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.tikitaka-adult summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+.tikitaka-adult .quiz-format select {
+  min-height: 44px;
+}
+/* 横長の画面（iPad の横向き・PC）：右の欄を 1まいの カードにし、ボタンは いちばん下に そろえる。 */
+@media (min-width: 900px) and (min-height: 501px) {
+  .tikitaka-page .quiz-session {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0 16px;
+  }
+  .tikitaka-page .quiz-prompt,
+  .tikitaka-page .quiz-answer {
+    background: var(--card);
+    border: 1px solid var(--line-soft);
+    padding: 16px 18px;
+  }
+  .tikitaka-page .quiz-prompt {
+    border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: 8px;
+  }
+  .tikitaka-page .quiz-answer {
+    border-top: 0;
+    border-radius: 0 0 20px 20px;
+    padding-top: 0;
+    overflow-y: auto;
+  }
+  .tikitaka-page .tikitaka-goal {
+    font-size: 1.1rem;
+    line-height: 1.45;
+  }
+  .tikitaka-page .quiz-answer .quiz-actions {
+    margin-top: auto;
+    padding-top: 12px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tikitaka-page .quiz-answer .quiz-actions > * {
+    flex: none;
+    width: 100%;
+  }
+}
+/* スマホの横向き：右上に重ねた 音・ホームの ボタンに かからないように。 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .tikitaka-page .tikitaka-levels {
+    gap: 4px;
+    margin-right: 56px;
+  }
+  .tikitaka-levels-label {
+    display: none;
+  }
+}
+@media (max-width: 899px), (max-height: 500px) {
+  button.tikitaka-level-chip {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
 }
 
 /* ---------- iPhone などの セーフエリア ----------

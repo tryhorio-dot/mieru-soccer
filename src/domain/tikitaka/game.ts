@@ -52,21 +52,59 @@ export interface Game {
   // けす場所。ボールに いちばん近い相手（presserId）は、ボールを うばいに来る（worldAt）。
   targets: Record<string, Point>;
   presserId: string | null;
+  level: number; // 相手の強さ（tuningOf）
 }
 
-// ボールを持たない選手が 動く速さ（m/秒）。考えている間も、ボールが転がっている間も同じ。
+// 味方（ボールを持たない選手）が 動く速さ（m/秒）。考えている間も、ボールが転がっている間も同じ。
 export const offBallMs = 1.5;
-// ボールを持ったまま この秒数たつと、寄ってきた相手に うばわれる（レベル1。試して調整する値）。
-export const stealS = 8;
+
+// レベルごとの 相手の強さ（設計は docs/tikitaka-plan.md「17」）。味方と ボールは どのレベルも同じ。
+// レベル5 は 2026-12-03 までの強さ（相手も 味方と同じ 1.5m/秒、8秒で うばう）。
+export interface Tuning {
+  level: number;
+  awayMs: number; // 相手（うばいに来る1人を のぞく）が 動く速さ（m/秒）
+  stealS: number; // ボールを持ったまま この秒数たつと、寄ってきた相手に うばわれる
+  reactionS: number; // パスが出てから、相手が ボールへ動き出すまで（秒）
+  loftReactionS: number; // 浮き玉のとき、相手が 落ちる場所へ動き出すまで（秒）
+}
+export const tunings: readonly Tuning[] = [
+  { level: 1, awayMs: 0.6, stealS: 20, reactionS: 0.8, loftReactionS: 1.2 },
+  { level: 2, awayMs: 0.8, stealS: 16, reactionS: 0.7, loftReactionS: 1.1 },
+  { level: 3, awayMs: 1.0, stealS: 13, reactionS: 0.6, loftReactionS: 1.0 },
+  { level: 4, awayMs: 1.15, stealS: 11, reactionS: 0.55, loftReactionS: 0.95 },
+  { level: 5, awayMs: 1.5, stealS: 8, reactionS: 0.4, loftReactionS: 0.8 },
+];
+export const maxLevel = tunings[tunings.length - 1].level;
+export function tuningOf(level: number): Tuning {
+  return tunings.find((t) => t.level === level) ?? tunings[tunings.length - 1];
+}
+// ティキタカのボールは、もんだいより少し速い（パス回しの テンポを上げる。試して調整する値）。
+export const tikitakaPhysics: Physics = {
+  ...kidPhysics,
+  ballMs: 11,
+  loftMs: 9.5,
+};
+// そのレベルの 計算の きまり（相手の 動き出しの おそさだけが かわる）。
+export function physicsOf(level: number): Physics {
+  const t = tuningOf(level);
+  return {
+    ...tikitakaPhysics,
+    reactionS: t.reactionS,
+    loftReactionS: t.loftReactionS,
+  };
+}
+const speedOf = (p: BoardPiece, t: Tuning) =>
+  p.teamId === 'AWAY' ? t.awayMs : offBallMs;
 
 // 考えはじめてから elapsedS 秒たったときの、全員の位置。
-// ふつうの選手は向かう先へ offBallMs で まっすぐ進み、着いたら止まる。
+// ふつうの選手は向かう先へ まっすぐ進み（味方 offBallMs・相手 awayMs）、着いたら止まる。
 // うばいに来る相手は、stealS 秒で ボールを持つ選手の 足が届く所に着く。
 export function worldAt(
-  g: Pick<Game, 'pieces' | 'targets' | 'presserId'>,
+  g: Pick<Game, 'pieces' | 'targets' | 'presserId' | 'level'>,
   elapsedS: number,
 ): BoardPiece[] {
   const s = Math.max(0, elapsedS);
+  const t = tuningOf(g.level);
   return g.pieces.map((p) => {
     const to = g.targets[p.id];
     if (!to) return p;
@@ -74,8 +112,8 @@ export function worldAt(
     if (d < 1e-6) return p;
     const u =
       p.id === g.presserId
-        ? Math.min(1, s / stealS)
-        : Math.min(1, (s * offBallMs) / d);
+        ? Math.min(1, s / t.stealS)
+        : Math.min(1, (s * speedOf(p, t)) / d);
     return { ...p, x: p.x + (to.x - p.x) * u, y: p.y + (to.y - p.y) * u };
   });
 }
@@ -84,7 +122,7 @@ export function worldAt(
 export function steal(g: Game): Game {
   const presser = g.presserId;
   if (!presser || g.status !== 'PLAY') return g;
-  const pieces = worldAt(g, stealS);
+  const pieces = worldAt(g, tuningOf(g.level).stealS);
   const by = pieces.find((p) => p.id === presser)!;
   return {
     ...g,
@@ -98,13 +136,6 @@ export function steal(g: Game): Game {
 export const minDribbleM = 1.5;
 // 1回のプレーの、いちばん多いパスの数（いつまでも終わらないことがないように）。
 export const maxPasses = 10;
-// ティキタカのボールは、もんだいより少し速い（パス回しの テンポを上げる。試して調整する値）。
-export const tikitakaPhysics: Physics = {
-  ...kidPhysics,
-  ballMs: 11,
-  loftMs: 9.5,
-};
-const ph = tikitakaPhysics;
 const dist = (a: Point, b: Point) => {
   const dx = a.x - b.x,
     dy = a.y - b.y;
@@ -127,7 +158,12 @@ export function inChance(p: Point, pitch: PitchFormat): boolean {
 }
 
 // 新しいプレー：自分の陣地の うしろの方の味方がボールを持つ。seed が同じなら同じ場面。
-export function newGame(setup: QuizSetup, seed: number): Game | null {
+// level：相手の強さ（tuningOf）。
+export function newGame(
+  setup: QuizSetup,
+  seed: number,
+  level = maxLevel,
+): Game | null {
   const rng: Rng = seededRng(seed);
   for (let attempt = 0; attempt < 60; attempt++) {
     const base = randomScene(setup, rng);
@@ -145,7 +181,8 @@ export function newGame(setup: QuizSetup, seed: number): Game | null {
       passes: 0,
       status: 'PLAY',
       turns: [],
-      ...plansFor(pieces, owner.id, setup.pitch),
+      level,
+      ...plansFor(pieces, owner.id, setup.pitch, level),
     };
   }
   return null;
@@ -160,6 +197,7 @@ export function pass(
 ): { turn: Turn; motion: Motion | null; next: Game } {
   const now = { ...g, pieces };
   const scene = sceneOf(now);
+  const ph = physicsOf(g.level);
   // タップした場所に、チームの中で ボールを持つ選手が いちばん近いときは、自分で運ぶ（ドリブル）。
   const ownerNow = pieces.find((p) => p.id === g.ownerId)!;
   const mateD = Math.min(
@@ -204,7 +242,13 @@ export function pass(
       next: g,
     };
   }
-  const motion = runAll(scene, passMotion(scene, plan, ph), plan, g.pitch);
+  const motion = runAll(
+    scene,
+    passMotion(scene, plan, ph),
+    plan,
+    g.pitch,
+    g.level,
+  );
   // パスの瞬間に、受ける選手がオフサイドの位置にいたら反則。
   const offside =
     !dribble &&
@@ -254,7 +298,7 @@ export function pass(
       ...now,
       pieces: after,
       // つぎの手で、みんなが向かう先（考えはじめたら、また動きだす）。
-      ...plansFor(after, receiver.id, g.pitch),
+      ...plansFor(after, receiver.id, g.pitch, g.level),
       ownerId: receiver.id,
       passes,
       status:
@@ -287,7 +331,7 @@ export function review(
   for (const c of giveCandidates(
     sceneOf({ pitch: g.pitch, pieces }),
     g.ownerId,
-    ph,
+    physicsOf(g.level),
     true,
   ))
     if (!c.offside && c.score > (best?.score ?? 0)) best = c;
@@ -303,6 +347,7 @@ function runAll(
   m: Motion,
   plan: PassPlan,
   pitch: PitchFormat,
+  level: number,
 ): Motion {
   const ball = m.ball[m.ball.length - 1];
   const receiverTrack = m.tracks.find((tr) => tr.id === plan.receiverId);
@@ -320,7 +365,8 @@ function runAll(
   const pieces = scene.pieces.map((p) =>
     p.id === plan.receiverId ? { ...p, x: plan.to.x, y: plan.to.y } : p,
   );
-  const { targets } = plansFor(pieces, plan.receiverId, pitch);
+  const { targets } = plansFor(pieces, plan.receiverId, pitch, level);
+  const tuning = tuningOf(level);
   const tracks = [...m.tracks];
   for (const p of scene.pieces) {
     const to = targets[p.id];
@@ -331,7 +377,7 @@ function runAll(
       id: p.id,
       keys: [
         { t: 0, x: p.x, y: p.y },
-        { t: d / offBallMs, x: to.x, y: to.y },
+        { t: d / speedOf(p, tuning), x: to.x, y: to.y },
       ],
     });
   }
@@ -363,7 +409,9 @@ export function plansFor(
   pieces: readonly BoardPiece[],
   ownerId: string,
   pitch: PitchFormat,
+  level = maxLevel,
 ): Pick<Game, 'targets' | 'presserId'> {
+  const ph = physicsOf(level);
   const owner = pieces.find((p) => p.id === ownerId)!;
   const range = searchM(pitch);
   const gap = minGapM(pitch);
