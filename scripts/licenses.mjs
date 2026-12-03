@@ -63,6 +63,23 @@ export async function generateNotices() {
     'Material Symbols Rounded — Google\nLicense: Apache-2.0\nSource: https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7\n\n' +
       (await readFile('third_party/material-symbols/LICENSE', 'utf8')).trim(),
   );
+  // 丸い文字（CSS から読みこむので、上の JS の一覧には出ない）。
+  const font = 'node_modules/@fontsource/zen-maru-gothic';
+  const fontPkg = JSON.parse(
+    await readFile(path.join(font, 'package.json'), 'utf8'),
+  );
+  notices.push(
+    'Zen Maru Gothic (' +
+      fontPkg.name +
+      '@' +
+      fontPkg.version +
+      ')' +
+      String.fromCharCode(10) +
+      'License: ' +
+      fontPkg.license +
+      String.fromCharCode(10, 10) +
+      (await readFile(path.join(font, 'LICENSE'), 'utf8')).trim(),
+  );
   await writeFile(
     'dist/THIRD-PARTY-NOTICES.txt',
     notices.join('\n\n' + '='.repeat(72) + '\n\n') + '\n',

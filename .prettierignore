@@ -9,3 +9,4 @@ playwright-report/
 test-results/
 
 public/THIRD-PARTY-NOTICES.txt
+src/app/fonts.css

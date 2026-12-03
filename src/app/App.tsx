@@ -2,14 +2,27 @@ import { Workspace } from './workspace';
 import { installFileHandling } from './file-handling';
 import { workspaceJa as wt } from '../i18n/workspace-ja';
 import { Icon, IconButton } from '../ui/Icon';
-import { useEffect, useState, useRef, useSyncExternalStore } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { ja } from '../i18n/ja';
-import { PenTrial } from './PenTrial';
-import { BoardPage } from './BoardPage';
 import { QuizPage } from './QuizPage';
 import { TikiTakaPage } from './TikiTakaPage';
 import { ArtPlayer } from './ArtPlayer';
+// フリーボードと ペンの試作は、ひらいたときに読みこむ（はじめの読みこみを 軽くする）。
+const BoardPage = lazy(() =>
+  import('./BoardPage').then((m) => ({ default: m.BoardPage })),
+);
+const PenTrial = lazy(() =>
+  import('./PenTrial').then((m) => ({ default: m.PenTrial })),
+);
+import { PixelIcon } from './PixelIcon';
 import { tikitakaJa } from '../i18n/tikitaka-ja';
 import { quizJa } from '../i18n/quiz-ja';
 import { BoardStore } from '../board/store';
@@ -199,7 +212,9 @@ export function App() {
           <>
             <>
               {ws.ready ? (
-                <BoardPage store={boardStore} workspace={workspace} />
+                <Suspense fallback={<p role="status">{wt.loading}</p>}>
+                  <BoardPage store={boardStore} workspace={workspace} />
+                </Suspense>
               ) : (
                 <p role="status">{wt.loading}</p>
               )}
@@ -222,7 +237,9 @@ export function App() {
             <a className="button-link pen-back" href="#">
               {ja.backHome}
             </a>
-            <PenTrial />
+            <Suspense fallback={null}>
+              <PenTrial />
+            </Suspense>
           </>
         ) : (
           <>
@@ -237,15 +254,24 @@ export function App() {
                 <p className="intro">{ja.intro}</p>
                 <nav className="mode-picker" aria-label={ja.modesTitle}>
                   <a className="mode-card mode-tikitaka" href="#tikitaka">
-                    <strong>{tikitakaJa.title}</strong>
+                    <strong>
+                      <PixelIcon name="ball" />
+                      {tikitakaJa.title}
+                    </strong>
                     <span>{tikitakaJa.homeDetail}</span>
                   </a>
                   <a className="mode-card mode-quiz" href="#quiz">
-                    <strong>{ja.quizMode}</strong>
+                    <strong>
+                      <PixelIcon name="cone" />
+                      {ja.quizMode}
+                    </strong>
                     <span>{ja.quizModeDetail}</span>
                   </a>
                   <a className="mode-card mode-board" href="#board">
-                    <strong>{ja.freeBoard}</strong>
+                    <strong>
+                      <PixelIcon name="board" />
+                      {ja.freeBoard}
+                    </strong>
                     <span>{ja.freeBoardDetail}</span>
                   </a>
                 </nav>

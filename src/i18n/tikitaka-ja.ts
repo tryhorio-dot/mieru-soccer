@@ -24,6 +24,8 @@ export const tikitakaJa = {
     GOOD: 'いいね！',
     TRY: 'ほかの パスも あったよ',
   },
+  review: 'ひかっている パスなら、つながったかも！',
+  reviewMark: '◎',
   again: 'おなじ ばめんで もういちど',
   next: 'つぎの プレー',
   home: 'ホームへ',

@@ -57,6 +57,18 @@ export default defineConfig({
         sourcemap: true,
         globPatterns: ['**/*.{js,css,html,png,svg,txt}'],
         navigateFallback: 'index.html',
+        // 丸い文字は 分けたファイルが多いので、はじめに全部は入れず、使ったものを とっておく
+        // （一度ひらいた画面の文字は、オフラインでも 同じ見た目になる）。
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.endsWith('.woff2'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'fonts',
+              expiration: { maxEntries: 400 },
+            },
+          },
+        ],
       },
     }),
   ],

@@ -1035,3 +1035,12 @@ footer {
 .header-actions button.material-icon-button.sound-toggle:hover {
   background: #cddfce;
 }
+/* 道具の なかまの 区切り線。縦に並ぶときは横線、横に並ぶときは縦線。 */
+.writing-palette .palette-sep {
+  flex: none;
+  align-self: stretch;
+  min-width: 1px;
+  min-height: 1px;
+  margin: 2px 6px;
+  background: var(--md-outline-variant, #c4cfc1);
+}

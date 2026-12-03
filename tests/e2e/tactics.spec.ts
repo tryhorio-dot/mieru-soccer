@@ -14,7 +14,7 @@ async function close(page: Page) {
     .click();
 }
 async function exportDocument(page: Page): Promise<BoardDocument> {
-  await click(page, '作品ファイルを作る');
+  await click(page, '場面ファイルを作る');
   const download = page.waitForEvent('download');
   await click(page, 'ダウンロード');
   const file = await download;
@@ -24,7 +24,7 @@ async function exportDocument(page: Page): Promise<BoardDocument> {
 }
 async function scene(page: Page) {
   await page.goto('./#board');
-  await click(page, '作品・保存・共有');
+  await click(page, '場面・保存・共有');
   const document = await exportDocument(page);
   const positions: Record<string, [number, number]> = {
     'home-1': [10, 25],
@@ -45,7 +45,7 @@ async function scene(page: Page) {
     pieces,
   }));
   await page
-    .getByLabel('作品・バックアップを読み込む', { exact: true })
+    .getByLabel('場面・バックアップを読み込む', { exact: true })
     .setInputFiles({
       name: 'tactics.tacboard',
       mimeType: 'application/json',
@@ -172,7 +172,7 @@ test('右クリックで目印・名前・吹き出しと持ち主を設定し�
     path: info.outputPath('tactics-desktop.png'),
     fullPage: true,
   });
-  await click(page, '作品・保存・共有');
+  await click(page, '場面・保存・共有');
   const stripped = await exportDocument(page);
   expect(
     stripped.content.steps[1].pieces.find((p) => p.id === 'home-2'),

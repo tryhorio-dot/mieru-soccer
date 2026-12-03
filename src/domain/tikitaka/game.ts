@@ -268,6 +268,34 @@ export function pass(
   };
 }
 
+// ふりかえり：おわった場面で「ここに だせば つながったかも」という いちばん良いパス。
+// とられた・オフサイドのときだけ（クリアや 10本つないだときは 出さない）。
+// 見る位置は おわった場面の位置（とられたパスなら、パスを出した瞬間の位置）。
+export function review(
+  g: Game,
+): { from: Point; to: Point; loft: boolean } | null {
+  if (g.status !== 'CUT' && g.status !== 'OFFSIDE' && g.status !== 'STOLEN')
+    return null;
+  const owner = g.pieces.find((p) => p.id === g.ownerId);
+  if (!owner) return null;
+  // うばわれたときは、うばいに来た相手を はずして考える（うばわれる前なら 出せたパス）。
+  const pieces =
+    g.status === 'STOLEN'
+      ? g.pieces.filter((p) => p.id !== g.presserId)
+      : g.pieces;
+  let best: PassEval | null = null;
+  for (const c of giveCandidates(
+    sceneOf({ pitch: g.pitch, pieces }),
+    g.ownerId,
+    ph,
+    true,
+  ))
+    if (!c.offside && c.score > (best?.score ?? 0)) best = c;
+  return best
+    ? { from: { x: owner.x, y: owner.y }, to: best.to, loft: best.loft }
+    : null;
+}
+
 // ボールが転がっている間の動き：受け手とボールを追う相手のほかも、みんな つぎの受け手を
 // 中心にした 向かう先へ動く。パスが つながった（とられた）瞬間に、全員 止まる。
 function runAll(

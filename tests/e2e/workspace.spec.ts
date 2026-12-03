@@ -3,7 +3,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 async function menu(page: Page) {
   await page
-    .getByRole('button', { name: '作品・保存・共有', exact: true })
+    .getByRole('button', { name: '場面・保存・共有', exact: true })
     .click();
   await expect(
     page.getByRole('button', { name: '今すぐ保存', exact: true }),
@@ -16,7 +16,7 @@ async function close(page: Page) {
     .click();
 }
 async function rename(page: Page, name: string) {
-  await page.getByRole('textbox', { name: '作品名', exact: true }).fill(name);
+  await page.getByRole('textbox', { name: '場面名', exact: true }).fill(name);
   await page.getByRole('button', { name: '名前を変更', exact: true }).click();
   await expect(
     page.getByRole('button', { name: '今すぐ保存', exact: true }),
@@ -41,7 +41,7 @@ async function download(
   return path;
 }
 
-test('移動・表示・人数を戻せて、再読み込みとページを閉じた後も最後の作品を復元する', async ({
+test('移動・表示・人数を戻せて、再読み込みとページを閉じた後も最後の場面を復元する', async ({
   page,
   context,
 }) => {
@@ -74,7 +74,7 @@ test('移動・表示・人数を戻せて、再読み込みとページを閉�
   await page.close();
   const reopened = await context.newPage();
   await reopened.goto('./');
-  // 起動時はホームで遊び方を選ぶ。フリーボードを選ぶと最後の作品が開く。
+  // 起動時はホームで遊び方を選ぶ。フリーボードを選ぶと最後の場面が開く。
   await reopened.getByRole('link', { name: /^フリーボード/ }).click();
   await expect(
     reopened.getByRole('button', { name: 'あお 2ばん', exact: true }),
@@ -82,7 +82,7 @@ test('移動・表示・人数を戻せて、再読み込みとページを閉�
   await expect(reopened.locator('.brand')).toContainText('復元テスト');
 });
 
-test('PNG・作品ファイル・共有リンクを作り、コピーとして読み込める', async ({
+test('PNG・場面ファイル・共有リンクを作り、コピーとして読み込める', async ({
   page,
   browser,
 }, info) => {
@@ -98,7 +98,7 @@ test('PNG・作品ファイル・共有リンクを作り、コピーとして�
   );
   const work = await download(
     page,
-    '作品ファイルを作る',
+    '場面ファイルを作る',
     info,
     '書き出しテスト.tacboard',
   );
@@ -123,20 +123,20 @@ test('PNG・作品ファイル・共有リンクを作り、コピーとして�
     shared.getByRole('button', { name: 'ボール', exact: true }),
   ).toBeVisible();
   await page
-    .getByLabel('作品・バックアップを読み込む', { exact: true })
+    .getByLabel('場面・バックアップを読み込む', { exact: true })
     .setInputFiles(work);
   await expect(page.locator('.brand')).toContainText('書き出しテストのコピー');
   await menu(page);
   await expect(
     page.getByRole('button', {
-      name: '作品を開く：書き出しテスト',
+      name: '場面を開く：書き出しテスト',
       exact: true,
     }),
   ).toBeVisible();
   await other.close();
 });
 
-test('バックアップは既存作品を残して追加し、不正ファイルでは変更しない', async ({
+test('バックアップは既存場面を残して追加し、不正ファイルでは変更しない', async ({
   page,
   browser,
 }, info) => {
@@ -146,16 +146,16 @@ test('バックアップは既存作品を残して追加し、不正ファイ�
   ).toBeVisible();
   await menu(page);
   await rename(page, 'バックアップ元');
-  await page.getByRole('button', { name: '新しい作品', exact: true }).click();
-  await rename(page, '残す作品');
+  await page.getByRole('button', { name: '新しい場面', exact: true }).click();
+  await rename(page, '残す場面');
   const backup = await download(
     page,
-    '全作品のバックアップを作る',
+    'すべての場面のバックアップを作る',
     info,
     'tiki-taka-backup.json',
   );
   await page
-    .getByLabel('作品・バックアップを読み込む', { exact: true })
+    .getByLabel('場面・バックアップを読み込む', { exact: true })
     .setInputFiles(backup);
   await expect(page.locator('.brand')).toContainText('バックアップ元のコピー');
   await menu(page);
@@ -165,10 +165,10 @@ test('バックアップは既存作品を残して追加し、不正ファイ�
     fullPage: true,
   });
   await expect(
-    page.getByRole('button', { name: '作品を開く：残す作品', exact: true }),
+    page.getByRole('button', { name: '場面を開く：残す場面', exact: true }),
   ).toBeVisible();
   await page
-    .getByLabel('作品・バックアップを読み込む', { exact: true })
+    .getByLabel('場面・バックアップを読み込む', { exact: true })
     .setInputFiles({
       name: 'bad.tacboard',
       mimeType: 'application/json',
@@ -182,7 +182,7 @@ test('バックアップは既存作品を残して追加し、不正ファイ�
   ).toBeVisible();
   await expect(page.locator('.brand')).toContainText('バックアップ元のコピー');
   const remove = page.getByRole('button', {
-    name: '作品を削除：残す作品',
+    name: '場面を削除：残す場面',
     exact: true,
   });
   page.once('dialog', (d) => d.dismiss());
@@ -199,7 +199,7 @@ test('バックアップは既存作品を残して追加し、不正ファイ�
   ).toBeVisible();
   await menu(fresh);
   await fresh
-    .getByLabel('作品・バックアップを読み込む', { exact: true })
+    .getByLabel('場面・バックアップを読み込む', { exact: true })
     .setInputFiles(backup);
   await expect(fresh.locator('.brand')).toContainText('バックアップ元のコピー');
   await menu(fresh);
@@ -272,9 +272,9 @@ test('オフラインで設定を保存・再開し、保存失敗でも画面�
   await menu(page);
   const rescued = await download(
     page,
-    '作品ファイルを作る',
+    '場面ファイルを作る',
     info,
-    '無題の作品.tacboard',
+    '無題の場面.tacboard',
   );
   expect(
     (
@@ -285,26 +285,26 @@ test('オフラインで設定を保存・再開し、保存失敗でも画面�
   ).toBe('#008080');
 });
 
-test('作品を複製し、現在の作品を削除しても別作品を残す', async ({ page }) => {
+test('場面を複製し、現在の場面を削除しても別場面を残す', async ({ page }) => {
   await page.goto('./#board');
   await expect(
     page.getByRole('button', { name: 'ボール', exact: true }),
   ).toBeVisible();
   await menu(page);
   await rename(page, '複製元');
-  await page.getByRole('button', { name: '作品を複製', exact: true }).click();
+  await page.getByRole('button', { name: '場面を複製', exact: true }).click();
   await expect(page.locator('.brand')).toContainText('複製元のコピー');
   page.once('dialog', (d) => d.accept());
   await page
-    .getByRole('button', { name: '作品を削除：複製元のコピー', exact: true })
+    .getByRole('button', { name: '場面を削除：複製元のコピー', exact: true })
     .click();
   await expect(page.locator('.brand')).toContainText('複製元');
   await expect(page.locator('.workspace-library article')).toHaveCount(1);
   page.once('dialog', (d) => d.accept());
   await page
-    .getByRole('button', { name: '作品を削除：複製元', exact: true })
+    .getByRole('button', { name: '場面を削除：複製元', exact: true })
     .click();
-  await expect(page.locator('.brand')).toContainText('無題の作品');
+  await expect(page.locator('.brand')).toContainText('無題の場面');
   await expect(page.locator('.workspace-library article')).toHaveCount(1);
 });
 
@@ -330,12 +330,12 @@ test('スマホでファイルをドロップでき、File Handlingの受け取�
     page.getByRole('button', { name: 'ボール', exact: true }),
   ).toBeVisible();
   await menu(page);
-  await rename(page, 'ドロップ作品');
+  await rename(page, 'ドロップ場面');
   const path = await download(
     page,
-    '作品ファイルを作る',
+    '場面ファイルを作る',
     info,
-    'ドロップ作品.tacboard',
+    'ドロップ場面.tacboard',
   );
   const text = await readFile(path, 'utf8');
   await close(page);
@@ -349,7 +349,7 @@ test('スマホでファイルをドロップでき、File Handlingの受け取�
   await page
     .locator('.app-shell')
     .dispatchEvent('drop', { dataTransfer: transfer });
-  await expect(page.locator('.brand')).toContainText('ドロップ作品のコピー');
+  await expect(page.locator('.brand')).toContainText('ドロップ場面のコピー');
   await page.evaluate(async (text) => {
     const target = window as Window & {
       testLaunch?: (params: {

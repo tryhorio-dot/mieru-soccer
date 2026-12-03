@@ -185,8 +185,8 @@ test('吸着・全ステップの書き込みを保存・共有し、各ステ�
   page,
 }) => {
   await page.goto('./#board');
-  await button(page, '作品・保存・共有');
-  await button(page, '作品ファイルを作る');
+  await button(page, '場面・保存・共有');
+  await button(page, '場面ファイルを作る');
   const initialDownload = page.waitForEvent('download');
   await button(page, 'ダウンロード');
   const initialFile = await initialDownload;
@@ -213,7 +213,7 @@ test('吸着・全ステップの書き込みを保存・共有し、各ステ�
   }));
   document.content.activeStepId = 'step-2';
   await page
-    .getByLabel('作品・バックアップを読み込む', { exact: true })
+    .getByLabel('場面・バックアップを読み込む', { exact: true })
     .setInputFiles({
       name: 'steps.tacboard',
       mimeType: 'application/json',
@@ -234,10 +234,10 @@ test('吸着・全ステップの書き込みを保存・共有し、各ステ�
   await expect(
     page.getByRole('button', { name: '矢印 1', exact: true }),
   ).toBeVisible();
-  await button(page, '作品・保存・共有');
+  await button(page, '場面・保存・共有');
   await button(page, '全ステップのPNG画像を作る');
   await expect(page.locator('.prepared-file')).toHaveCount(2);
-  await button(page, '作品ファイルを作る');
+  await button(page, '場面ファイルを作る');
   const event = page.waitForEvent('download');
   await button(page, 'ダウンロード');
   const file = await event;

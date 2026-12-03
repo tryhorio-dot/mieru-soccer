@@ -53,7 +53,11 @@ test('もんだいは ◎○△ で ちがう効果音、コマを置くと置�
     .map((c) => ({ c, r: rateAnswer(quiz, c.to)! }));
   await tap(graded.find((g) => g.r.rating === 'TRY')!.c.to);
   await expect.poll(() => last(page)).toBe('try');
-  const good = graded.find((g) => g.r.rating === 'GOOD');
+  // ○ のうち 点が まんなかの ものを選ぶ（ふちに近いと、タップの1ピクセルの ずれで ◎ や △ になる）。
+  const goods = graded
+    .filter((g) => g.r.rating === 'GOOD')
+    .sort((a, b) => a.r.points - b.r.points);
+  const good = goods[Math.floor(goods.length / 2)];
   if (good) {
     await tap(good.c.to);
     await expect.poll(() => last(page)).toBe('good');

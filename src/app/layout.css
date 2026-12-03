@@ -616,7 +616,7 @@
 .quiz-page-note {
   margin-top: 20px;
   font-size: 14px;
-  color: var(--md-on-surface-variant, #435e52);
+  color: var(--md-on-surface-variant, var(--ink-soft));
 }
 .quiz-category-grid {
   list-style: none;
@@ -633,7 +633,7 @@
   min-height: 120px;
   padding: 18px 20px;
   border: 0;
-  border-left: 10px solid var(--category, #145c43);
+  border-left: 10px solid var(--category, var(--brand));
   border-radius: 20px;
   background: var(--md-surface-container, #eef4ef);
   color: inherit;
@@ -642,14 +642,14 @@
 }
 .quiz-category strong {
   font-size: 26px;
-  color: var(--category, #145c43);
+  color: var(--category, var(--brand));
 }
 .quiz-category span {
   font-size: 17px;
 }
 .quiz-category small {
   font-size: 14px;
-  color: var(--md-on-surface-variant, #435e52);
+  color: var(--md-on-surface-variant, var(--ink-soft));
 }
 .quiz-category-pass_receive {
   --category: #1f7a4a;
@@ -688,7 +688,7 @@
 }
 .quiz-pick small {
   font-size: 13px;
-  color: var(--md-primary, #145c43);
+  color: var(--md-primary, var(--brand));
 }
 /* 解いている間は、画面の高さに収めて盤面を広げる。 */
 .quiz-page.quiz-playing-page {
@@ -747,33 +747,44 @@
 .mode-card {
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: 6px;
   min-height: 132px;
-  padding: 20px;
+  padding: 18px 20px;
+  border: 2px solid var(--line-soft);
   border-radius: 20px;
   text-decoration: none;
-  color: #fff;
-  background: #145c43;
-  box-shadow: 0 6px 0 #0d3d2c;
-}
-.mode-card.mode-quiz {
-  background: #9a4a0c;
-  box-shadow: 0 6px 0 #6a3207;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 5px 0 var(--line-soft);
 }
 .mode-card strong {
-  font-size: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 21px;
   line-height: 1.3;
+  white-space: nowrap;
+  color: var(--brand);
 }
 .mode-card span {
   font-size: 15px;
   line-height: 1.6;
+  color: var(--ink-soft);
+}
+.mode-card:hover {
+  border-color: var(--line);
 }
 .mode-card:active {
   transform: translateY(3px);
-  box-shadow: 0 3px 0 #0d3d2c;
+  box-shadow: 0 2px 0 var(--line-soft);
+}
+.pixel-icon {
+  flex: none;
+  width: 30px;
+  height: auto;
 }
 .mode-card:focus-visible {
-  outline: 4px solid #ba671c;
+  outline: 4px solid var(--focus);
   outline-offset: 3px;
 }
 @media (max-width: 520px) {
@@ -791,11 +802,11 @@ button.quiz-pick:hover {
   color: inherit;
 }
 button.quiz-pick:hover {
-  border-color: var(--md-primary, #145c43);
+  border-color: var(--md-primary, var(--brand));
 }
 button.quiz-category:focus-visible,
 button.quiz-pick:focus-visible {
-  outline: 4px solid #ba671c;
+  outline: 4px solid var(--focus);
   outline-offset: 2px;
 }
 /* 「やったね！」は盤面の上に大きく重ね、答えの欄を押し広げない。 */
@@ -891,7 +902,7 @@ button.quiz-category:disabled:hover {
   border: 3px solid #ffffff;
   border-radius: 50%;
   box-shadow:
-    0 0 0 2px #182b22,
+    0 0 0 2px var(--night),
     0 0 14px 6px #ffd23fdd;
   animation: quiz-glow 1.2s ease-in-out infinite;
 }
@@ -901,7 +912,7 @@ button.quiz-category:disabled:hover {
     scale: 1;
     opacity: 1;
     box-shadow:
-      0 0 0 2px #182b22,
+      0 0 0 2px var(--night),
       0 0 16px 8px #ffd23fee;
   }
   50% {
@@ -916,7 +927,7 @@ button.quiz-category:disabled:hover {
 .quiz-highlight.quiz-highlight-done {
   animation: none;
   box-shadow:
-    0 0 0 2px #182b22,
+    0 0 0 2px var(--night),
     0 0 6px 2px #ffd23f99;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -987,7 +998,7 @@ button.quiz-category:disabled:hover {
   color: #b08400;
 }
 .quiz-rating-try strong {
-  color: #c53b3b;
+  color: var(--danger);
 }
 .quiz-same {
   font-weight: 700;
@@ -1008,7 +1019,7 @@ button.quiz-category:disabled:hover {
   font-size: 14px;
 }
 .quiz-alt-buttons button[aria-pressed='true'] {
-  outline: 3px solid var(--md-primary, #145c43);
+  outline: 3px solid var(--md-primary, var(--brand));
   outline-offset: 1px;
 }
 .quiz-factors {
@@ -1044,7 +1055,7 @@ button.quiz-category:disabled:hover {
   min-height: 40px;
   display: flex;
   align-items: center;
-  color: var(--md-primary, #145c43);
+  color: var(--md-primary, var(--brand));
   cursor: pointer;
   font-size: 14px;
 }
@@ -1121,7 +1132,7 @@ button.quiz-category:disabled:hover {
   min-width: 96px;
 }
 .quiz-pass-type button[aria-pressed='true'] {
-  background: var(--md-primary, #145c43);
+  background: var(--md-primary, var(--brand));
   color: #fff;
 }
 .quiz-loft-toggle {
@@ -1164,7 +1175,7 @@ button.quiz-category:disabled:hover {
   background: #1e9e55;
 }
 .quiz-motion-cut {
-  background: #c53b3b;
+  background: var(--danger);
 }
 @media (prefers-reduced-motion: reduce) {
   .quiz-motion-label {
@@ -1218,7 +1229,7 @@ button.quiz-category:disabled:hover {
 }
 .progress-dots {
   letter-spacing: 2px;
-  color: #145c43;
+  color: var(--brand);
 }
 .progress-hint {
   font-size: 0.9rem;
@@ -1243,11 +1254,29 @@ button.quiz-category:disabled:hover {
 .mode-card.mode-tikitaka {
   grid-column: 1 / -1;
   min-height: 150px;
-  background: #1c4fb8;
-  box-shadow: 0 6px 0 #123480;
+  border-color: var(--brand-dark);
+  color: #fff;
+  /* グラウンドの しま模様 */
+  background: repeating-linear-gradient(
+    90deg,
+    #1d7a52 0 48px,
+    #1a6f4a 48px 96px
+  );
+  box-shadow: 0 6px 0 var(--brand-dark);
 }
 .mode-card.mode-tikitaka strong {
   font-size: 32px;
+  color: #fff;
+  text-shadow: 0 2px 0 var(--brand-dark);
+}
+.mode-card.mode-tikitaka span {
+  color: #e8f5ec;
+}
+.mode-card.mode-tikitaka .pixel-icon {
+  width: 44px;
+}
+.mode-card.mode-tikitaka:active {
+  box-shadow: 0 3px 0 var(--brand-dark);
 }
 /* ティキタカの画面 */
 .tikitaka-head {
@@ -1267,7 +1296,7 @@ button.quiz-category:disabled:hover {
   padding: 2px 10px;
   border-radius: 999px;
   font-size: 0.95rem;
-  background: #ffd84d;
+  background: var(--accent);
   color: #12372b;
   vertical-align: middle;
 }
@@ -1278,7 +1307,7 @@ button.quiz-category:disabled:hover {
   margin: 4px 0;
   font-size: 1.3rem;
   font-weight: 800;
-  color: #145c43;
+  color: var(--brand);
 }
 .tikitaka-message {
   margin: 4px 0;
@@ -1296,13 +1325,13 @@ button.quiz-category:disabled:hover {
 .tikitaka-cut .tikitaka-result-head,
 .tikitaka-offside .tikitaka-result-head,
 .tikitaka-stolen .tikitaka-result-head {
-  color: #c53b3b;
+  color: var(--danger);
 }
 /* ティキタカ：ボールを持っている選手は、黄色の太い輪と 上の ▼ で すぐ分かるように。 */
 .quiz-highlight.quiz-highlight-ball {
-  border: 5px solid #ffd84d;
+  border: 5px solid var(--accent);
   box-shadow:
-    0 0 0 2px #182b22,
+    0 0 0 2px var(--night),
     0 0 18px 8px #ffd84dcc;
 }
 .quiz-highlight.quiz-highlight-ball::after {
@@ -1311,16 +1340,16 @@ button.quiz-category:disabled:hover {
   left: 50%;
   bottom: 100%;
   translate: -50% 2px;
-  color: #ffd84d;
+  color: var(--accent);
   font-size: 18px;
   line-height: 1;
   text-shadow:
-    0 0 2px #182b22,
-    0 0 2px #182b22;
+    0 0 2px var(--night),
+    0 0 2px var(--night);
 }
 .quiz-highlight.quiz-highlight-ball.quiz-highlight-done {
   box-shadow:
-    0 0 0 2px #182b22,
+    0 0 0 2px var(--night),
     0 0 8px 3px #ffd84d99;
 }
 .tikitaka-goal {
@@ -1345,7 +1374,7 @@ button.quiz-category:disabled:hover {
   margin: 0;
   padding: 4px 12px;
   border-radius: 999px;
-  background: #c53b3b;
+  background: var(--danger);
   color: #fff;
   font-size: 0.95rem;
   font-weight: 800;
@@ -1441,4 +1470,115 @@ button.quiz-category:disabled:hover {
   .brand img.brand-logo {
     height: 36px;
   }
+}
+
+/* ティキタカ：ボールを持つ選手の まわりの「のこり時間」の輪。へっていき、のこり 3秒で赤。 */
+.quiz-timer {
+  position: absolute;
+  inset: -12px;
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
+  rotate: -90deg;
+  overflow: visible;
+}
+.quiz-timer circle {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 9;
+  stroke-linecap: round;
+  transition: stroke-dasharray 100ms linear;
+}
+.quiz-timer .quiz-timer-back {
+  stroke: #182b2280;
+}
+.quiz-timer.quiz-timer-hurry circle:not(.quiz-timer-back) {
+  stroke: #ff5a5a;
+}
+/* グラウンドの上の 小さな表示（つないだ パスの数）。 */
+.quiz-stage > .quiz-hud {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  bottom: 8px;
+  pointer-events: none;
+}
+.tikitaka-dots {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: #182b22cc;
+}
+.tikitaka-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #ffffff99;
+}
+.tikitaka-dots span.on {
+  border-color: #ffffff;
+  background: var(--accent);
+}
+/* クリア：紙ふぶき。うばわれた：グラウンドが ゆれる。 */
+.quiz-confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.quiz-confetti span {
+  position: absolute;
+  top: -16px;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  animation: quiz-confetti-fall 1.8s ease-in forwards;
+}
+@keyframes quiz-confetti-fall {
+  to {
+    top: 105%;
+    transform: rotate(540deg);
+    opacity: 0.3;
+  }
+}
+.quiz-stage.quiz-shake {
+  animation: quiz-shake 420ms ease-in-out;
+}
+@keyframes quiz-shake {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20%,
+  60% {
+    translate: -7px 0;
+  }
+  40%,
+  80% {
+    translate: 7px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-confetti {
+    display: none;
+  }
+  .quiz-stage.quiz-shake {
+    animation: none;
+  }
+  .quiz-timer circle {
+    transition: none;
+  }
+}
+.tikitaka-review {
+  margin: 4px 0 0;
+  font-weight: 700;
+  color: #1e7a45;
+}
+.pass-icon {
+  width: 26px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -1px;
 }

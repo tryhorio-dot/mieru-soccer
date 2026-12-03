@@ -2,15 +2,34 @@
   box-sizing: border-box;
 }
 :root {
+  /* 色の約束（ここを変えると アプリ全体の色が かわる）。グラウンドの緑が アプリの色。 */
+  --brand: #145c43;
+  --brand-dark: #0d3d2c;
+  --brand-hover: #0d4834;
+  --ink: #183b30;
+  --ink-soft: #435e52;
+  --ink-mute: #728d7f;
+  --line: #a5bdb0;
+  --line-soft: #ceddd5;
+  --bg: #f4f8f6;
+  --card: #ffffff;
+  --accent: #ffd84d;
+  --danger: #c53b3b;
+  --focus: #ba671c;
+  --night: #182b22;
+}
+:root {
   font-family:
+    'Zen Maru Gothic',
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #183b30;
-  background: #f4f8f6;
+  color: var(--ink);
+  background: var(--bg);
   font-synthesis: none;
+  font-weight: 500;
   line-height: 1.7;
 }
 body {
@@ -24,16 +43,16 @@ a {
 button {
   min-height: 56px;
   padding: 12px 24px;
-  border: 2px solid #145c43;
+  border: 2px solid var(--brand);
   border-radius: 12px;
   font: inherit;
   font-weight: 700;
-  background: #145c43;
+  background: var(--brand);
   color: white;
   cursor: pointer;
 }
 button:hover {
-  background: #0d4834;
+  background: var(--brand-hover);
 }
 :focus-visible {
   outline: 3px solid #a44c00;
@@ -49,7 +68,7 @@ button:hover {
   justify-content: space-between;
   align-items: center;
   min-height: 104px;
-  border-bottom: 1px solid #ceddd5;
+  border-bottom: 1px solid var(--line-soft);
 }
 .brand {
   display: inline-flex;
@@ -63,7 +82,7 @@ button:hover {
   min-height: 56px;
 }
 .stage {
-  border: 1px solid #a5bdb0;
+  border: 1px solid var(--line);
   border-radius: 24px;
   padding: 3px 16px;
   font-weight: 700;
@@ -97,7 +116,7 @@ h1 span {
 .progress {
   margin: 28px 0 24px;
   padding-left: 16px;
-  border-left: 3px solid #ba671c;
+  border-left: 3px solid var(--focus);
 }
 .progress strong {
   color: #81400b;
@@ -105,10 +124,10 @@ h1 span {
 .progress p {
   margin: 6px 0 0;
   max-width: 31em;
-  color: #435e52;
+  color: var(--ink-soft);
 }
 .pitch-art {
-  background: #145c43;
+  background: var(--brand);
   padding: 32px 24px;
   border-radius: 28px;
   aspect-ratio: 1.2;
@@ -200,7 +219,7 @@ h1 span {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 36px;
-  border-top: 1px solid #ceddd5;
+  border-top: 1px solid var(--line-soft);
   padding: 28px 0 36px;
 }
 .notes article {
@@ -210,7 +229,7 @@ h1 span {
 }
 .note-icon {
   font-size: 24px;
-  color: #145c43;
+  color: var(--brand);
 }
 h2 {
   font-size: 18px;
@@ -219,13 +238,13 @@ h2 {
 .notes p {
   font-size: 16px;
   margin: 0;
-  color: #435e52;
+  color: var(--ink-soft);
   max-width: 30em;
 }
 .install-help,
 .update {
   padding: 24px;
-  border: 1px solid #a5bdb0;
+  border: 1px solid var(--line);
   background: white;
   border-radius: 16px;
   margin-bottom: 24px;
@@ -237,15 +256,15 @@ h2 {
 }
 .secondary {
   background: white;
-  color: #145c43;
+  color: var(--brand);
 }
 .secondary:hover {
   background: #e4efe9;
 }
 footer {
-  border-top: 1px solid #ceddd5;
+  border-top: 1px solid var(--line-soft);
   padding: 20px 0 28px;
-  color: #435e52;
+  color: var(--ink-soft);
   font-size: 14px;
   display: flex;
   flex-wrap: wrap;
@@ -293,14 +312,14 @@ footer small {
   justify-content: center;
   min-height: 56px;
   padding: 12px 24px;
-  border: 2px solid #145c43;
+  border: 2px solid var(--brand);
   border-radius: 12px;
-  color: #145c43;
+  color: var(--brand);
   font-weight: 700;
   text-decoration: none;
 }
 .button-link.primary {
-  background: #145c43;
+  background: var(--brand);
   color: white;
 }
 .pen-back {
@@ -325,7 +344,7 @@ footer small {
 }
 .pen-notice {
   color: #81400b;
-  border-left: 3px solid #ba671c;
+  border-left: 3px solid var(--focus);
   padding-left: 16px;
 }
 .pen-controls {
@@ -345,18 +364,18 @@ footer small {
 .pen-controls input {
   width: 22px;
   height: 22px;
-  accent-color: #145c43;
+  accent-color: var(--brand);
   flex-shrink: 0;
 }
 .pen-controls button[aria-pressed='true'] {
-  background: #145c43;
+  background: var(--brand);
   color: white;
 }
 .pen-surface {
   position: relative;
   width: 100%;
   height: clamp(300px, 48vh, 560px);
-  border: 2px solid #728d7f;
+  border: 2px solid var(--ink-mute);
   border-radius: 12px;
   overflow: hidden;
   background: #fbfdfc;
@@ -375,13 +394,13 @@ footer small {
   pointer-events: none;
 }
 .pen-hint {
-  color: #435e52;
+  color: var(--ink-soft);
   font-size: 14px;
 }
 .pen-diagnostics {
   padding: 20px;
   background: white;
-  border: 1px solid #a5bdb0;
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 .pen-diagnostics summary {
@@ -398,11 +417,11 @@ footer small {
 .pen-values div {
   padding: 12px;
   border-radius: 8px;
-  background: #f4f8f6;
+  background: var(--bg);
 }
 .pen-values dt {
   font-size: 14px;
-  color: #435e52;
+  color: var(--ink-soft);
 }
 .pen-values dd {
   margin: 0;
@@ -418,12 +437,12 @@ footer small {
   display: block;
   margin-top: 8px;
   width: 100%;
-  border: 1px solid #728d7f;
+  border: 1px solid var(--ink-mute);
   border-radius: 8px;
   padding: 12px;
   font: inherit;
   font-size: 14px;
-  color: #183b30;
+  color: var(--ink);
   background: #fbfdfc;
 }
 .pen-copy-status {
@@ -483,11 +502,11 @@ footer small {
   appearance: none;
   min-height: 56px;
   padding: 12px 40px 12px 16px;
-  border: 1px solid #728d7f;
+  border: 1px solid var(--ink-mute);
   border-radius: 10px;
   background: white;
   font: inherit;
-  color: #183b30;
+  color: var(--ink);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23183b30' stroke-width='2'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
@@ -546,14 +565,14 @@ footer small {
   gap: 8px 24px;
   padding: 12px 0;
   font-size: 14px;
-  color: #435e52;
+  color: var(--ink-soft);
 }
 .board-rule {
   margin: 4px 0 12px;
   font-size: 16px;
 }
 .board-keyboard {
-  color: #435e52;
+  color: var(--ink-soft);
   font-size: 14px;
 }
 @media (max-width: 480px) {
@@ -660,7 +679,7 @@ button:disabled {
   cursor: default;
 }
 .board-navigation button[aria-pressed='true'] {
-  background: #145c43;
+  background: var(--brand);
   color: white;
 }
 .board-panning canvas {
@@ -673,10 +692,10 @@ button:disabled {
   width: min(920px, calc(100% - 32px));
   max-height: 88dvh;
   padding: 24px;
-  border: 1px solid #728d7f;
+  border: 1px solid var(--ink-mute);
   border-radius: 16px;
-  color: #183b30;
-  background: #f4f8f6;
+  color: var(--ink);
+  background: var(--bg);
 }
 .board-settings::backdrop {
   background: #102d2877;
@@ -704,12 +723,12 @@ button:disabled {
   width: 100%;
   min-width: 0;
   min-height: 56px;
-  border: 1px solid #728d7f;
+  border: 1px solid var(--ink-mute);
   border-radius: 8px;
   padding: 12px;
   font: inherit;
   font-size: 16px;
-  color: #183b30;
+  color: var(--ink);
   background: white;
 }
 .board-settings select {
@@ -723,7 +742,7 @@ button:disabled {
 .board-settings fieldset {
   min-width: 0;
   margin: 0 0 24px;
-  border: 1px solid #a5bdb0;
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 16px;
   background: white;
@@ -733,11 +752,11 @@ button:disabled {
   padding: 0 8px;
 }
 .options-hint {
-  color: #435e52;
+  color: var(--ink-soft);
   font-size: 14px;
 }
 .formation-description {
-  color: #145c43;
+  color: var(--brand);
   font-size: 16px;
 }
 .pitch-numbers {
@@ -755,7 +774,7 @@ button:disabled {
   width: 22px;
   min-height: 22px;
   height: 22px;
-  accent-color: #145c43;
+  accent-color: var(--brand);
 }
 .board-settings-close {
   display: block;
@@ -850,7 +869,7 @@ button:disabled {
   font-size: 14px;
 }
 .writing-palette button[aria-pressed='true'] {
-  background: #145c43;
+  background: var(--brand);
   color: white;
 }
 .writing-actions {
@@ -866,11 +885,11 @@ button:disabled {
 .writing-mode {
   font-size: 14px;
   margin: 8px 0;
-  color: #435e52;
+  color: var(--ink-soft);
 }
 .writing-options {
   margin-bottom: 12px;
-  border: 1px solid #a5bdb0;
+  border: 1px solid var(--line);
   padding: 8px 12px;
   border-radius: 10px;
   background: white;
@@ -899,11 +918,11 @@ button:disabled {
   width: 100%;
   min-width: 0;
   padding: 8px;
-  border: 1px solid #728d7f;
+  border: 1px solid var(--ink-mute);
   border-radius: 8px;
   font: inherit;
   background: white;
-  color: #183b30;
+  color: var(--ink);
 }
 .writing-properties .ink-check {
   display: flex;
@@ -914,7 +933,7 @@ button:disabled {
 .ink-check input {
   width: 24px;
   height: 24px;
-  accent-color: #145c43;
+  accent-color: var(--brand);
 }
 .ink-colors {
   display: flex;
@@ -922,7 +941,7 @@ button:disabled {
   gap: 6px;
   margin: 0;
   padding: 10px;
-  border: 1px solid #a5bdb0;
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 .ink-colors button {
@@ -930,11 +949,11 @@ button:disabled {
   height: 48px;
   min-height: 48px;
   padding: 0;
-  border: 2px solid #435e52;
+  border: 2px solid var(--ink-soft);
   border-radius: 50%;
 }
 .ink-colors button[aria-pressed='true'] {
-  outline: 3px solid #145c43;
+  outline: 3px solid var(--brand);
   outline-offset: 2px;
 }
 .board-ink {
@@ -986,7 +1005,7 @@ button:disabled {
   align-items: center;
   gap: 8px;
   min-height: 48px;
-  color: #183b30;
+  color: var(--ink);
   cursor: pointer;
 }
 .board-overlays {
@@ -1009,7 +1028,7 @@ button:disabled {
   height: 24px;
   min-height: 24px;
   padding: 0;
-  accent-color: #145c43;
+  accent-color: var(--brand);
 }
 .overlay-settings .overlay-check:has(input:disabled) {
   color: #52665c;
@@ -1021,7 +1040,7 @@ button:disabled {
   align-items: center;
   cursor: pointer;
   font-size: 14px;
-  color: #145c43;
+  color: var(--brand);
 }
 .overlay-help svg {
   display: block;
@@ -1047,7 +1066,7 @@ button:disabled {
   font-size: 14px;
 }
 .offside-status {
-  border: 1px solid #a5bdb0;
+  border: 1px solid var(--line);
   border-radius: 10px;
   margin: 12px 0;
   padding: 12px;

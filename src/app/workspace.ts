@@ -98,7 +98,7 @@ export class Workspace {
   }
   private async initialize() {
     try {
-      const result = await loadLibrary();
+      const result = renameLegacy(await loadLibrary());
       const last =
         result.boards.find((b) => b.document.id === result.lastId) ??
         result.boards.sort(
@@ -176,7 +176,7 @@ export class Workspace {
     this.update({ document, status: 'saved', message: '' });
   }
   async refresh() {
-    const result = await loadLibrary();
+    const result = renameLegacy(await loadLibrary());
     this.update({
       boards: result.boards,
       ...(result.skipped ? { message: t.skipped } : {}),
@@ -301,4 +301,16 @@ export class Workspace {
       }
     } else this.update({ message: t.importError });
   }
+}
+
+// 「作品」を「場面」に よびかえる前に 作った 名前のない場面は、新しい よび名で見せる
+// （保存しなおすと、新しい名前で のこる）。
+const legacyUntitled = '無題の作品';
+function renameLegacy<T extends { boards: { document: BoardDocument }[] }>(
+  result: T,
+): T {
+  for (const b of result.boards)
+    if (b.document.name === legacyUntitled)
+      b.document = { ...b.document, name: t.untitled };
+  return result;
 }

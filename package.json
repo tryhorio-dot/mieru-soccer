@@ -15,9 +15,11 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check": "npm run build && npm run lint && npm test && npm run test:e2e"
+    "check": "npm run build && npm run lint && npm test && npm run test:e2e",
+    "fonts": "node scripts/fonts.mjs"
   },
   "dependencies": {
+    "@fontsource/zen-maru-gothic": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

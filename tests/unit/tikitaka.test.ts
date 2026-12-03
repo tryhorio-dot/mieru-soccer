@@ -9,6 +9,7 @@ import {
   offBallMs,
   pass,
   plansFor,
+  review,
   steal,
   stealS,
   tikitakaPhysics,
@@ -219,6 +220,28 @@ describe('ティキタカ・モード', () => {
     const r = pass(g, g.pieces, { x: 34, y: 25 }, false);
     expect(r.turn.outcome).toBe('CUT');
     expect(r.next.status).toBe('CUT');
+  });
+  it('ふりかえり：とられたら、その場面で いちばん良いパス（とおる パス）を しめす', () => {
+    const g = game(
+      [
+        player('a', 'HOME', 20, 25),
+        player('b', 'HOME', 34, 25),
+        player('c', 'HOME', 28, 40),
+        player('d', 'AWAY', 26, 25),
+      ],
+      'a',
+    );
+    expect(review(g)).toBeNull(); // まだ プレー中
+    const r = pass(g, g.pieces, { x: 34, y: 25 }, false);
+    expect(r.next.status).toBe('CUT');
+    const h = review(r.next)!;
+    expect(h).not.toBeNull();
+    expect(h.from).toMatchObject({ x: 20, y: 25 });
+    // しめした パスは、出すと とおる。
+    const again = pass(g, g.pieces, h.to, h.loft);
+    expect(again.turn.outcome).toBe('PASS');
+    // うばわれたときも 出す。
+    expect(review(steal(newGame(quizSetup('F8'), 7)!))).not.toBeNull();
   });
   it('パスの瞬間にオフサイドの位置の味方へのパスは反則', () => {
     const g = game(

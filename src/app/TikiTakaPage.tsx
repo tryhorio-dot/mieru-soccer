@@ -12,13 +12,22 @@ import { passDefaults } from '../domain/board/pass-lanes';
 import type { Quiz } from '../domain/quiz/quiz';
 import type { Motion } from '../domain/quiz/motion';
 import type { Game, Turn } from '../domain/tikitaka/game';
-import { newGame, pass, steal, stealS, worldAt } from '../domain/tikitaka/game';
+import {
+  maxPasses,
+  newGame,
+  pass,
+  review,
+  steal,
+  stealS,
+  worldAt,
+} from '../domain/tikitaka/game';
 import { quizFormatIds, quizSetup } from '../data/quiz-setup';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { quizJa } from '../i18n/quiz-ja';
 import { tikitakaJa as t } from '../i18n/tikitaka-ja';
 import { playSound } from '../sound/sound';
 import { QuizStage } from './QuizStage';
+import type { QuizMarks } from './QuizStage';
 
 type FormatChoice = (typeof quizFormatIds)[number];
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -153,6 +162,33 @@ function TikiTakaPlay({
     }),
     [game.pitch],
   );
+  // ふりかえり：おわったら（動きを見せ終わったら）、「ここに だせば つながったかも」を光らせる。
+  const hint = useMemo(
+    () => (ended && !pending ? review(game) : null),
+    [ended, pending, game],
+  );
+  const marks: QuizMarks | null = hint
+    ? {
+        from: hint.from,
+        lines: [
+          {
+            to: hint.to,
+            rating: 'GREAT',
+            label: t.reviewMark,
+            strong: true,
+            loft: hint.loft,
+          },
+        ],
+        heat: null,
+        cell: 1,
+      }
+    : null;
+  const effect =
+    !ended || pending
+      ? null
+      : game.status === 'CLEAR' || game.status === 'LIMIT'
+        ? 'confetti'
+        : 'shake';
   const answer = (r: { point?: { x: number; y: number } }) => {
     if (!r.point || ended || pending) return;
     // タップした瞬間の位置（相手は そこまで迫っている）で、パスの結果を決める。
@@ -201,8 +237,10 @@ function TikiTakaPlay({
       data-passes={game.passes}
     >
       <div className="tikitaka-head">
+        {/* 上のバーに「ティキタカ」が出ているので、見出しの名前は 読み上げだけにする。 */}
         <h1 id="tikitaka-title">
-          {t.title} <span className="tikitaka-level">{t.level(1)}</span>
+          <span className="visually-hidden">{t.title}</span>
+          <span className="tikitaka-level">{t.level(1)}</span>
         </h1>
       </div>
       <div className="quiz-session tikitaka-session quiz-session-motion">
@@ -214,7 +252,7 @@ function TikiTakaPlay({
             {ended ? '' : message || (game.turns.length === 0 ? t.how : '')}
           </p>
           {owner && (
-            <p className="tikitaka-owner">
+            <p className="tikitaka-owner visually-hidden">
               {t.passer}
               <strong>{pieceLabel(owner, 'NUMBER')}</strong>
             </p>
@@ -231,6 +269,7 @@ function TikiTakaPlay({
                 aria-pressed={loft === l}
                 onClick={() => setLoft(l)}
               >
+                <PassIcon loft={l} />
                 {l ? quizJa.loft : quizJa.ground}
               </button>
             ))}
@@ -254,6 +293,16 @@ function TikiTakaPlay({
           // パスが とおって つづくときは 止めずに、動きの最後の絵から つぎの手へ つなぐ。
           hold={pending?.next.status === 'PLAY' ? 0 : 1.4}
           keepLast
+          marks={marks}
+          effect={effect}
+          timer={ended || pending ? null : 1 - elapsed / stealS}
+          hud={
+            <p className="tikitaka-dots" aria-hidden="true">
+              {Array.from({ length: maxPasses }, (_, i) => (
+                <span key={i} className={i < game.passes ? 'on' : undefined} />
+              ))}
+            </p>
+          }
           badge={
             hurry
               ? t.hurry
@@ -276,6 +325,7 @@ function TikiTakaPlay({
               <p className="tikitaka-result-head">
                 {t.result[game.status as keyof typeof t.result]}
               </p>
+              {hint && <p className="tikitaka-review">{t.review}</p>}
             </div>
           )}
           <div className="quiz-actions">
@@ -315,5 +365,22 @@ function TikiTakaPlay({
         <p className="quiz-page-note">{t.formatNote}</p>
       </div>
     </section>
+  );
+}
+
+// パスの しゅるいの 絵：コロコロは まっすぐ、フワッとは 山なり。
+function PassIcon({ loft }: { loft: boolean }) {
+  return (
+    <svg className="pass-icon" viewBox="0 0 32 16" aria-hidden="true">
+      <path
+        d={loft ? 'M3 14 Q16 -4 27 12' : 'M3 12 L27 12'}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeDasharray="3 3"
+        strokeLinecap="round"
+      />
+      <circle cx="27" cy="12" r="3.5" fill="currentColor" />
+    </svg>
   );
 }

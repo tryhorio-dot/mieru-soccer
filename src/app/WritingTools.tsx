@@ -3,7 +3,7 @@ import { stepsJa as st } from '../i18n/steps-ja';
 import { pieceLabel } from '../i18n/board-ja';
 import { Icon, IconButton } from '../ui/Icon';
 import type { IconName } from '../ui/Icon';
-import { useSyncExternalStore } from 'react';
+import { Fragment, useSyncExternalStore } from 'react';
 import type { BoardStore } from '../board/store';
 import type {
   ArrowStyle,
@@ -11,6 +11,12 @@ import type {
   TextSize,
 } from '../domain/board/annotations';
 import { writingJa as t, inkColors } from '../i18n/writing-ja';
+const groupEnds: readonly DrawingTool[] = [
+  'MOVE',
+  'CURVE',
+  'POLYGON',
+  'ERASER',
+];
 export function ToolPalette({
   store,
   finish,
@@ -41,16 +47,21 @@ export function ToolPalette({
   return (
     <nav className="writing-palette" aria-label={t.palette} inert={disabled}>
       {(Object.keys(t.tools) as DrawingTool[]).map((tool) => (
-        <IconButton
-          key={tool}
-          icon={toolIcons[tool]}
-          label={t.tools[tool]}
-          aria-pressed={s.drawing.tool === tool}
-          onClick={() => {
-            choose();
-            store.setDrawing({ tool, visible: true });
-          }}
-        />
+        <Fragment key={tool}>
+          <IconButton
+            icon={toolIcons[tool]}
+            label={t.tools[tool]}
+            aria-pressed={s.drawing.tool === tool}
+            onClick={() => {
+              choose();
+              store.setDrawing({ tool, visible: true });
+            }}
+          />
+          {/* 道具を なかまごとに 区切る（うごかす／線／形／文字・けす）。 */}
+          {groupEnds.includes(tool) && (
+            <span className="palette-sep" aria-hidden="true" />
+          )}
+        </Fragment>
       ))}
       <IconButton icon="me" label={tt.playerMenu} onClick={pieceMenu} />
       {s.drawing.tool === 'POLYGON' && (

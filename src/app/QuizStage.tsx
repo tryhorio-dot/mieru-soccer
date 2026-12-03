@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { BoardSnapshot, BoardPiece, Point } from '../domain/board/model';
 import type { Quiz, QuizResponse } from '../domain/quiz/quiz';
 import type { Rating } from '../domain/quiz/evaluate';
@@ -244,6 +245,9 @@ export function QuizStage({
   hold = 1.4,
   keepLast = false,
   badge = null,
+  timer = null,
+  hud = null,
+  effect = null,
 }: {
   base: BoardSnapshot;
   quiz: Quiz;
@@ -271,6 +275,12 @@ export function QuizStage({
   // グラウンドの右上に重ねる 短い知らせ（ティキタカ：「あいてが せまってくる！」）。
   // 重ねるので、出たり消えたりしても グラウンドの大きさは かわらない。
   badge?: string | null;
+  // ボールを持つ選手の まわりの、のこり時間の輪（1 → 0。ティキタカ：うばわれるまで）。
+  timer?: number | null;
+  // グラウンドの上に重ねる 小さな表示（ティキタカ：つないだ パスの数）。
+  hud?: ReactNode;
+  // 結果の演出：クリアは 紙ふぶき、うばわれたら ゆれる（動きを減らす設定では出さない）。
+  effect?: 'confetti' | 'shake' | null;
   marks?: QuizMarks | null;
   solved?: boolean; // ◎ で正解したら、光の輪の点滅を止める
 }) {
@@ -589,7 +599,7 @@ export function QuizStage({
   return (
     <div
       ref={host}
-      className="quiz-stage"
+      className={'quiz-stage' + (effect === 'shake' ? ' quiz-shake' : '')}
       data-motion={step === 'done' ? 'done' : step ? 'playing' : 'none'}
     >
       <canvas
@@ -699,6 +709,8 @@ export function QuizStage({
           </span>
         </p>
       )}
+      {hud && <div className="quiz-hud">{hud}</div>}
+      {effect === 'confetti' && <Confetti />}
       {badge && (
         <p className="quiz-badge" role="status">
           {badge}
@@ -730,7 +742,30 @@ export function QuizStage({
                   width: ring * 2,
                   height: ring * 2,
                 }}
-              />
+              >
+                {carrier && timer !== null && (
+                  <svg
+                    className={
+                      'quiz-timer' + (timer <= 0.375 ? ' quiz-timer-hurry' : '')
+                    }
+                    viewBox="0 0 100 100"
+                  >
+                    <circle
+                      className="quiz-timer-back"
+                      cx="50"
+                      cy="50"
+                      r="44"
+                    />
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="44"
+                      pathLength={100}
+                      strokeDasharray={Math.max(0, timer) * 100 + ' 100'}
+                    />
+                  </svg>
+                )}
+              </span>
             );
           })}
       </div>
@@ -757,6 +792,27 @@ export function QuizStage({
             );
           })}
       </div>
+    </div>
+  );
+}
+
+// クリアの 紙ふぶき（CSS だけで動かす。並びは毎回同じ）。
+const confettiColors = ['#ffd84d', '#2f6fd6', '#1e9e55', '#ff7a59', '#ffffff'];
+function Confetti() {
+  return (
+    <div className="quiz-confetti" aria-hidden="true">
+      {Array.from({ length: 28 }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            left: ((i * 37) % 100) + '%',
+            background: confettiColors[i % confettiColors.length],
+            animationDelay: ((i * 53) % 600) + 'ms',
+            animationDuration: 1400 + ((i * 71) % 900) + 'ms',
+            rotate: ((i * 47) % 180) + 'deg',
+          }}
+        />
+      ))}
     </div>
   );
 }

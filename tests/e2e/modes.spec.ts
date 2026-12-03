@@ -59,7 +59,7 @@ test('ホームで「フリーボード」と「れんしゅう」を選べ、�
   expect(errors).toEqual([]);
 });
 
-test('作品があっても起動時はホームを出し、フリーボードで最後の作品を開く', async ({
+test('場面があっても起動時はホームを出し、フリーボードで最後の場面を開く', async ({
   page,
 }) => {
   await page.goto('./#board');
@@ -76,7 +76,7 @@ test('作品があっても起動時はホームを出し、フリーボード�
   await expect.poll(async () => (await player.boundingBox())?.x).toBe(moved?.x);
 });
 
-test('もんだいモードで解いても、フリーボードのコマと作品は変わらない', async ({
+test('もんだいモードで解いても、フリーボードのコマと場面は変わらない', async ({
   page,
 }) => {
   await page.goto('./#board');
@@ -166,7 +166,7 @@ test('正解すると「つぎの もんだい」で、ちがう配置の問題�
   expect(next.scene.pieces).not.toEqual(first.scene.pieces);
 });
 
-test('フリーボードで作った問題が、もんだいモードの「この作品で作った問題」に出る', async ({
+test('フリーボードで作った問題が、もんだいモードの「この場面で作った問題」に出る', async ({
   page,
 }) => {
   await page.goto('./#board');
@@ -184,7 +184,7 @@ test('フリーボードで作った問題が、もんだいモードの「こ�
   await page.getByRole('link', { name: '最初の画面に戻る' }).click();
   await page.getByRole('link', { name: /^れんしゅう/ }).click();
   await expect(
-    page.getByRole('heading', { name: 'この作品で作った問題' }),
+    page.getByRole('heading', { name: 'この場面で作った問題' }),
   ).toBeVisible();
   const own = page.locator('.quiz-pick');
   await expect(own).toHaveCount(1);
@@ -201,7 +201,7 @@ test('フリーボードで作った問題が、もんだいモードの「こ�
       .getByRole('button', { name: 'オフサイドの位置にいない' })
       .click();
   await expect(status(page)).toHaveText('やったね！');
-  // 作品の問題が1つだけなので、つぎの問題はない。
+  // 場面の問題が1つだけなので、つぎの問題はない。
   await expect(
     page.getByRole('button', { name: 'つぎの もんだい' }),
   ).toHaveCount(0);
