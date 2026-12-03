@@ -35,11 +35,21 @@ async function at(page: Page, g: Game, p: { x: number; y: number }) {
   );
   return { x: box.x + s.x, y: box.y + s.y };
 }
+// 考えている時間で相手が うばいに来るので、テストの手順にかかる実時間で結果が変わらないよう、
+// 時計を止めておき、必要なぶんだけ進める。
+async function pauseClock(page: Page) {
+  await page.clock.install({ time: new Date('2026-12-01T00:00:00Z') });
+}
+async function pauseNow(page: Page) {
+  await page.clock.pauseAt(new Date('2026-12-01T00:00:01Z'));
+}
 
 test('ホームの「ティキタカ」から始め、パスを出すと 動きのあとに結果が出る', async ({
   page,
 }) => {
+  await pauseClock(page);
   await page.goto('./');
+  await pauseNow(page);
   await page.locator('a.mode-tikitaka').click();
   await expect(page).toHaveURL(/#tikitaka$/);
   await expect(page.locator('.tikitaka-level')).toHaveText('レベル 1');
@@ -68,9 +78,10 @@ test('ホームの「ティキタカ」から始め、パスを出すと 動き�
     'data-motion',
     'playing',
   );
+  await page.clock.resume();
   const section = page.locator('.tikitaka-page');
   // 動きを見せ終わってから、つぎの手（または結果）になる。
-  // 相手は考えている間に迫ってくるので、結果は タップした時刻による（とおる／とられる）。
+  // 結果は場面による（とおる／とられる／オフサイド）。
   await expect(page.locator('.quiz-stage')).toHaveAttribute(
     'data-motion',
     'none',
@@ -89,7 +100,9 @@ test('ホームの「ティキタカ」から始め、パスを出すと 動き�
 test('考えている間、みんな動き、待ちすぎると ボールを うばわれる', async ({
   page,
 }) => {
+  await pauseClock(page);
   await page.goto('./#tikitaka');
+  await pauseNow(page);
   const g = await current(page);
   const shot = () =>
     page
@@ -102,17 +115,17 @@ test('考えている間、みんな動き、待ちすぎると ボールを う
   expect(ids.some((id) => team(id) === 'AWAY')).toBe(true);
   expect(worldAt(g, 3)).not.toEqual(g.pieces);
   const before = await shot();
-  await page.waitForTimeout(1500);
+  await page.clock.runFor(1500);
   await expect.poll(shot).not.toBe(before);
   // のこり少なくなると「はやく パス！」、8秒で うばわれて おわり。
+  const section = page.locator('.tikitaka-page');
+  await page.clock.runFor((stealS - 2) * 1000 - 1500);
   await expect(page.locator('.quiz-badge')).toHaveText(
     'はやく パス！ とられちゃう！',
-    { timeout: stealS * 1000 },
   );
-  const section = page.locator('.tikitaka-page');
-  await expect(section).toHaveAttribute('data-status', 'STOLEN', {
-    timeout: stealS * 1000,
-  });
+  await expect(section).toHaveAttribute('data-status', 'PLAY');
+  await page.clock.runFor(2500);
+  await expect(section).toHaveAttribute('data-status', 'STOLEN');
   await expect(page.locator('.tikitaka-result')).toContainText(
     'うばわれちゃった',
   );
