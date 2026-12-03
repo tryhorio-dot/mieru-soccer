@@ -30,7 +30,7 @@ test('ボタンで操作音が鳴り、どの画面でも音を消せて、次�
   const on = page.getByRole('button', { name: 'おとを だす', exact: true });
   await expect(on).toBeVisible();
   await clearLast(page);
-  await page.getByRole('link', { name: /^もんだい/ }).click();
+  await page.getByRole('link', { name: /^れんしゅう/ }).click();
   await expect(page).toHaveURL(/#quiz$/);
   expect(await last(page)).toBe('');
   // 端末に覚えるので、開き直しても消えたまま。

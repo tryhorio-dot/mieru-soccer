@@ -1,6 +1,6 @@
 import type { BoardPiece, PitchFormat, Point } from '../board/model';
 import { offsideLines, onPitch } from '../board/overlays';
-import type { PassEval, PassPlan, Scene } from '../quiz/evaluate';
+import type { PassEval, PassPlan, Physics, Scene } from '../quiz/evaluate';
 import {
   evaluatePass,
   evaluateReceive,
@@ -8,6 +8,7 @@ import {
   giveWeights,
   grade,
   kidPhysics,
+  planDribble,
   planPass,
   reachM,
 } from '../quiz/evaluate';
@@ -34,6 +35,7 @@ export interface Turn {
   to: Point;
   loft: boolean;
   receiverId: string | null;
+  dribble: boolean; // ボールを持つ選手が いちばん近い場所：自分で運んだ（パスの本数に数えない）
   eval: PassEval | null; // パスの評価（◎○△ のもと）
   rating: 'GREAT' | 'GOOD' | 'TRY' | null; // その場面の いちばん良いパスとくらべた評価
   outcome: 'PASS' | 'CUT' | 'OFFSIDE';
@@ -92,9 +94,17 @@ export function steal(g: Game): Game {
   };
 }
 
+// これより近い場所のタップは、ドリブルにしない（ボールを持つ選手を さわっただけ）。
+export const minDribbleM = 1.5;
 // 1回のプレーの、いちばん多いパスの数（いつまでも終わらないことがないように）。
 export const maxPasses = 10;
-const ph = kidPhysics;
+// ティキタカのボールは、もんだいより少し速い（パス回しの テンポを上げる。試して調整する値）。
+export const tikitakaPhysics: Physics = {
+  ...kidPhysics,
+  ballMs: 11,
+  loftMs: 9.5,
+};
+const ph = tikitakaPhysics;
 const dist = (a: Point, b: Point) => {
   const dx = a.x - b.x,
     dy = a.y - b.y;
@@ -150,8 +160,25 @@ export function pass(
 ): { turn: Turn; motion: Motion | null; next: Game } {
   const now = { ...g, pieces };
   const scene = sceneOf(now);
-  const plan = planPass(scene, g.ownerId, target, ph, undefined, loft);
-  const e = evaluatePass(scene, g.ownerId, target, giveWeights, ph, loft);
+  // タップした場所に、チームの中で ボールを持つ選手が いちばん近いときは、自分で運ぶ（ドリブル）。
+  const ownerNow = pieces.find((p) => p.id === g.ownerId)!;
+  const mateD = Math.min(
+    Infinity,
+    ...pieces
+      .filter(
+        (p) => p.kind === 'PLAYER' && p.teamId === 'HOME' && p.id !== g.ownerId,
+      )
+      .map((p) => dist(p, target)),
+  );
+  const dribble = dist(ownerNow, target) < mateD;
+  const plan = dribble
+    ? dist(ownerNow, target) >= minDribbleM
+      ? planDribble(scene, g.ownerId, target, ph)
+      : null
+    : planPass(scene, g.ownerId, target, ph, undefined, loft);
+  const e = dribble
+    ? null
+    : evaluatePass(scene, g.ownerId, target, giveWeights, ph, loft);
   // ◎○△：この場面で出せる いちばん良いパスとくらべる（パスを だす と同じ）。
   const best = Math.max(
     0,
@@ -160,14 +187,15 @@ export function pass(
       .map((c) => c.score),
   );
   const rating = e ? grade(e, Math.max(best, e.score)).rating : null;
-  if (!plan || !e) {
-    // 浮き玉が とどかない など：その手は やり直し（状態は変えない）。
+  if (!plan || (!dribble && !e)) {
+    // 浮き玉が とどかない・すぐ足もと など：その手は やり直し（状態は変えない）。
     return {
       turn: {
         from: pieces.find((p) => p.id === g.ownerId)!,
         to: target,
         loft,
         receiverId: null,
+        dribble,
         eval: null,
         rating: null,
         outcome: 'CUT',
@@ -178,9 +206,11 @@ export function pass(
   }
   const motion = runAll(scene, passMotion(scene, plan, ph), plan, g.pitch);
   // パスの瞬間に、受ける選手がオフサイドの位置にいたら反則。
-  const offside = !!offsideLines(pieces, g.pitch, true, false)
-    .find((l) => l.attackingTeam === 'HOME')
-    ?.offsideIds.includes(plan.receiverId);
+  const offside =
+    !dribble &&
+    !!offsideLines(pieces, g.pitch, true, false)
+      .find((l) => l.attackingTeam === 'HOME')
+      ?.offsideIds.includes(plan.receiverId);
   const outcome: Turn['outcome'] = offside
     ? 'OFFSIDE'
     : motion.outcome === 'CUT'
@@ -191,6 +221,7 @@ export function pass(
     to: plan.to,
     loft,
     receiverId: plan.receiverId,
+    dribble,
     eval: e,
     rating,
     outcome,
@@ -214,7 +245,8 @@ export function pass(
   });
   const receiver = after.find((p) => p.id === plan.receiverId)!;
   after = withBall(after, receiver, g.pitch);
-  const passes = g.passes + 1;
+  // ドリブルは パスの本数に数えず、チャンスの場所は パスで うけたときだけ クリア。
+  const passes = dribble ? g.passes : g.passes + 1;
   return {
     turn,
     motion,
@@ -225,11 +257,12 @@ export function pass(
       ...plansFor(after, receiver.id, g.pitch),
       ownerId: receiver.id,
       passes,
-      status: inChance(plan.to, g.pitch)
-        ? 'CLEAR'
-        : passes >= maxPasses
-          ? 'LIMIT'
-          : 'PLAY',
+      status:
+        !dribble && inChance(plan.to, g.pitch)
+          ? 'CLEAR'
+          : passes >= maxPasses
+            ? 'LIMIT'
+            : 'PLAY',
       turns: [...g.turns, turn],
     },
   };
@@ -359,6 +392,7 @@ export function plansFor(
       { pitch, pieces: out, homeAttacksRight: true },
       ownerId,
       d.id,
+      ph,
     );
     let best: { p: Point; score: number } = { p: d, score: 0 };
     if (m)

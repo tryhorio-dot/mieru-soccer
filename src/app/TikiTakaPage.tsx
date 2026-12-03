@@ -158,7 +158,8 @@ function TikiTakaPlay({
     // タップした瞬間の位置（相手は そこまで迫っている）で、パスの結果を決める。
     const res = pass(game, shown, r.point, loft);
     if (!res.motion) {
-      setMessage(t.noReach);
+      // 自分の足もとを さわっただけのときは 何もしない。
+      if (!res.turn.dribble) setMessage(t.noReach);
       return;
     }
     setPending({ next: res.next, turn: res.turn });
@@ -179,7 +180,9 @@ function TikiTakaPlay({
           ? 'good'
           : 'try',
     );
-    if (next.status === 'PLAY' && turn.rating) setMessage(t.turn[turn.rating]);
+    if (next.status === 'PLAY' && turn.dribble) setMessage(t.dribble);
+    else if (next.status === 'PLAY' && turn.rating)
+      setMessage(t.turn[turn.rating]);
   };
   const restart = () => {
     setGame(start);

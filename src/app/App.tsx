@@ -9,6 +9,7 @@ import { PenTrial } from './PenTrial';
 import { BoardPage } from './BoardPage';
 import { QuizPage } from './QuizPage';
 import { TikiTakaPage } from './TikiTakaPage';
+import { ArtPlayer } from './ArtPlayer';
 import { tikitakaJa } from '../i18n/tikitaka-ja';
 import { quizJa } from '../i18n/quiz-ja';
 import { BoardStore } from '../board/store';
@@ -171,6 +172,29 @@ export function App() {
         </div>
       </header>
       <main>
+        {/* 更新のお知らせは、いちばん上に出す（下にあると気づきにくい）。 */}
+        {needRefresh && route !== 'board' && route !== 'quiz' && (
+          <section
+            className="update"
+            role="alert"
+            aria-labelledby="update-title"
+          >
+            <h2 id="update-title">{ja.updateTitle}</h2>
+            <p>{ja.updateNote}</p>
+            <div className="actions">
+              <button aria-label={ja.updateNow} onClick={applyUpdate}>
+                {ja.updateNow}
+              </button>
+              <button
+                className="secondary"
+                aria-label={ja.updateLater}
+                onClick={() => setNeedRefresh(false)}
+              >
+                {ja.updateLater}
+              </button>
+            </div>
+          </section>
+        )}
         {route === 'board' ? (
           <>
             <>
@@ -216,13 +240,13 @@ export function App() {
                     <strong>{tikitakaJa.title}</strong>
                     <span>{tikitakaJa.homeDetail}</span>
                   </a>
-                  <a className="mode-card mode-board" href="#board">
-                    <strong>{ja.freeBoard}</strong>
-                    <span>{ja.freeBoardDetail}</span>
-                  </a>
                   <a className="mode-card mode-quiz" href="#quiz">
                     <strong>{ja.quizMode}</strong>
                     <span>{ja.quizModeDetail}</span>
+                  </a>
+                  <a className="mode-card mode-board" href="#board">
+                    <strong>{ja.freeBoard}</strong>
+                    <span>{ja.freeBoardDetail}</span>
                   </a>
                 </nav>
                 <div className="pen-entry">
@@ -243,17 +267,17 @@ export function App() {
                   <div className="centre-circle" />
                   <div className="penalty left" />
                   <div className="penalty right" />
-                  <span className="piece home one" />
-                  <span className="piece home two" />
-                  <span className="piece away three" />
+                  <ArtPlayer id="art-home-1" team="HOME" className="one" />
+                  <ArtPlayer id="art-home-2" team="HOME" className="two" />
+                  <ArtPlayer id="art-away-1" team="AWAY" className="three" />
                   <span className="ball" />
                   <svg
                     className="pass"
                     viewBox="0 0 400 300"
                     aria-hidden="true"
                   >
-                    <path d="M130 215 Q210 190 245 95" />
-                    <path d="m226 105 19-10 3 23" />
+                    <path d="M146 228 Q215 195 245 100" />
+                    <path d="m226 110 19-10 3 23" />
                   </svg>
                 </div>
               </div>
@@ -294,28 +318,6 @@ export function App() {
         )}
         {route !== 'board' && route !== 'quiz' && ws.message && (
           <p role="alert">{ws.message}</p>
-        )}
-        {needRefresh && route !== 'board' && route !== 'quiz' && (
-          <section
-            className="update"
-            role="alert"
-            aria-labelledby="update-title"
-          >
-            <h2 id="update-title">{ja.updateTitle}</h2>
-            <p>{ja.updateNote}</p>
-            <div className="actions">
-              <button aria-label={ja.updateNow} onClick={applyUpdate}>
-                {ja.updateNow}
-              </button>
-              <button
-                className="secondary"
-                aria-label={ja.updateLater}
-                onClick={() => setNeedRefresh(false)}
-              >
-                {ja.updateLater}
-              </button>
-            </div>
-          </section>
         )}
       </main>
       <footer>

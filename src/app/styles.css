@@ -156,42 +156,36 @@ h1 span {
 .right {
   right: -2px;
 }
-.piece {
-  width: 11%;
-  aspect-ratio: 1;
-  border: 3px solid white;
-  border-radius: 50%;
+.art-player {
+  /* 足もと（絵の下のまん中）を left/top の位置に合わせる。 */
   position: absolute;
-  box-shadow: 0 4px 8px #0003;
-}
-.home {
-  background: #3476e2;
-}
-.away {
-  background: #ef8961;
-  border-radius: 24%;
+  width: 15%;
+  height: auto;
+  transform: translate(-50%, -94%);
+  image-rendering: pixelated;
 }
 .one {
-  left: 23%;
-  top: 65%;
+  left: 29%;
+  top: 80%;
 }
 .two {
-  left: 57%;
-  top: 19%;
+  left: 62%;
+  top: 38%;
 }
 .three {
-  left: 72%;
-  top: 58%;
+  left: 77%;
+  top: 74%;
 }
 .ball {
-  width: 5%;
+  /* ドット絵の選手の 足もとに置く（選手と同じくらいの大きさの比で）。 */
+  width: 3.4%;
   aspect-ratio: 1;
   background: #fff;
-  border: 3px solid #1e352b;
+  border: 2px solid #1e352b;
   position: absolute;
   border-radius: 50%;
-  left: 35%;
-  top: 73%;
+  left: 34%;
+  top: 75%;
 }
 .pass {
   position: absolute;

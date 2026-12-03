@@ -11,6 +11,7 @@ import {
   plansFor,
   steal,
   stealS,
+  tikitakaPhysics,
   worldAt,
 } from '../../src/domain/tikitaka/game';
 import type { Game } from '../../src/domain/tikitaka/game';
@@ -166,6 +167,45 @@ describe('ティキタカ・モード', () => {
     expect(Object.keys(r.next.targets).length).toBeGreaterThan(0);
     expect(r.next.presserId).not.toBeNull();
     expect(worldAt(r.next, 60).every((p) => onPitch(p, pitch))).toBe(true);
+  });
+  it('ボールは もんだいより少し速い', () => {
+    const g = game(
+      [player('a', 'HOME', 20, 25), player('b', 'HOME', 31, 25)],
+      'a',
+    );
+    const r = pass(g, g.pieces, { x: 31, y: 25 }, false);
+    expect(tikitakaPhysics.ballMs).toBeGreaterThan(9);
+    const ball = r.motion!.ball;
+    expect(ball[ball.length - 1].t).toBeCloseTo(11 / tikitakaPhysics.ballMs);
+  });
+  it('タップした場所に ボールを持つ選手が いちばん近いときは、自分で運ぶ（ドリブル）', () => {
+    const g = game(
+      [
+        player('a', 'HOME', 20, 25),
+        player('b', 'HOME', 34, 25),
+        player('d', 'AWAY', 50, 10),
+      ],
+      'a',
+    );
+    const r = pass(g, g.pieces, { x: 26, y: 25 }, false);
+    expect(r.turn.dribble).toBe(true);
+    expect(r.turn.outcome).toBe('PASS');
+    expect(r.next.ownerId).toBe('a');
+    // パスの本数には数えない。
+    expect(r.next.passes).toBe(0);
+    expect(r.next.status).toBe('PLAY');
+    expect(r.next.pieces.find((p) => p.id === 'a')).toMatchObject({
+      x: 26,
+      y: 25,
+    });
+    // 味方のほうが近ければ パス。
+    const p2 = pass(g, g.pieces, { x: 29, y: 25 }, false);
+    expect(p2.turn.dribble).toBe(false);
+    expect(p2.next.ownerId).toBe('b');
+    // 自分の足もとを さわっただけなら、何もしない。
+    const r0 = pass(g, g.pieces, { x: 20.5, y: 25 }, false);
+    expect(r0.motion).toBeNull();
+    expect(r0.next).toBe(g);
   });
   it('通り道に相手がいる コロコロ は とられて終わり', () => {
     const g = game(

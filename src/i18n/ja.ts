@@ -8,7 +8,7 @@ export const ja = {
   freeBoard: 'フリーボード',
   freeBoardDetail:
     'コマを うごかして、作戦を かいて、せつめいしよう。作品は 自動で ほぞんされます。',
-  quizMode: 'もんだい',
+  quizMode: 'れんしゅう',
   quizModeDetail:
     'パス・オフサイド・まもり・スペースの もんだいに チャレンジしよう。',
   description:
