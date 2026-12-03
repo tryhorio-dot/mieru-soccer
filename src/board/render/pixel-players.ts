@@ -153,14 +153,23 @@ export function kitColor(piece: BoardPiece, a: PieceAppearance): string {
       : a.awayColor;
 }
 
-// 1マスの大きさ（画面の px）。コマの大きさの設定を上限に、グラウンドが小さい（スマホ・11人制）
-// ときは小さくする（scale は 1m あたりの px）。いちばん小さくて 2px。
+// 絵の高さ（m）。本物の子ども（1.4m ほど）より大きくして 見やすくするが、大きすぎると
+// グラウンドが せまく見え、パスコースを ふさいでいるように見えてしまう。
+// 横はばは この 0.7倍ほど（標準で 約2.5m。足が届く 1.5m の 2倍くらい）。
+export const spriteHeightM = { S: 3.0, M: 3.6, L: 4.4 } as const;
+// 1マスの大きさ（画面の px。小数もある）。グラウンドの大きさ（scale は 1m あたりの px）に合わせ、
+// 絵の高さが spriteHeightM になるようにする。顔が分かるよう いちばん小さくて 1.4px（高さ 24px）、
+// 大きい画面では コマの大きさの設定ごとの上限まで。
+export const minPixel = 1.4;
 export function pixelSize(
   size: PieceAppearance['size'],
   scale: number,
 ): number {
   const max = { S: 2, M: 3, L: 4 }[size];
-  return Math.max(2, Math.min(max, Math.floor(scale * 0.4)));
+  return Math.max(
+    minPixel,
+    Math.min(max, (spriteHeightM[size] * scale) / spriteHeight),
+  );
 }
 // 絵の中心（つかむ所・光の輪）が、足もとから どれだけ上にあるか（画面の px）。
 export function spriteLift(
@@ -214,18 +223,28 @@ export function drawPixelPlayer(
   ctx.strokeStyle = highlight ? '#ffffff' : kit;
   ctx.lineWidth = highlight ? 3 : 2;
   ctx.stroke();
-  const x0 = Math.round(x - (spriteWidth * px) / 2),
-    y0 = Math.round(y - rows.length * px + px);
+  // マスの ふちを 端末の画素に そろえる（小数の大きさでも、すきまや にじみが出ないように）。
+  const k = ctx.getTransform().a || 1;
+  const snap = (v: number) => Math.round(v * k) / k;
+  const x0 = x - (spriteWidth * px) / 2,
+    y0 = y - rows.length * px + px;
   for (let r = 0; r < rows.length; r++)
     for (let c = 0; c < spriteWidth; c++) {
       const ch = rows[r][c];
       if (ch === '.') continue;
       ctx.fillStyle = color[ch];
-      ctx.fillRect(x0 + c * px, y0 + r * px, px, px);
+      const left = snap(x0 + c * px),
+        top = snap(y0 + r * px);
+      ctx.fillRect(
+        left,
+        top,
+        snap(x0 + (c + 1) * px) - left,
+        snap(y0 + (r + 1) * px) - top,
+      );
     }
   // 背番号：足もとの小さな札。
   if (labels && label) {
-    const fs = Math.max(9, px * 3.4);
+    const fs = Math.max(9, Math.round(px * 3.4));
     ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
