@@ -3,13 +3,15 @@ import type { BoardPiece } from '../../src/domain/board/model';
 import { onPitch } from '../../src/domain/board/overlays';
 import { quizSetup } from '../../src/data/quiz-setup';
 import {
-  approachAt,
-  approachMs,
   inChance,
   maxPasses,
-  movableIds,
   newGame,
+  offBallMs,
   pass,
+  plansFor,
+  steal,
+  stealS,
+  worldAt,
 } from '../../src/domain/tikitaka/game';
 import type { Game } from '../../src/domain/tikitaka/game';
 
@@ -33,7 +35,8 @@ const game = (pieces: BoardPiece[], ownerId: string): Game => ({
   passes: 0,
   status: 'PLAY',
   turns: [],
-  approach: {},
+  targets: {},
+  presserId: null,
 });
 
 describe('ティキタカ・モード', () => {
@@ -43,14 +46,77 @@ describe('ティキタカ・モード', () => {
     const owner = a.pieces.find((p) => p.id === a.ownerId)!;
     expect(owner.teamId).toBe('HOME');
     expect(owner.x).toBeLessThan(pitch.lengthM * 0.45);
-    // 動かせるのは、ボールを持つ選手と GK 以外の味方
-    const ids = movableIds(a);
+    // 向かう先があるのは GK 以外の選手だけ。ボールを持つ選手は動かない。
+    const ids = Object.keys(a.targets);
+    expect(ids.length).toBeGreaterThan(0);
     expect(ids).not.toContain(a.ownerId);
-    expect(
-      ids.every((id) => a.pieces.find((p) => p.id === id)!.role !== 'GK'),
-    ).toBe(true);
+    for (const id of ids) {
+      const p = a.pieces.find((q) => q.id === id)!;
+      expect(p.role).not.toBe('GK');
+      expect(onPitch(a.targets[id], pitch)).toBe(true);
+    }
   });
-  it('とおる パスは、受けた選手がボールを持つ。相手は いったん止まり、考えている間に だんだん迫る', () => {
+  it('考えている間、みんな向かう先へ動く。いちばん近い相手が うばいに来て、8秒で うばう', () => {
+    const g = newGame(quizSetup('F8'), 7)!;
+    const owner = g.pieces.find((p) => p.id === g.ownerId)!;
+    const presser = g.pieces.find((p) => p.id === g.presserId)!;
+    expect(presser.teamId).toBe('AWAY');
+    // いちばん近い相手
+    const away = g.pieces.filter((p) => p.teamId === 'AWAY' && p.role !== 'GK');
+    const d = (p: { x: number; y: number }) =>
+      Math.hypot(p.x - owner.x, p.y - owner.y);
+    expect(d(presser)).toBeCloseTo(Math.min(...away.map(d)));
+    // ふつうの選手は 1秒で offBallMs だけ進む（着いたら止まる）。
+    for (const [id, to] of Object.entries(g.targets)) {
+      if (id === g.presserId) continue;
+      const start = g.pieces.find((p) => p.id === id)!;
+      const at1 = worldAt(g, 1).find((p) => p.id === id)!;
+      expect(Math.hypot(at1.x - start.x, at1.y - start.y)).toBeCloseTo(
+        Math.min(offBallMs, Math.hypot(to.x - start.x, to.y - start.y)),
+      );
+      expect(worldAt(g, 60).find((p) => p.id === id)).toMatchObject(to);
+    }
+    // うばいに来る相手は、8秒で 足が届く所（1.5m）に着く。
+    const late = worldAt(g, stealS).find((p) => p.id === g.presserId)!;
+    expect(d(late)).toBeCloseTo(Math.min(1.5, d(presser)));
+    const half = worldAt(g, stealS / 2).find((p) => p.id === g.presserId)!;
+    expect(d(half)).toBeGreaterThan(d(late));
+    // 8秒たつと うばわれて おわり。ボールは うばった相手の足もと。
+    const s = steal(g);
+    expect(s.status).toBe('STOLEN');
+    const ball = s.pieces.find((p) => p.kind === 'BALL')!;
+    const by = s.pieces.find((p) => p.id === g.presserId)!;
+    const near = s.pieces
+      .filter((p) => p.kind === 'PLAYER')
+      .sort(
+        (p, q) =>
+          Math.hypot(p.x - ball.x, p.y - ball.y) -
+          Math.hypot(q.x - ball.x, q.y - ball.y),
+      )[0];
+    expect(near.id).toBe(by.id);
+    expect(steal(s)).toBe(s);
+  });
+  it('味方は パスを もらいやすい場所へ、相手は パスコースを けす場所へ向かう', () => {
+    const pieces = game(
+      [
+        player('a', 'HOME', 20, 25),
+        // b は 相手の すぐうしろ（パスが とおりにくい）
+        player('b', 'HOME', 34, 25),
+        player('d', 'AWAY', 27, 25),
+        player('e', 'AWAY', 45, 12),
+      ],
+      'a',
+    ).pieces;
+    const { targets, presserId } = plansFor(pieces, 'a', pitch);
+    expect(presserId).toBe('d');
+    // b は 相手の かげから出る（ボールと b を むすぶ線から はなれる）。
+    const b = targets.b;
+    expect(b).toBeDefined();
+    expect(Math.abs(b.y - 25)).toBeGreaterThan(1.5);
+    // e は うごく（パスコースを けしに行く）。
+    expect(targets.e).toBeDefined();
+  });
+  it('とおる パスは、受けた選手がボールを持つ。転がっている間は みんな動き、つながった瞬間に止まる', () => {
     const g = game(
       [
         player('a', 'HOME', 20, 25),
@@ -68,34 +134,38 @@ describe('ティキタカ・モード', () => {
     expect(r.next.passes).toBe(1);
     expect(r.next.status).toBe('PLAY');
     expect(r.motion?.outcome).toBe('PASS');
-    // パスが止まった直後の相手は、動きの最後の位置に いる（ボールを追った人は そこで止まり、
-    // ほかの人は 動いていない）。画面が もとの位置に もどって見えないように。
-    const away = (ps: readonly BoardPiece[]) =>
-      ps.filter((p) => p.teamId === 'AWAY' && p.role !== 'GK');
-    for (const p of away(r.next.pieces)) {
-      const track = r.motion!.tracks.find((tr) => tr.id === p.id);
+    // ボールが着いた瞬間（受け手も着いた瞬間）に、動きは おわる。
+    const m = r.motion!;
+    const ballEnd = m.ball[m.ball.length - 1].t;
+    expect(m.duration).toBeCloseTo(ballEnd);
+    for (const tr of m.tracks)
+      expect(tr.keys[tr.keys.length - 1].t).toBeCloseTo(m.duration);
+    // 受け手と ボールを持っていた選手のほかにも、動いた選手がいる（敵も味方も）。
+    const moved = (team: 'HOME' | 'AWAY') =>
+      m.tracks.some((tr) => {
+        const p = g.pieces.find((q) => q.id === tr.id)!;
+        const end = tr.keys[tr.keys.length - 1];
+        return (
+          p.teamId === team &&
+          p.id !== 'b' &&
+          Math.hypot(end.x - p.x, end.y - p.y) > 0.1
+        );
+      });
+    expect(moved('AWAY')).toBe(true);
+    expect(moved('HOME')).toBe(true);
+    // つぎの手の はじめは、止まった位置（画面が もとの位置に もどって見えないように）。
+    for (const p of r.next.pieces) {
+      if (p.kind !== 'PLAYER' || p.id === 'b') continue;
+      const track = m.tracks.find((tr) => tr.id === p.id);
       const before = g.pieces.find((q) => q.id === p.id)!;
       const end = track ? track.keys[track.keys.length - 1] : before;
       expect(p.x).toBeCloseTo(end.x);
       expect(p.y).toBeCloseTo(end.y);
     }
-    // 迫る先がある。1秒で 1.5m ずつ近づき、いつかは着く（グラウンドの中）。
-    const ids = Object.keys(r.next.approach);
-    expect(ids.length).toBeGreaterThan(0);
-    const id = ids[0];
-    const start = r.next.pieces.find((p) => p.id === id)!;
-    const to = r.next.approach[id];
-    const at1 = approachAt(r.next, 1).find((p) => p.id === id)!;
-    expect(Math.hypot(at1.x - start.x, at1.y - start.y)).toBeCloseTo(
-      Math.min(approachMs, Math.hypot(to.x - start.x, to.y - start.y)),
-    );
-    const late = approachAt(r.next, 60);
-    expect(late.find((p) => p.id === id)).toMatchObject(to);
-    expect(late.every((p) => onPitch(p, pitch))).toBe(true);
-    // あおの選手は迫ってこない。
-    expect(late.filter((p) => p.teamId === 'HOME')).toEqual(
-      r.next.pieces.filter((p) => p.teamId === 'HOME'),
-    );
+    // つぎの手でも、みんな向かう先がある（グラウンドの中）。
+    expect(Object.keys(r.next.targets).length).toBeGreaterThan(0);
+    expect(r.next.presserId).not.toBeNull();
+    expect(worldAt(r.next, 60).every((p) => onPitch(p, pitch))).toBe(true);
   });
   it('通り道に相手がいる コロコロ は とられて終わり', () => {
     const g = game(

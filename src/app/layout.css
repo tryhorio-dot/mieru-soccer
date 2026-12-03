@@ -1294,7 +1294,8 @@ button.quiz-category:disabled:hover {
   color: #1e9e55;
 }
 .tikitaka-cut .tikitaka-result-head,
-.tikitaka-offside .tikitaka-result-head {
+.tikitaka-offside .tikitaka-result-head,
+.tikitaka-stolen .tikitaka-result-head {
   color: #c53b3b;
 }
 /* ティキタカ：ボールを持っている選手は、黄色の太い輪と 上の ▼ で すぐ分かるように。 */

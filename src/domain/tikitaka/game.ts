@@ -1,8 +1,9 @@
 import type { BoardPiece, PitchFormat, Point } from '../board/model';
 import { offsideLines, onPitch } from '../board/overlays';
-import type { PassEval, Scene } from '../quiz/evaluate';
+import type { PassEval, PassPlan, Scene } from '../quiz/evaluate';
 import {
   evaluatePass,
+  evaluateReceive,
   giveCandidates,
   giveWeights,
   grade,
@@ -11,7 +12,7 @@ import {
   reachM,
 } from '../quiz/evaluate';
 import { defendModel, evaluateDefend } from '../quiz/defend';
-import type { Motion } from '../quiz/motion';
+import type { Key, Motion } from '../quiz/motion';
 import { at, passMotion } from '../quiz/motion';
 import type { QuizSetup, Rng } from '../quiz/generate';
 import {
@@ -26,14 +27,13 @@ import {
 // あお（HOME・右へ攻める）がボールを持ち、1手ずつ パスをつないで、相手ゴール前の
 // 「チャンスの場所」で受けたらクリア。結果は採点と同じ時間の計算で決める（乱数は使わない）。
 
-export type Status = 'PLAY' | 'CLEAR' | 'CUT' | 'OFFSIDE' | 'LIMIT';
+export type Status = 'PLAY' | 'CLEAR' | 'CUT' | 'OFFSIDE' | 'LIMIT' | 'STOLEN';
 
 export interface Turn {
   from: Point;
   to: Point;
   loft: boolean;
   receiverId: string | null;
-  movedId: string | null; // この手で動かした味方
   eval: PassEval | null; // パスの評価（◎○△ のもと）
   rating: 'GREAT' | 'GOOD' | 'TRY' | null; // その場面の いちばん良いパスとくらべた評価
   outcome: 'PASS' | 'CUT' | 'OFFSIDE';
@@ -41,48 +41,55 @@ export interface Turn {
 
 export interface Game {
   pitch: PitchFormat;
-  pieces: readonly BoardPiece[];
+  pieces: readonly BoardPiece[]; // その手の はじめの位置
   ownerId: string;
   passes: number; // つながったパスの本数
   status: Status;
   turns: Turn[];
-  // 相手が この手のあいだに 迫っていく先（守る位置）。パスが止まったら相手もいったん止まり、
-  // つぎのパスを考えているあいだに、ここへ だんだん近づく（approachAt）。
-  approach: Record<string, Point>;
+  // 考えているあいだに、みんなが向かう先。味方は パスを もらいやすい場所、相手は パスコースを
+  // けす場所。ボールに いちばん近い相手（presserId）は、ボールを うばいに来る（worldAt）。
+  targets: Record<string, Point>;
+  presserId: string | null;
 }
 
-// 相手が迫る速さ（m/秒。考えている時間に対して）。試しながら調整する値。
-export const approachMs = 1.5;
+// ボールを持たない選手が 動く速さ（m/秒）。考えている間も、ボールが転がっている間も同じ。
+export const offBallMs = 1.5;
+// ボールを持ったまま この秒数たつと、寄ってきた相手に うばわれる（レベル1。試して調整する値）。
+export const stealS = 8;
 
-// 考えはじめてから elapsedS 秒たったときの、全員の位置（相手だけが迫ってくる）。
-export function approachAt(
-  g: Pick<Game, 'pieces' | 'approach'>,
+// 考えはじめてから elapsedS 秒たったときの、全員の位置。
+// ふつうの選手は向かう先へ offBallMs で まっすぐ進み、着いたら止まる。
+// うばいに来る相手は、stealS 秒で ボールを持つ選手の 足が届く所に着く。
+export function worldAt(
+  g: Pick<Game, 'pieces' | 'targets' | 'presserId'>,
   elapsedS: number,
 ): BoardPiece[] {
-  const step = Math.max(0, elapsedS) * approachMs;
+  const s = Math.max(0, elapsedS);
   return g.pieces.map((p) => {
-    const to = g.approach[p.id];
+    const to = g.targets[p.id];
     if (!to) return p;
     const d = dist(p, to);
     if (d < 1e-6) return p;
-    const u = Math.min(1, step / d);
+    const u =
+      p.id === g.presserId
+        ? Math.min(1, s / stealS)
+        : Math.min(1, (s * offBallMs) / d);
     return { ...p, x: p.x + (to.x - p.x) * u, y: p.y + (to.y - p.y) * u };
   });
 }
-// 相手の迫る先を決める（守る位置。動ける距離は respond と同じ）。
-function approachOf(
-  pieces: readonly BoardPiece[],
-  ownerId: string,
-  pitch: PitchFormat,
-): Record<string, Point> {
-  const target = respond(pieces, ownerId, pitch);
-  const out: Record<string, Point> = {};
-  for (const p of target) {
-    const before = pieces.find((q) => q.id === p.id);
-    if (before && p.teamId === 'AWAY' && dist(before, p) > 1e-6)
-      out[p.id] = { x: p.x, y: p.y };
-  }
-  return out;
+
+// 待ちすぎて、ボールを うばわれた（stealS 秒の位置で止め、ボールは うばった相手の足もとへ）。
+export function steal(g: Game): Game {
+  const presser = g.presserId;
+  if (!presser || g.status !== 'PLAY') return g;
+  const pieces = worldAt(g, stealS);
+  const by = pieces.find((p) => p.id === presser)!;
+  return {
+    ...g,
+    pieces: withBall(pieces, by, g.pitch),
+    status: 'STOLEN',
+    targets: {},
+  };
 }
 
 // 1回のプレーの、いちばん多いパスの数（いつまでも終わらないことがないように）。
@@ -109,11 +116,6 @@ export function inChance(p: Point, pitch: PitchFormat): boolean {
   );
 }
 
-// 1手で、味方が動ける距離（その手の はじめの位置から）。
-export function moveRangeM(pitch: PitchFormat): number {
-  return reachM(pitch);
-}
-
 // 新しいプレー：自分の陣地の うしろの方の味方がボールを持つ。seed が同じなら同じ場面。
 export function newGame(setup: QuizSetup, seed: number): Game | null {
   const rng: Rng = seededRng(seed);
@@ -133,20 +135,13 @@ export function newGame(setup: QuizSetup, seed: number): Game | null {
       passes: 0,
       status: 'PLAY',
       turns: [],
-      approach: approachOf(pieces, owner.id, setup.pitch),
+      ...plansFor(pieces, owner.id, setup.pitch),
     };
   }
   return null;
 }
 
-// その手で動かせる味方：ボールを持つ選手と GK 以外。
-export function movableIds(g: Game): string[] {
-  return g.pieces
-    .filter((p) => isField(p, 'HOME') && p.id !== g.ownerId)
-    .map((p) => p.id);
-}
-
-// パスを出す。pieces は子どもが味方を動かしたあとの位置。結果と、見せる動きを返す。
+// パスを出す。pieces は タップした瞬間の位置（みんな動いている）。結果と、見せる動きを返す。
 export function pass(
   g: Game,
   pieces: readonly BoardPiece[],
@@ -155,17 +150,6 @@ export function pass(
 ): { turn: Turn; motion: Motion | null; next: Game } {
   const now = { ...g, pieces };
   const scene = sceneOf(now);
-  // 子どもが動かした味方（相手は迫ってきて動いているので数えない）。
-  const movedId =
-    pieces.find((p) => {
-      const before = g.pieces.find((q) => q.id === p.id);
-      return (
-        before &&
-        p.kind === 'PLAYER' &&
-        p.teamId === 'HOME' &&
-        dist(before, p) > 1e-6
-      );
-    })?.id ?? null;
   const plan = planPass(scene, g.ownerId, target, ph, undefined, loft);
   const e = evaluatePass(scene, g.ownerId, target, giveWeights, ph, loft);
   // ◎○△：この場面で出せる いちばん良いパスとくらべる（パスを だす と同じ）。
@@ -184,7 +168,6 @@ export function pass(
         to: target,
         loft,
         receiverId: null,
-        movedId,
         eval: null,
         rating: null,
         outcome: 'CUT',
@@ -193,7 +176,7 @@ export function pass(
       next: g,
     };
   }
-  const motion = passMotion(scene, plan, ph);
+  const motion = runAll(scene, passMotion(scene, plan, ph), plan, g.pitch);
   // パスの瞬間に、受ける選手がオフサイドの位置にいたら反則。
   const offside = !!offsideLines(pieces, g.pitch, true, false)
     .find((l) => l.attackingTeam === 'HOME')
@@ -208,7 +191,6 @@ export function pass(
     to: plan.to,
     loft,
     receiverId: plan.receiverId,
-    movedId,
     eval: e,
     rating,
     outcome,
@@ -217,10 +199,14 @@ export function pass(
     return {
       turn,
       motion,
-      next: { ...now, status: outcome, turns: [...g.turns, turn] },
+      next: {
+        ...now,
+        status: outcome,
+        turns: [...g.turns, turn],
+        targets: {},
+      },
     };
-  // とおった：受けた選手がボールを持つ。動きの中で走った選手（ボールを追った相手など）は、
-  // 動きが終わった位置に そのまま いる（画面が もとの位置に もどって見えないように）。
+  // とおった：受けた選手がボールを持つ。みんな、パスが つながった瞬間の位置で止まる。
   let after = pieces.map((p) => {
     if (p.id === plan.receiverId) return { ...p, x: plan.to.x, y: plan.to.y };
     const track = motion.tracks.find((tr) => tr.id === p.id);
@@ -228,7 +214,6 @@ export function pass(
   });
   const receiver = after.find((p) => p.id === plan.receiverId)!;
   after = withBall(after, receiver, g.pitch);
-  // 相手は、パスが止まったところで いったん止まる（つぎの手で だんだん迫る）。
   const passes = g.passes + 1;
   return {
     turn,
@@ -236,7 +221,8 @@ export function pass(
     next: {
       ...now,
       pieces: after,
-      approach: approachOf(after, receiver.id, g.pitch),
+      // つぎの手で、みんなが向かう先（考えはじめたら、また動きだす）。
+      ...plansFor(after, receiver.id, g.pitch),
       ownerId: receiver.id,
       passes,
       status: inChance(plan.to, g.pitch)
@@ -249,83 +235,160 @@ export function pass(
   };
 }
 
-// 相手の強さ（試しながら調整する値）：動ける距離の割合、まもるの計算で動く人数、マークの近さ（m）。
-export const defenseRange = 0.6;
-export const nearDefenders = 2;
-export const markM = 4;
+// ボールが転がっている間の動き：受け手とボールを追う相手のほかも、みんな つぎの受け手を
+// 中心にした 向かう先へ動く。パスが つながった（とられた）瞬間に、全員 止まる。
+function runAll(
+  scene: Scene,
+  m: Motion,
+  plan: PassPlan,
+  pitch: PitchFormat,
+): Motion {
+  const ball = m.ball[m.ball.length - 1];
+  const receiverTrack = m.tracks.find((tr) => tr.id === plan.receiverId);
+  // つながる瞬間：ボールが着き、受け手も そこに着いたとき（とられたら、とられた瞬間）。
+  const stop =
+    m.outcome === 'PASS'
+      ? Math.max(
+          ball.t,
+          receiverTrack
+            ? receiverTrack.keys[receiverTrack.keys.length - 1].t
+            : 0,
+        )
+      : ball.t;
+  // 向かう先は、受け手が ボールを持ったとして決める。
+  const pieces = scene.pieces.map((p) =>
+    p.id === plan.receiverId ? { ...p, x: plan.to.x, y: plan.to.y } : p,
+  );
+  const { targets } = plansFor(pieces, plan.receiverId, pitch);
+  const tracks = [...m.tracks];
+  for (const p of scene.pieces) {
+    const to = targets[p.id];
+    if (!to || tracks.some((tr) => tr.id === p.id)) continue;
+    const d = dist(p, to);
+    if (d < 1e-6) continue;
+    tracks.push({
+      id: p.id,
+      keys: [
+        { t: 0, x: p.x, y: p.y },
+        { t: d / offBallMs, x: to.x, y: to.y },
+      ],
+    });
+  }
+  const cut = (keys: readonly Key[]): Key[] => [
+    ...keys.filter((k) => k.t < stop),
+    { t: stop, ...at(keys, stop) },
+  ];
+  return {
+    ...m,
+    duration: stop,
+    tracks: tracks.map((tr) => ({ ...tr, keys: cut(tr.keys) })),
+  };
+}
 
-// 相手の動き：ボールに近い2人は「まもる」の計算で いちばん良い位置へ（動ける範囲は 味方と同じ）、
-// ほかの相手は、近くの あおの選手を ゴール側から マークする（少し はなれて）。
-export function respond(
+// 相手の強さ・味方の うまさ（試しながら調整する値）。
+// 向かう先を さがす広さ（その手の はじめの位置から。考える時間に動ける ぶんくらい）。
+export function searchM(pitch: PitchFormat): number {
+  return reachM(pitch);
+}
+
+// その手で、みんなが向かう先を決める。
+// - 相手：ボールに いちばん近い1人は、ボールを持つ選手へ うばいに行く（足が届く所まで）。
+//   ほかは、ボールに近い順に「まもる」の計算で、味方が向かう先への パスコースを いちばん
+//   けせる場所へ（味方の動きを 読む。だから 待つほど パスコースが へっていく）。
+//   けせる場所が ないときは、近くの あおの選手と ボールの間（パスコースの上）に立つ。
+// - 味方：ボールに近い順に、「パスを うける」の計算で いちばん パスを もらいやすい場所へ
+//   （いまの相手の位置から見て決める。オフサイドの位置は選ばない）。
+export function plansFor(
   pieces: readonly BoardPiece[],
   ownerId: string,
   pitch: PitchFormat,
-): BoardPiece[] {
+): Pick<Game, 'targets' | 'presserId'> {
   const owner = pieces.find((p) => p.id === ownerId)!;
-  // 相手が1手で動ける距離は、味方の 6割（ボールが動いている短い時間だけ動ける）。
-  const range = moveRangeM(pitch) * defenseRange;
+  const range = searchM(pitch);
   const gap = minGapM(pitch);
+  const targets: Record<string, Point> = {};
   let out = [...pieces];
-  const defenders = out
+  const place = (id: string, p: Point) => {
+    targets[id] = { x: p.x, y: p.y };
+    out = out.map((q) => (q.id === id ? { ...q, x: p.x, y: p.y } : q));
+  };
+  const crowded = (id: string, p: Point, m: number) =>
+    out.some((o) => o.id !== id && o.kind === 'PLAYER' && dist(o, p) < m);
+  const defenders = pieces
     .filter((p) => isField(p, 'AWAY'))
     .sort((a, b) => dist(a, owner) - dist(b, owner));
-  const near = defenders.slice(0, nearDefenders);
-  for (const d of near) {
+  const presser = defenders[0] ?? null;
+  if (presser) {
+    const d = dist(presser, owner);
+    const k = d > ph.reachM ? (d - ph.reachM) / d : 0;
+    place(presser.id, {
+      x: presser.x + (owner.x - presser.x) * k,
+      y: presser.y + (owner.y - presser.y) * k,
+    });
+  }
+  const step = Math.max(1.5, range / 5);
+  const grid = (c: Point) => {
+    const pts: Point[] = [];
+    for (let dx = -range; dx <= range + 1e-9; dx += step)
+      for (let dy = -range; dy <= range + 1e-9; dy += step) {
+        if (dx * dx + dy * dy > range * range + 1e-6) continue;
+        const p = { x: c.x + dx, y: c.y + dy };
+        if (onPitch(p, pitch)) pts.push(p);
+      }
+    return pts;
+  };
+  // 味方：いまの相手の位置から見て、パスを もらいやすい場所へ（うばいに来る相手は 向かう先で見る）。
+  const mates = pieces
+    .filter((p) => isField(p, 'HOME') && p.id !== ownerId)
+    .sort((a, b) => dist(a, owner) - dist(b, owner));
+  for (const mate of mates) {
+    const scene: Scene = { pitch, pieces: out, homeAttacksRight: true };
+    let best: { p: Point; score: number } = { p: mate, score: -1 };
+    for (const p of [{ x: mate.x, y: mate.y }, ...grid(mate)]) {
+      if (crowded(mate.id, p, Math.max(2, gap * 0.6))) continue;
+      const e = evaluateReceive(scene, ownerId, mate.id, p, ph);
+      // 少しだけ、いまの場所に近い方を よしとする（同じくらいなら むだに走らない）。
+      const s = (e?.score ?? 0) - 0.01 * (dist(mate, p) / range);
+      if (s > best.score + 1e-9) best = { p, score: s };
+    }
+    if (dist(best.p, mate) > 1e-6) place(mate.id, best.p);
+  }
+  const taken = new Set<string>();
+  for (const d of defenders.slice(1)) {
     const m = defendModel(
       { pitch, pieces: out, homeAttacksRight: true },
       ownerId,
       d.id,
     );
-    if (!m) continue;
     let best: { p: Point; score: number } = { p: d, score: 0 };
-    const step = Math.max(1.5, range / 5);
-    for (let dx = -range; dx <= range + 1e-9; dx += step)
-      for (let dy = -range; dy <= range + 1e-9; dy += step) {
-        if (dx * dx + dy * dy > range * range + 1e-6) continue;
-        const p = { x: d.x + dx, y: d.y + dy };
-        if (!onPitch(p, pitch)) continue;
-        if (
-          out.some(
-            (o) => o.id !== d.id && o.kind === 'PLAYER' && dist(o, p) < 2,
-          )
-        )
-          continue;
+    if (m)
+      for (const p of grid(d)) {
+        if (crowded(d.id, p, 2)) continue;
         const s = evaluateDefend(m, p).score;
         if (s > best.score + 1e-9) best = { p, score: s };
       }
-    out = out.map((q) =>
-      q.id === d.id ? { ...q, x: best.p.x, y: best.p.y } : q,
-    );
-  }
-  // マーク：まだマークされていない あおの選手のうち いちばん近い選手の、ゴール側 4m。
-  const goal = { x: pitch.lengthM, y: pitch.widthM / 2 };
-  const taken = new Set<string>();
-  const attackers = out.filter((p) => isField(p, 'HOME') && p.id !== ownerId);
-  for (const d of defenders.slice(nearDefenders)) {
-    const cur = out.find((q) => q.id === d.id)!;
-    const free = attackers
-      .filter((a) => !taken.has(a.id))
-      .sort((a, b) => dist(a, cur) - dist(b, cur))[0];
+    if (best.score > 0.02) {
+      place(d.id, best.p);
+      continue;
+    }
+    // けせる場所が ない：まだ だれも ついていない あおの選手の、ボール側（パスコースの上）。
+    const free = out
+      .filter((a) => isField(a, 'HOME') && a.id !== ownerId && !taken.has(a.id))
+      .sort((a, b) => dist(a, d) - dist(b, d))[0];
     if (!free) continue;
     taken.add(free.id);
-    const k = markM / Math.max(1e-6, dist(free, goal));
+    const k = Math.min(0.5, markM / Math.max(1e-6, dist(free, owner)));
     const spot = {
-      x: free.x + (goal.x - free.x) * k,
-      y: free.y + (goal.y - free.y) * k,
+      x: free.x + (owner.x - free.x) * k,
+      y: free.y + (owner.y - free.y) * k,
     };
-    const d0 = dist(cur, spot);
+    const d0 = dist(d, spot);
     const u = d0 > range ? range / d0 : 1;
-    const p = {
-      x: cur.x + (spot.x - cur.x) * u,
-      y: cur.y + (spot.y - cur.y) * u,
-    };
-    if (
-      out.some(
-        (o) => o.id !== d.id && o.kind === 'PLAYER' && dist(o, p) < gap * 0.4,
-      )
-    )
-      continue;
-    out = out.map((q) => (q.id === d.id ? { ...q, x: p.x, y: p.y } : q));
+    const p = { x: d.x + (spot.x - d.x) * u, y: d.y + (spot.y - d.y) * u };
+    if (!crowded(d.id, p, gap * 0.4)) place(d.id, p);
   }
-  return out;
+  return { targets, presserId: presser?.id ?? null };
 }
+
+// マークの近さ（m）：けせる場所が ないとき、あおの選手から ボール側へ はなれる距離。
+export const markM = 4;

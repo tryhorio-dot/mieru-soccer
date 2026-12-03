@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { FormatId } from '../../src/domain/board/model';
 import { giveCandidates } from '../../src/domain/quiz/evaluate';
-import { approachAt, newGame } from '../../src/domain/tikitaka/game';
+import { newGame, stealS, worldAt } from '../../src/domain/tikitaka/game';
 import type { Game } from '../../src/domain/tikitaka/game';
 import { createViewport, toScreen } from '../../src/domain/board/viewport';
 import { setupFor } from './quiz-helpers';
@@ -86,57 +86,40 @@ test('ホームの「ティキタカ」から始め、パスを出すと 動き�
   } else await expect(page.locator('.tikitaka-result')).toBeVisible();
 });
 
-test('考えている間に、相手が だんだん迫ってくる', async ({ page }) => {
+test('考えている間、みんな動き、待ちすぎると ボールを うばわれる', async ({
+  page,
+}) => {
   await page.goto('./#tikitaka');
   const g = await current(page);
   const shot = () =>
     page
       .locator('.quiz-stage canvas.quiz-board')
       .evaluate((c) => (c as HTMLCanvasElement).toDataURL());
-  // 迫る先がある場面だけ（ふつうは ある）。
-  expect(Object.keys(g.approach).length).toBeGreaterThan(0);
-  expect(approachAt(g, 60)).not.toEqual(g.pieces);
+  // 向かう先がある（味方も相手も）。
+  const team = (id: string) => g.pieces.find((p) => p.id === id)!.teamId;
+  const ids = Object.keys(g.targets);
+  expect(ids.some((id) => team(id) === 'HOME')).toBe(true);
+  expect(ids.some((id) => team(id) === 'AWAY')).toBe(true);
+  expect(worldAt(g, 3)).not.toEqual(g.pieces);
   const before = await shot();
   await page.waitForTimeout(1500);
   await expect.poll(shot).not.toBe(before);
-});
-
-test('味方は1人だけ動かせる（2人目を動かすと、1人目は もとにもどる）', async ({
-  page,
-}) => {
-  await page.goto('./#tikitaka');
-  const g = await current(page);
-  const mates = g.pieces.filter(
-    (p) =>
-      p.kind === 'PLAYER' &&
-      p.teamId === 'HOME' &&
-      p.role !== 'GK' &&
-      p.id !== g.ownerId,
+  // のこり少なくなると「はやく パス！」、8秒で うばわれて おわり。
+  await expect(page.locator('.quiz-badge')).toHaveText(
+    'はやく パス！ とられちゃう！',
+    { timeout: stealS * 1000 },
   );
-  const drag = async (
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-  ) => {
-    const a = await at(page, g, from),
-      b = await at(page, g, to);
-    await page.mouse.move(a.x, a.y);
-    await page.mouse.down();
-    await page.mouse.move(b.x, b.y, { steps: 5 });
-    await page.mouse.up();
-  };
-  // はなれた2人を選ぶ（1人目を動かした先が2人目に近いと、どちらをつかんだか あいまいになる）。
-  const [m1, m2] = mates
-    .flatMap((a, i) => mates.slice(i + 1).map((b) => [a, b] as const))
-    .sort(
-      ([a1, b1], [a2, b2]) =>
-        Math.hypot(b2.x - a2.x, b2.y - a2.y) -
-        Math.hypot(b1.x - a1.x, b1.y - a1.y),
-    )[0];
-  await drag(m1, { x: m1.x, y: Math.max(2, m1.y - 3) });
-  await expect(page.locator('.tikitaka-message')).toContainText(
-    'を うごかしたよ',
+  const section = page.locator('.tikitaka-page');
+  await expect(section).toHaveAttribute('data-status', 'STOLEN', {
+    timeout: stealS * 1000,
+  });
+  await expect(page.locator('.tikitaka-result')).toContainText(
+    'うばわれちゃった',
   );
-  const label1 = (await page.locator('.tikitaka-message').textContent())!;
-  await drag(m2, { x: m2.x, y: Math.max(2, m2.y - 3) });
-  await expect(page.locator('.tikitaka-message')).not.toHaveText(label1);
+  // おなじ ばめんで もういちど：はじめから（時間も もどる）。
+  await page
+    .getByRole('button', { name: 'おなじ ばめんで もういちど' })
+    .click();
+  await expect(section).toHaveAttribute('data-status', 'PLAY');
+  await expect(page.locator('.tikitaka-result')).toHaveCount(0);
 });

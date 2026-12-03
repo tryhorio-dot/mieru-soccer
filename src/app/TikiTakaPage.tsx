@@ -6,20 +6,13 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { BoardStore } from '../board/store';
-import type { BoardPiece, FormatId } from '../domain/board/model';
+import type { FormatId } from '../domain/board/model';
 import { defaultAppearance } from '../domain/board/model';
 import { passDefaults } from '../domain/board/pass-lanes';
 import type { Quiz } from '../domain/quiz/quiz';
 import type { Motion } from '../domain/quiz/motion';
 import type { Game, Turn } from '../domain/tikitaka/game';
-import {
-  approachAt,
-  approachMs,
-  moveRangeM,
-  movableIds,
-  newGame,
-  pass,
-} from '../domain/tikitaka/game';
+import { newGame, pass, steal, stealS, worldAt } from '../domain/tikitaka/game';
 import { quizFormatIds, quizSetup } from '../data/quiz-setup';
 import { boardJa, pieceLabel } from '../i18n/board-ja';
 import { quizJa } from '../i18n/quiz-ja';
@@ -32,7 +25,7 @@ const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
 
-// ティキタカ・モード（レベル1：制限時間なし）。設計は docs/tikitaka-plan.md「3」。
+// ティキタカ・モード（レベル1：ボールを 8秒 持っていると うばわれる）。設計は docs/tikitaka-plan.md「3」。
 export function TikiTakaPage({ store }: { store: BoardStore }) {
   const base = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [formatId, setFormatId] = useState<FormatChoice>(
@@ -77,7 +70,6 @@ function TikiTakaPlay({
   onNext: () => void;
 }) {
   const [game, setGame] = useState(start);
-  const [pieces, setPieces] = useState<readonly BoardPiece[]>(start.pieces);
   const [loft, setLoft] = useState(false);
   const [message, setMessage] = useState('');
   // パスの動きを見せている間の、つぎの状態と その手。
@@ -88,23 +80,16 @@ function TikiTakaPlay({
   const plays = useRef(0);
   const ended = game.status !== 'PLAY';
   const owner = game.pieces.find((p) => p.id === game.ownerId);
-  const range = moveRangeM(game.pitch);
-  const movable = ended || pending ? [] : movableIds(game);
   // 考えている時間（秒）。その手の間だけ数え、パスの動きの間は止める。
-  // 相手は、考えている間に守る位置へ だんだん迫ってくる（approachAt）。
-  const turnKey = seed + ':' + game.turns.length + ':' + game.status;
+  // 考えている間、みんなが動く（worldAt）。stealS 秒たつと、ボールを うばわれる。
+  const [round, setRound] = useState(0);
+  const turnKey =
+    seed + ':' + round + ':' + game.turns.length + ':' + game.status;
   const [think, setThink] = useState<{ key: string; s: number }>({
     key: turnKey,
     s: 0,
   });
   const elapsed = think.key === turnKey ? think.s : 0;
-  const farthest = Math.max(
-    0,
-    ...Object.entries(game.approach).map(([id, to]) => {
-      const p = game.pieces.find((q) => q.id === id);
-      return p ? dist(p, to) : 0;
-    }),
-  );
   useEffect(() => {
     if (ended || pending) return;
     let start = -1;
@@ -112,55 +97,36 @@ function TikiTakaPlay({
     let last = 0;
     const tick = (now: number) => {
       if (start < 0) start = now;
-      const s = (now - start) / 1000;
+      const s = Math.min(stealS, (now - start) / 1000);
       // 画面の書き直しは 1秒に 10回ほど（Duet でも重くならないように）。
-      if (now - last >= 100) {
+      if (now - last >= 100 || s >= stealS) {
         last = now;
         setThink({ key: turnKey, s });
       }
-      if (s * approachMs < farthest + 0.5) frame = requestAnimationFrame(tick);
+      if (s < stealS) frame = requestAnimationFrame(tick);
+      else {
+        // 待ちすぎた：ボールを うばわれて おわり。
+        setGame(steal(game));
+        setMessage('');
+        playSound('try');
+      }
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [turnKey, ended, pending, farthest]);
-  // いま見えている位置：相手は迫ったところ、味方は子どもが動かしたところ。
-  const shown = useMemo(() => {
-    const away = approachAt(game, elapsed);
-    return away.map((p) =>
-      p.teamId === 'HOME' ? (pieces.find((q) => q.id === p.id) ?? p) : p,
-    );
-  }, [game, elapsed, pieces]);
-  // 1手で動かせる味方は1人だけ。ほかの味方は、その手の はじめの位置にもどす。
-  // 動ける距離は、その手の はじめの位置から range まで。
-  const move = (next: readonly BoardPiece[]) => {
-    // 動かしたのは あおの選手だけ（相手は迫ってきて動いているので くらべない）。
-    const changed = next.find((p) => {
-      if (p.teamId !== 'HOME') return false;
-      const now = pieces.find((q) => q.id === p.id);
-      return now && (now.x !== p.x || now.y !== p.y);
-    });
-    if (!changed) return;
-    const from = game.pieces.find((p) => p.id === changed.id)!;
-    const d = dist(from, changed);
-    const k = d > range ? range / d : 1;
-    const to = {
-      x: from.x + (changed.x - from.x) * k,
-      y: from.y + (changed.y - from.y) * k,
-    };
-    setPieces(
-      game.pieces.map((p) => (p.id === changed.id ? { ...p, ...to } : p)),
-    );
-    setMessage(t.moved(pieceLabel(changed, 'NUMBER')));
-  };
+  }, [turnKey, ended, pending, game]);
+  // いま見えている位置：みんな 向かう先へ動いているところ。
+  const shown = useMemo(() => worldAt(game, elapsed), [game, elapsed]);
   // 相手が迫ってきた道：その手の はじめの位置から、いま見えている位置まで。
   const trails = useMemo(
     () =>
       shown
-        .filter((p) => p.teamId === 'AWAY' && game.approach[p.id])
+        .filter((p) => p.teamId === 'AWAY' && game.targets[p.id])
         .map((p) => ({ from: game.pieces.find((q) => q.id === p.id)!, to: p })),
     [shown, game],
   );
   const approaching = trails.some((tr) => dist(tr.from, tr.to) > 0.5);
+  // のこり 3秒をきったら「はやく パス！」。
+  const hurry = !ended && !pending && elapsed >= stealS - 3;
   // ステージに渡す問題：ボールを持つ選手から パスを出す場面（パスを だす と同じ見せ方）。
   const quiz: Quiz = useMemo(
     () => ({
@@ -206,7 +172,6 @@ function TikiTakaPlay({
     setPending(null);
     setMotion(null);
     setGame(next);
-    setPieces(next.pieces);
     playSound(
       next.status === 'CLEAR' || next.status === 'LIMIT'
         ? 'great'
@@ -218,7 +183,7 @@ function TikiTakaPlay({
   };
   const restart = () => {
     setGame(start);
-    setPieces(start.pieces);
+    setRound((r) => r + 1);
     setPending(null);
     setMotion(null);
     setMessage('');
@@ -273,11 +238,11 @@ function TikiTakaPlay({
           base={base}
           quiz={quiz}
           pieces={shown}
-          setPieces={move}
+          setPieces={() => {}}
           reveal={false}
           disabled={ended || !!pending}
           answer={answer}
-          movable={movable}
+          movable={[]}
           motion={motion}
           onMotionStep={onStep}
           zone={zone}
@@ -286,7 +251,13 @@ function TikiTakaPlay({
           // パスが とおって つづくときは 止めずに、動きの最後の絵から つぎの手へ つなぐ。
           hold={pending?.next.status === 'PLAY' ? 0 : 1.4}
           keepLast
-          badge={approaching && !ended && !pending ? t.approaching : null}
+          badge={
+            hurry
+              ? t.hurry
+              : approaching && !ended && !pending
+                ? t.approaching
+                : null
+          }
         />
         <div className="quiz-answer">
           <p className="tikitaka-count" aria-live="polite">
