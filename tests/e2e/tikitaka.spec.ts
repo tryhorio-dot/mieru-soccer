@@ -36,20 +36,19 @@ async function at(page: Page, g: Game, p: { x: number; y: number }) {
   return { x: box.x + s.x, y: box.y + s.y };
 }
 // 考えている時間で相手が うばいに来るので、テストの手順にかかる実時間で結果が変わらないよう、
-// 時計を止めておき、必要なぶんだけ進める。
+// ページを開く前から時計を止めておき、必要なぶんだけ進める（読みこみが遅い環境でも同じ）。
 async function pauseClock(page: Page) {
   await page.clock.install({ time: new Date('2026-12-01T00:00:00Z') });
-}
-async function pauseNow(page: Page) {
   await page.clock.pauseAt(new Date('2026-12-01T00:00:01Z'));
 }
 
 test('ホームの「ティキタカ」から始め、パスを出すと 動きのあとに結果が出る', async ({
   page,
 }) => {
+  // 止めた時計を進める間も 毎こま描きなおすので、遅い環境では時間がかかる。
+  test.slow();
   await pauseClock(page);
   await page.goto('./');
-  await pauseNow(page);
   await page.locator('a.mode-tikitaka').click();
   await expect(page).toHaveURL(/#tikitaka$/);
   await expect(page.locator('.tikitaka-level')).toHaveText('レベル 1');
@@ -100,9 +99,10 @@ test('ホームの「ティキタカ」から始め、パスを出すと 動き�
 test('考えている間、みんな動き、待ちすぎると ボールを うばわれる', async ({
   page,
 }) => {
+  // 止めた時計を進める間も 毎こま描きなおすので、遅い環境では時間がかかる。
+  test.slow();
   await pauseClock(page);
   await page.goto('./#tikitaka');
-  await pauseNow(page);
   const g = await current(page);
   const shot = () =>
     page
