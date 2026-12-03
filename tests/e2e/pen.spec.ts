@@ -144,7 +144,7 @@ test('マウスで書けて、比較設定とサイズ変更でも線が残り�
   await expect(page.getByTestId('strokes')).toHaveText('0');
   await page.getByRole('link', { name: '最初の画面に戻る' }).click();
   // ペンの試作は、ボードの設定シート「操作のヒント」から開く。
-  await page.getByRole('link', { name: /^フリーボード/ }).click();
+  await page.getByRole('link', { name: /^フリー/ }).click();
   await page
     .getByRole('button', { name: '人数・配置・グラウンドの設定' })
     .click();

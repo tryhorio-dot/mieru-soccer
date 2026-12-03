@@ -74,8 +74,8 @@ test('移動・表示・人数を戻せて、再読み込みとページを閉�
   await page.close();
   const reopened = await context.newPage();
   await reopened.goto('./');
-  // 起動時はホームで遊び方を選ぶ。フリーボードを選ぶと最後の場面が開く。
-  await reopened.getByRole('link', { name: /^フリーボード/ }).click();
+  // 起動時はホームで遊び方を選ぶ。フリーを選ぶと最後の場面が開く。
+  await reopened.getByRole('link', { name: /^フリー/ }).click();
   await expect(
     reopened.getByRole('button', { name: 'あお 2ばん', exact: true }),
   ).toBeVisible();

@@ -24,12 +24,12 @@ export function AppearanceOptions({ store }: { store: BoardStore }) {
           ))}
         </select>
       </label>
-      {/* フリーボードは コマが標準。ドット絵の選手（もんだい・ティキタカと同じ）にも切りかえられる。 */}
+      {/* フリーも ドット絵の選手（ティキタカ・れんしゅうと同じ）が標準。丸と四角のコマにも切りかえられる。 */}
       <label>
         {t.players}
         <select
           aria-label={t.players}
-          value={state.appearance.players ?? 'TOKEN'}
+          value={state.appearance.players ?? 'PIXEL'}
           onChange={(e) => {
             const players = e.target.value;
             if (players === 'TOKEN' || players === 'PIXEL')

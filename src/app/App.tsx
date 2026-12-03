@@ -15,7 +15,7 @@ import { ja } from '../i18n/ja';
 import { QuizPage } from './QuizPage';
 import { TikiTakaPage } from './TikiTakaPage';
 import { ArtPlayer } from './ArtPlayer';
-// フリーボードと ペンの試作は、ひらいたときに読みこむ（はじめの読みこみを 軽くする）。
+// フリーと ペンの試作は、ひらいたときに読みこむ（はじめの読みこみを 軽くする）。
 const BoardPage = lazy(() =>
   import('./BoardPage').then((m) => ({ default: m.BoardPage })),
 );
@@ -64,8 +64,8 @@ export function App() {
   useEffect(() => {
     if (!ws.ready || restoredRoute.current) return;
     restoredRoute.current = true;
-    // 起動時はホームで「フリーボード」「もんだい」を選んでもらう。
-    // 最後の作品は読み込み済みなので、フリーボードを選ぶとすぐに開く。
+    // 起動時はホームで「フリー」「もんだい」を選んでもらう。
+    // 最後の作品は読み込み済みなので、フリーを選ぶとすぐに開く。
     if (location.hash.startsWith('#share='))
       void workspace.receiveShare(location.hash);
   }, [ws.ready, workspace]);

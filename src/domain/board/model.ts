@@ -63,9 +63,12 @@ export interface PieceAppearance {
   awayColor: string;
   homeGkColor: string;
   awayGkColor: string;
-  // 選手の描き方：TOKEN（丸と四角のコマ）／PIXEL（ドット絵の選手）。ないときは TOKEN。
+  // 選手の描き方：TOKEN（丸と四角のコマ）／PIXEL（ドット絵の選手）。
+  // ないときは PIXEL（2026-12-03 から。ティキタカ・れんしゅうと同じ人のアイコン）。
   players?: 'TOKEN' | 'PIXEL';
 }
+export const pixelPlayers = (a: PieceAppearance): boolean =>
+  (a.players ?? 'PIXEL') === 'PIXEL';
 export const defaultAppearance: PieceAppearance = {
   size: 'M',
   homeColor: '#1e5bd8',

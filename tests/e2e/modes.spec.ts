@@ -16,13 +16,13 @@ async function category(page: Page, name: string) {
 }
 const status = (page: Page) => page.locator('.quiz-session [role="status"]');
 
-test('ホームで「フリーボード」と「れんしゅう」を選べ、れんしゅうは もんだいの種類から選ぶ', async ({
+test('ホームで「フリー」と「れんしゅう」を選べ、れんしゅうは もんだいの種類から選ぶ', async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('./');
-  const board = page.getByRole('link', { name: /^フリーボード/ });
+  const board = page.getByRole('link', { name: /^フリー/ });
   const quiz = page.getByRole('link', { name: /^れんしゅう/ });
   await expect(board).toHaveAttribute('href', '#board');
   await expect(quiz).toHaveAttribute('href', '#quiz');
@@ -59,7 +59,7 @@ test('ホームで「フリーボード」と「れんしゅう」を選べ、�
   expect(errors).toEqual([]);
 });
 
-test('場面があっても起動時はホームを出し、フリーボードで最後の場面を開く', async ({
+test('場面があっても起動時はホームを出し、フリーで最後の場面を開く', async ({
   page,
 }) => {
   await page.goto('./#board');
@@ -70,13 +70,13 @@ test('場面があっても起動時はホームを出し、フリーボード�
   await expect(page.locator('.board-notice')).toContainText('端末に保存済み');
   await page.goto('./');
   await page.reload();
-  await expect(page.getByRole('link', { name: /^フリーボード/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^フリー/ })).toBeVisible();
   await expect(page).not.toHaveURL(/#board$/);
-  await page.getByRole('link', { name: /^フリーボード/ }).click();
+  await page.getByRole('link', { name: /^フリー/ }).click();
   await expect.poll(async () => (await player.boundingBox())?.x).toBe(moved?.x);
 });
 
-test('もんだいモードで解いても、フリーボードのコマと場面は変わらない', async ({
+test('もんだいモードで解いても、フリーのコマと場面は変わらない', async ({
   page,
 }) => {
   await page.goto('./#board');
@@ -100,7 +100,7 @@ test('もんだいモードで解いても、フリーボードのコマと場�
   await click(page, 'これでどう？');
   await expect(status(page)).toHaveText('やったね！');
   await page.getByRole('link', { name: '最初の画面に戻る' }).click();
-  await page.getByRole('link', { name: /^フリーボード/ }).click();
+  await page.getByRole('link', { name: /^フリー/ }).click();
   await expect
     .poll(async () => (await player.boundingBox())?.y)
     .toBe(before?.y);
@@ -166,7 +166,7 @@ test('正解すると「つぎの もんだい」で、ちがう配置の問題�
   expect(next.scene.pieces).not.toEqual(first.scene.pieces);
 });
 
-test('フリーボードで作った問題が、もんだいモードの「この場面で作った問題」に出る', async ({
+test('フリーで作った問題が、もんだいモードの「この場面で作った問題」に出る', async ({
   page,
 }) => {
   await page.goto('./#board');

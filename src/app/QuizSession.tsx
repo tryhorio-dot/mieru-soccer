@@ -29,7 +29,7 @@ import { playSound } from '../sound/sound';
 import type { Points } from '../domain/progress/progress';
 import { pointsOf } from '../domain/progress/progress';
 
-// 問題を解く画面。フリーボードの「保存して試す」と、もんだいモードの両方で使う。
+// 問題を解く画面。フリーの「保存して試す」と、もんだいモードの両方で使う。
 // 解いている間の位置はこの画面の中だけで持ち、ボードや作品には書き込まない。
 export function QuizSession({
   base,

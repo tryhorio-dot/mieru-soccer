@@ -16,7 +16,7 @@ import {
 async function click(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).click();
 }
-// フリーボードの「問題を作る・なおす」を開く。
+// フリーの「問題を作る・なおす」を開く。
 async function openMaker(page: Page) {
   await page.goto('./#board');
   await click(page, '問題を作る・なおす');
@@ -249,13 +249,13 @@ test('まもる は、守る選手を動かした場所を ◎○△ で採点�
   await expect(page.locator('.quiz-adult table')).toContainText('m うごく');
   await expect(page.locator('.quiz-factors')).toContainText('パスを けす');
 });
-test('フリーボードで作った「どこを守る？」は、これまでどおり パスをふさぐ問題として解ける', async ({
+test('フリーで作った「どこを守る？」は、これまでどおり パスをふさぐ問題として解ける', async ({
   page,
 }) => {
   await openMaker(page);
   await click(page, 'いまのボードから作る');
   const kind = page.getByLabel('クイズの種類', { exact: true });
-  // 採点つきの まもる は、まだフリーボードでは作れない。
+  // 採点つきの まもる は、まだフリーでは作れない。
   await expect(kind.locator('option[value="DEFEND"]')).toHaveCount(0);
   await kind.selectOption('BLOCK_LANE');
   await click(page, '問題を保存');

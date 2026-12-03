@@ -5,9 +5,9 @@ export const ja = {
   soundOn: 'おとを だす',
   appName: 'ティキタカ',
   modesTitle: 'あそびかたを えらぶ',
-  freeBoard: 'フリーボード',
+  freeBoard: 'フリー',
   freeBoardDetail:
-    'コマを うごかして、作戦を かいて、せつめいしよう。ばめんは 自動で ほぞんされます。',
+    'せんしゅを うごかして、作戦を かいて、せつめいしよう。ばめんは 自動で ほぞんされます。',
   quizMode: 'れんしゅう',
   quizModeDetail:
     'パス・オフサイド・まもり・スペースの もんだいに チャレンジしよう。',

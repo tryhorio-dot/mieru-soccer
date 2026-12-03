@@ -1,6 +1,6 @@
 import { drawPixelPlayer } from './pixel-players';
 import { contrastText } from '../../domain/board/appearance';
-import { defaultAppearance } from '../../domain/board/model';
+import { defaultAppearance, pixelPlayers } from '../../domain/board/model';
 import type { PieceAppearance } from '../../domain/board/model';
 import { playerText } from '../../i18n/board-ja';
 import type { PlayerLabelMode } from '../../domain/board/positions';
@@ -80,14 +80,14 @@ export function drawPieces(
     [previous, 0.22],
     [pieces, 1],
   ] as const)
-    for (const piece of appearance.players === 'PIXEL'
+    for (const piece of pixelPlayers(appearance)
       ? // ドット絵は、画面の奥（上）の選手から描いて、手前の選手が重なるようにする。
         [...layer].sort((a, b) => toScreen(a, view).y - toScreen(b, view).y)
       : layer) {
       if (!visiblePoint(piece, view)) continue;
       const { x, y } = toScreen(piece, view);
       // ドット絵の選手（ボールは いつもの見た目）。
-      if (appearance.players === 'PIXEL' && piece.kind === 'PLAYER') {
+      if (pixelPlayers(appearance) && piece.kind === 'PLAYER') {
         ctx.save();
         ctx.globalAlpha = alpha;
         drawPixelPlayer(

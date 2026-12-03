@@ -26,7 +26,7 @@ import {
 } from '../../domain/board/navigation';
 import type { Viewport } from '../../domain/board/viewport';
 import type { Camera, Point } from '../../domain/board/model';
-import { movePiece } from '../../domain/board/model';
+import { movePiece, pixelPlayers } from '../../domain/board/model';
 import { playSound } from '../../sound/sound';
 import { spriteLift } from '../render/pixel-players';
 import { drawPitch, drawPieces } from '../render/board-renderer';
@@ -244,7 +244,7 @@ export class BoardInput {
   // ドット絵の選手は、足もとより上に絵があるので、つかむ所を上にずらす。
   private lift() {
     const a = this.store.getSnapshot().appearance;
-    return a.players === 'PIXEL' && this.view
+    return pixelPlayers(a) && this.view
       ? spriteLift(a.size, this.view.scale)
       : 0;
   }
